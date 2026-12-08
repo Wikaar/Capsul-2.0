@@ -4,8 +4,8 @@ using System.Text.RegularExpressions;
 namespace Capsule.Voice;
 
 /// <summary>
-/// User-configurable wake phrase profile. Windows SAPI can compile the configured
-/// phrase into a local recognition grammar; no separate acoustic model is required.
+/// User-configurable wake phrase profile. Vosk compiles the configured phrase into
+/// a local recognition grammar using the selected language model.
 /// </summary>
 public sealed record WakeWordProfile(
     string Id,
@@ -15,8 +15,8 @@ public sealed record WakeWordProfile(
 
 /// <summary>
 /// Language preferences for command transcription and post-processing.
-/// Auto mode does not magically make a single-language Windows recognizer bilingual;
-/// the selected recognizer must support the requested language(s).
+/// A selected Vosk model recognizes one language; mixed-language recognition depends
+/// on the model vocabulary and is not guaranteed by automatic language detection.
 /// </summary>
 public sealed record VoiceLanguageProfile(
     string PrimaryCulture = "ru-RU",
