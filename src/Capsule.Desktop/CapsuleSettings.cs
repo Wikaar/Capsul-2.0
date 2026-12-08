@@ -5,7 +5,7 @@ using System.Windows.Controls;
 
 namespace Capsule.Desktop;
 
-public sealed record CapsuleSettings(string ProviderName, string BaseUrl, string Model)
+public sealed record CapsuleSettings(string ProviderName, string BaseUrl, string Model, bool EnableAgentTools = true)
 {
     public static CapsuleSettings Defaults => new("Ollama", "http://localhost:11434/v1", "qwen2.5:7b");
 }
@@ -41,6 +41,7 @@ internal sealed class SettingsWindow : Window
     private readonly TextBox _provider;
     private readonly TextBox _endpoint;
     private readonly TextBox _model;
+    private readonly CheckBox _agentTools;
 
     public CapsuleSettings? Result { get; private set; }
 
@@ -63,6 +64,14 @@ internal sealed class SettingsWindow : Window
         _endpoint = AddInput(root, current.BaseUrl);
         root.Children.Add(new TextBlock { Text = "Model", Margin = new Thickness(0, 12, 0, 5) });
         _model = AddInput(root, current.Model);
+        _agentTools = new CheckBox
+        {
+            Content = "Enable local agent tools (requires model function-calling support)",
+            IsChecked = current.EnableAgentTools,
+            Margin = new Thickness(0, 14, 0, 0),
+            Foreground = System.Windows.Media.Brushes.White
+        };
+        root.Children.Add(_agentTools);
         root.Children.Add(new TextBlock
         {
             Text = "API credentials are read from environment variables and are never saved in this file.",
@@ -88,7 +97,7 @@ internal sealed class SettingsWindow : Window
                     MessageBoxButton.OK, MessageBoxImage.Warning);
                 return;
             }
-            Result = new CapsuleSettings(_provider.Text.Trim(), uri.ToString().TrimEnd('/'), _model.Text.Trim());
+            Result = new CapsuleSettings(_provider.Text.Trim(), uri.ToString().TrimEnd('/'), _model.Text.Trim(), _agentTools.IsChecked == true);
             DialogResult = true;
         };
         buttons.Children.Add(cancel);
