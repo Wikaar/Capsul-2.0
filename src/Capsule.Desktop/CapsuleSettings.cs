@@ -5,8 +5,9 @@ using System.Windows.Controls;
 
 namespace Capsule.Desktop;
 
-public sealed record CapsuleSettings(string ProviderName, string BaseUrl, string Model, bool EnableAgentTools = true)
+public sealed record CapsuleSettings(string ProviderName, string BaseUrl, string Model)
 {
+    public bool EnableAgentTools { get; init; } = true;
     public static CapsuleSettings Defaults => new("Ollama", "http://localhost:11434/v1", "qwen2.5:7b");
 }
 
@@ -97,7 +98,10 @@ internal sealed class SettingsWindow : Window
                     MessageBoxButton.OK, MessageBoxImage.Warning);
                 return;
             }
-            Result = new CapsuleSettings(_provider.Text.Trim(), uri.ToString().TrimEnd('/'), _model.Text.Trim(), _agentTools.IsChecked == true);
+            Result = new CapsuleSettings(_provider.Text.Trim(), uri.ToString().TrimEnd('/'), _model.Text.Trim())
+            {
+                EnableAgentTools = _agentTools.IsChecked == true
+            };
             DialogResult = true;
         };
         buttons.Children.Add(cancel);
