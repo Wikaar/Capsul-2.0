@@ -17,7 +17,7 @@ $env:CAPSULE_AI_MODEL = 'qwen2.5:7b'
 $env:CAPSULE_AI_PROVIDER = 'Ollama'
 ```
 
-OpenAI-compatible function calling is enabled for the local read-only tool set. The model can request local time, app/runtime information or CPU/RAM/GPU telemetry. Capsule asks for explicit approval before every tool execution. Arbitrary shell execution, file deletion and unrestricted system access are not exposed. The current UI sends tool definitions on chat requests, so use a model and endpoint that support OpenAI-compatible function calling; there is not yet a UI switch to disable tool definitions.
+OpenAI-compatible function calling is enabled for the local read-only tool set. The model can request local time, app/runtime information or CPU/RAM/GPU telemetry. Capsule asks for explicit approval before every tool execution. Arbitrary shell execution, file deletion and unrestricted system access are not exposed. The **SETTINGS** window includes an **Enable local agent tools** checkbox. Turn it off for endpoints or models that do not support OpenAI-compatible function calling; the setting applies to text chat and Gemini Live.
 
 Hosted providers may receive conversation content. Use a local endpoint when conversations must remain on the device.
 
