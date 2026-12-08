@@ -620,17 +620,19 @@ public partial class MainWindow : Window
                               status.StartsWith("SPEECH ERROR", StringComparison.OrdinalIgnoreCase);
             StatusText.Text = noSignal
                 ? (_isRussian ? "НЕТ СИГНАЛА МИКРОФОНА · ПРОВЕРЬТЕ УСТРОЙСТВО ВВОДА" : "NO MICROPHONE SIGNAL · CHECK INPUT DEVICE")
-                : audioError || speechError
-                    ? $"{(_isRussian ? "ОШИБКА МИКРОФОНА" : "MICROPHONE ERROR")}: {status[(status.IndexOf('·') + 1)..].Trim()}"
-                    : status;
+                : status.StartsWith("MICROPHONE SIGNAL DETECTED", StringComparison.OrdinalIgnoreCase)
+                    ? (_isRussian ? "СИГНАЛ МИКРОФОНА ОБНАРУЖЕН" : status)
+                    : audioError || speechError
+                        ? `${(_isRussian ? "ОШИБКА МИКРОФОНА" : "MICROPHONE ERROR")}: ${status[(status.IndexOf('·') + 1)..].Trim()}`
+                        : status;
             if (_speechInput.IsWakeWordMode)
                 WakeButton.Content = _speechInput.IsAwaitingCommand ? "SPEAK NOW  ●" : "STOP WAKE  ■";
             if (status.StartsWith("MICROPHONE OFF", StringComparison.OrdinalIgnoreCase) ||
-                noSignal || audioError || speechError)
+                audioError || speechError)
             {
                 MicButton.Content = "MIC  ●";
                 WakeButton.Content = "WAKE  ◉";
-                if (noSignal || audioError || speechError)
+                if (audioError || speechError)
                 {
                     _codexLiveMode = false;
                     LiveButton.Content = "LIVE  ◉";
