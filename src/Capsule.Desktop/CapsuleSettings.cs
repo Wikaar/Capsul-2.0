@@ -57,6 +57,7 @@ internal static class CapsuleSettingsStore
 
 internal sealed class SettingsWindow : Window
 {
+    private readonly CapsuleSettings _initialSettings;
     private readonly TextBox _provider;
     private readonly TextBox _endpoint;
     private readonly TextBox _model;
@@ -77,6 +78,7 @@ internal sealed class SettingsWindow : Window
 
     public SettingsWindow(CapsuleSettings current)
     {
+        _initialSettings = current;
         _language = current.Language;
         bool ru = _language == "ru";
         string T(string en, string russian) => ru ? russian : en;
@@ -236,7 +238,7 @@ internal sealed class SettingsWindow : Window
             MessageBox.Show(this, _language == "ru" ? "Скорость Fish Audio должна быть от 0,5 до 2,0." : "Fish Audio speed must be between 0.5 and 2.0.");
             return;
         }
-        var savedKey = current.FishAudioApiKeyProtected;
+        var savedKey = _initialSettings.FishAudioApiKeyProtected;
         if (_removeFishKey.IsChecked == true) savedKey = "";
         if (!string.IsNullOrWhiteSpace(_fishKey.Password)) savedKey = WindowsSecretProtector.Protect(_fishKey.Password.Trim());
 

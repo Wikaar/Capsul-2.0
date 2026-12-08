@@ -53,7 +53,7 @@ internal static class Program
             var raw = await File.ReadAllTextAsync(file, System.Text.Encoding.UTF8);
             Assert(raw.Contains("Привет", StringComparison.Ordinal), "Conversation JSON should remain readable UTF-8.");
             Assert(actual[1].Role == "assistant", "Conversation store should preserve message order.");
-            Assert(actual[2].ToolCalls?.Single().Id == "call-1",
+            Assert(actual[2].ToolCalls is { Count: 1 } calls && calls[0].Id == "call-1",
                 "Conversation store should preserve assistant tool calls.");
             Assert(actual[3].Role == "tool" && actual[3].ToolCallId == "call-1" && actual[3].Name == "get_local_time",
                 "Conversation store should preserve tool response metadata.");
