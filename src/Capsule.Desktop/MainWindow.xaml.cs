@@ -23,7 +23,7 @@ public partial class MainWindow : Window
     private static readonly IReadOnlyList<ChatToolDefinition> LocalAgentTools = new[]
     {
         new ChatToolDefinition("get_local_time", "Returns the current local date and time.", "{\"type\":\"object\",\"properties\":{},\"additionalProperties\":false}"),
-        new ChatToolDefinition("get_system_status", "Returns CPU and physical memory usage on this computer.", "{\"type\":\"object\",\"properties\":{},\"additionalProperties\":false}"),
+        new ChatToolDefinition("get_system_status", "Returns CPU, physical RAM and supported GPU utilization, temperature and VRAM telemetry on this computer.", "{\"type\":\"object\",\"properties\":{},\"additionalProperties\":false}"),
         new ChatToolDefinition("get_app_info", "Returns Capsule version and runtime information.", "{\"type\":\"object\",\"properties\":{},\"additionalProperties\":false}")
     };
 
