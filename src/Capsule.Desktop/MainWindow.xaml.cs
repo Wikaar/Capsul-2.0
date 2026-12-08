@@ -485,7 +485,7 @@ public partial class MainWindow : Window
         var next = _activeSpeechCulture.Equals(primary, StringComparison.OrdinalIgnoreCase) ? secondary : primary;
         if (!_speechInput.AvailableCultures.Contains(next, StringComparer.OrdinalIgnoreCase))
         {
-            AddMessage("SPEECH LANGUAGE", $"Windows recognizer '{next}' is not installed. Available: {string.Join(", ", _speechInput.AvailableCultures)}", false, true);
+            AddMessage("SPEECH LANGUAGE", $"Vosk model '{next}' is not configured. Available: {string.Join(", ", _speechInput.AvailableCultures)}", false, true);
             return;
         }
         if (_speechInput.IsListening)
@@ -568,16 +568,16 @@ public partial class MainWindow : Window
     {
         var available = _speechInput.AvailableCultures;
         if (available.Count == 0) throw new InvalidOperationException(_isRussian
-            ? "В Windows не установлен распознаватель речи. Установите языковой пакет речи в Параметрах Windows."
-            : "Windows Speech recognition is not installed. Add a Speech language pack in Windows Settings.");
+            ? "Не настроена локальная модель Vosk для распознавания речи."
+            : "No local Vosk speech model is configured.");
         if (!available.Contains(_activeSpeechCulture, StringComparer.OrdinalIgnoreCase))
         {
             _activeSpeechCulture = available.FirstOrDefault(c => c.Equals("ru-RU", StringComparison.OrdinalIgnoreCase))
                 ?? available.FirstOrDefault(c => c.Equals("en-US", StringComparison.OrdinalIgnoreCase)) ?? available[0];
             LanguageButton.Content = _activeSpeechCulture.StartsWith("ru", StringComparison.OrdinalIgnoreCase) ? "RU  /  EN" : "EN  /  RU";
             AddMessage("SPEECH", _isRussian
-                ? $"Распознаватель {_activeSpeechCulture} выбран: предпочитаемый язык не установлен."
-                : $"Using installed Windows recognizer {_activeSpeechCulture}; the preferred language is not installed.", false);
+                ? $"Выбрана локальная модель Vosk: {_activeSpeechCulture}."
+                : $"Using the local Vosk model for {_activeSpeechCulture}.", false);
         }
         return _activeSpeechCulture;
     }
@@ -777,7 +777,7 @@ public partial class MainWindow : Window
         ConnectCodexButton.ToolTip = _isRussian ? "Войти в Codex через ChatGPT в браузере" : "Sign in to Codex with your ChatGPT account in the browser";
         LiveButton.ToolTip = _isRussian ? "Запустить или остановить голосовой режим Codex через Windows Speech" : "Start or stop Codex voice mode using Windows Speech";
         WakeButton.ToolTip = _isRussian ? "Локально ожидать кодовую фразу и записать команду" : "Listen locally for the configured wake phrase, then capture a command";
-        MicButton.ToolTip = _isRussian ? "Включить или выключить офлайн-распознавание Windows" : "Start or stop offline Windows speech recognition";
+        MicButton.ToolTip = _isRussian ? "Включить или выключить локальную диктовку через WASAPI и Vosk" : "Start or stop local WASAPI and Vosk dictation";
         SpeakButton.ToolTip = _isRussian ? "Синтезировать и воспроизвести ответ через Fish Audio" : "Synthesize and play the latest assistant response with Fish Audio";
         ProviderHint.Text = _provider is CodexAppServerProvider
             ? (_isRussian ? "Основной интеллект: Codex · вход через ChatGPT" : "Primary brain: Codex · ChatGPT sign-in")

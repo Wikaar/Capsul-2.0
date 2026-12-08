@@ -18,6 +18,8 @@ public sealed class WindowsSpeechInputService : IDisposable
             ["en-US"] = ("vosk-model-small-en-us-0.15", "https://alphacephei.com/vosk/models/vosk-model-small-en-us-0.15.zip")
         };
 
+    public static IReadOnlyList<string> SupportedCultures { get; } = Array.AsReadOnly(new[] { "ru-RU", "en-US" });
+
     private readonly SemaphoreSlim _lifecycle = new(1, 1);
     private readonly object _recognizerLock = new();
     private Model? _model;
@@ -29,10 +31,11 @@ public sealed class WindowsSpeechInputService : IDisposable
     private CancellationTokenSource? _commandWindow;
     private string? _wakePhrase;
     private string _cultureName = "ru-RU";
-    private bool _wakeMode;
-    private bool _awaitingCommand;
-    private bool _disposed;
-    private bool _running;
+    private CancellationTokenSource? _consumerCancellation;
+    private volatile bool _wakeMode;
+    private volatile bool _awaitingCommand;
+    private volatile bool _disposed;
+    private volatile bool _running;
 
     public event Action<string>? TextRecognized;
     public event Action<string>? StatusChanged;
@@ -41,13 +44,20 @@ public sealed class WindowsSpeechInputService : IDisposable
     public bool IsListening => _running;
     public bool IsWakeWordMode => _running && _wakeMode;
     public bool IsAwaitingCommand => _awaitingCommand;
-    public IReadOnlyList<string> AvailableCultures => Models.Keys.OrderBy(x => x).ToArray();
+    public IReadOnlyList<string> AvailableCultures => SupportedCultures;
 
     public async Task InitializeAsync(string? cultureName = null, CancellationToken cancellationToken = default)
     {
         ObjectDisposedException.ThrowIf(_disposed, this);
-        _cultureName = ResolveCulture(cultureName ?? _cultureName);
-        await Task.CompletedTask;
+        await _lifecycle.WaitAsync(cancellationToken);
+        try
+        {
+            var requestedCulture = ResolveCulture(cultureName ?? _cultureName);
+            if (_running && !_cultureName.Equals(requestedCulture, StringComparison.OrdinalIgnoreCase))
+                throw new InvalidOperationException("Stop microphone capture before changing the Vosk language.");
+            await EnsureModelAsync(requestedCulture, cancellationToken);
+        }
+        finally { _lifecycle.Release(); }
     }
 
     public Task StartAsync(string? cultureName = null, CancellationToken cancellationToken = default) =>
@@ -86,7 +96,8 @@ public sealed class WindowsSpeechInputService : IDisposable
                 SingleWriter = false,
                 FullMode = BoundedChannelFullMode.DropOldest
             });
-            _consumer = ConsumeAudioAsync(_audioQueue.Reader, cancellationToken);
+            _consumerCancellation = new CancellationTokenSource();
+            _consumer = ConsumeAudioAsync(_audioQueue.Reader, _consumerCancellation.Token);
 
             _capture = new WasapiCapture();
             _capture.DataAvailable += OnDataAvailable;
@@ -199,7 +210,7 @@ public sealed class WindowsSpeechInputService : IDisposable
     {
         try
         {
-            await foreach (var pcm in reader.ReadAllAsync(cancellationToken))
+            await foreach (var pcm in reader.ReadAllAsync(cancellationToken).ConfigureAwait(false))
             {
                 if (!_running || _recognizer is null) continue;
                 lock (_recognizerLock)
@@ -287,6 +298,8 @@ public sealed class WindowsSpeechInputService : IDisposable
             try { await _consumer; } catch (OperationCanceledException) { }
             _consumer = null;
         }
+        _consumerCancellation?.Dispose();
+        _consumerCancellation = null;
         _audioQueue = null;
         _recognizer?.Dispose();
         _recognizer = null;
@@ -307,10 +320,13 @@ public sealed class WindowsSpeechInputService : IDisposable
         }
         if (encoding is not (WaveFormatEncoding.IeeeFloat or WaveFormatEncoding.Pcm))
             throw new NotSupportedException($"Unsupported WASAPI format: {format.Encoding}.");
-        if (format.BitsPerSample is not (16 or 32))
-            throw new NotSupportedException($"Unsupported WASAPI sample size: {format.BitsPerSample} bit.");
-
-        var bytesPerSample = format.BitsPerSample / 8;
+        var bytesPerSample = (format.BitsPerSample + 7) / 8;
+        if (format.Channels <= 0 || format.SampleRate <= 0 || format.BlockAlign < format.Channels * bytesPerSample)
+            throw new NotSupportedException("The WASAPI microphone returned an invalid audio format.");
+        if (encoding == WaveFormatEncoding.IeeeFloat && format.BitsPerSample != 32)
+            throw new NotSupportedException($"Unsupported WASAPI floating-point sample size: {format.BitsPerSample} bit.");
+        if (encoding == WaveFormatEncoding.Pcm && format.BitsPerSample is not (8 or 16 or 24 or 32))
+            throw new NotSupportedException($"Unsupported WASAPI PCM sample size: {format.BitsPerSample} bit.");
         var frames = bytesRecorded / format.BlockAlign;
         if (frames == 0) return Array.Empty<byte>();
         var outputFrames = Math.Max(1, frames * TargetSampleRate / format.SampleRate);
@@ -337,9 +353,20 @@ public sealed class WindowsSpeechInputService : IDisposable
         {
             var offset = frame * format.BlockAlign + channel * bytesPerSample;
             if (encoding == WaveFormatEncoding.IeeeFloat)
-                sum += BitConverter.ToSingle(input, offset);
-            else if (bytesPerSample == 2)
+            {
+                var sample = BitConverter.ToSingle(input, offset);
+                sum += float.IsFinite(sample) ? Math.Clamp(sample, -1f, 1f) : 0f;
+            }
+            else if (format.BitsPerSample == 8)
+                sum += (input[offset] - 128) / 128d;
+            else if (format.BitsPerSample == 16)
                 sum += BitConverter.ToInt16(input, offset) / 32768d;
+            else if (format.BitsPerSample == 24)
+            {
+                var value = input[offset] | input[offset + 1] << 8 | input[offset + 2] << 16;
+                if ((value & 0x800000) != 0) value |= unchecked((int)0xff000000);
+                sum += value / 8388608d;
+            }
             else
                 sum += BitConverter.ToInt32(input, offset) / 2147483648d;
         }
@@ -375,18 +402,15 @@ public sealed class WindowsSpeechInputService : IDisposable
         }
         _audioQueue?.Writer.TryComplete();
         var consumer = _consumer;
-        _ = Task.Run(async () =>
-        {
-            if (consumer is not null)
-            {
-                try { await consumer.ConfigureAwait(false); } catch { }
-            }
-            _recognizer?.Dispose();
-            _recognizer = null;
-            _model?.Dispose();
-            _model = null;
-            _loadedModelCulture = null;
-        });
+        try { consumer?.GetAwaiter().GetResult(); } catch { }
+        _consumer = null;
+        _consumerCancellation?.Dispose();
+        _consumerCancellation = null;
+        _recognizer?.Dispose();
+        _recognizer = null;
+        _model?.Dispose();
+        _model = null;
+        _loadedModelCulture = null;
     }
 }
 
