@@ -555,6 +555,8 @@ public partial class MainWindow : Window
     {
         SendButton.IsEnabled = !busy;
         MessageInput.IsEnabled = !busy;
+        MicButton.IsEnabled = !busy;
+        LiveButton.IsEnabled = !busy;
         StatusText.Text = status;
         StatusDot.Fill = new SolidColorBrush(busy ? Color.FromRgb(66, 217, 255) :
             state == AssistantState.Error ? Color.FromRgb(235, 105, 105) : Color.FromRgb(66, 217, 150));
