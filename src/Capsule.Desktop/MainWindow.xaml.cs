@@ -124,7 +124,7 @@ public partial class MainWindow : Window
 
         try
         {
-            await _store.SaveAsync(_history.TakeLast(40));
+            await _store.SaveAsync(_history.TakeLast(40).ToArray());
             ChatResponse? response = null;
             for (var round = 0; round < 4; round++)
             {
@@ -145,7 +145,7 @@ public partial class MainWindow : Window
                     _history.Add(new ChatMessage("tool", JsonSerializer.Serialize(result), DateTimeOffset.UtcNow,
                         Name: call.Name, ToolCallId: call.Id));
                 }
-                await _store.SaveAsync(_history.TakeLast(40));
+                await _store.SaveAsync(_history.TakeLast(40).ToArray());
             }
 
             if (response is null || response.ToolCalls is { Count: > 0 } || string.IsNullOrWhiteSpace(response.Text))
@@ -153,7 +153,7 @@ public partial class MainWindow : Window
 
             _lastAssistantResponse = response.Text;
             _history.Add(new ChatMessage("assistant", response.Text, DateTimeOffset.UtcNow));
-            await _store.SaveAsync(_history.TakeLast(40));
+            await _store.SaveAsync(_history.TakeLast(40).ToArray());
             AddMessage("CAPSULE", response.Text, false);
             SetBusy(false, AssistantState.Standby, "READY");
         }
@@ -315,14 +315,14 @@ public partial class MainWindow : Window
         {
             AddMessage("YOU · LIVE", text, true);
             _history.Add(new ChatMessage("user", text, DateTimeOffset.UtcNow));
-            _ = _store.SaveAsync(_history.TakeLast(40));
+            _ = _store.SaveAsync(_history.TakeLast(40).ToArray());
         });
         bridge.OutputTranscriptReceived += text => Dispatcher.InvokeAsync(() =>
         {
             AddMessage("CAPSULE · LIVE", text, false);
             _lastAssistantResponse = text;
             _history.Add(new ChatMessage("assistant", text, DateTimeOffset.UtcNow));
-            _ = _store.SaveAsync(_history.TakeLast(40));
+            _ = _store.SaveAsync(_history.TakeLast(40).ToArray());
         });
         bridge.StatusChanged += status => Dispatcher.InvokeAsync(() =>
         {
