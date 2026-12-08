@@ -47,6 +47,9 @@ Set these environment variables before launching Capsule:
 ```powershell
 $env:FISH_AUDIO_API_KEY = 'your-fish-audio-api-key'
 $env:FISH_AUDIO_VOICE_ID = 'your-voice-reference-id'
+$env:FISH_AUDIO_MODEL = 's2.1-pro-free'
+$env:FISH_AUDIO_LATENCY = 'balanced'  # balanced, low or normal
+$env:FISH_AUDIO_SPEED = '1.0'        # 0.5–2.0
 ```
 
 Restart Capsule. After an assistant reply, press **VOICE** to synthesize and play it; press **STOP** to stop playback. Fish Audio credentials are never stored in the settings file. The endpoint currently uses non-streaming MP3 synthesis.
