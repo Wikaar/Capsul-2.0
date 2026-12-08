@@ -82,9 +82,10 @@ Capsule integrates the official Codex App Server over its local stdio JSON-RPC t
 - Offline Windows dictation and Codex voice mode use the installed Windows Speech recognizer. Voice mode sends recognized text to Codex and uses Windows Speech synthesis for spoken replies.
 - Fish Audio remains an optional output-only TTS provider. Capsule voice mode does not require Gemini or a Fish Audio key.
 - Local agent tools include time, app/runtime information, CPU/RAM/GPU telemetry, opening an application/file/URL and gracefully closing a visible app window. App open/close are direct user-intended actions; system inspection still requires confirmation. Arbitrary shell commands, file modification and unrestricted system access are not exposed.
-- Offline wake phrase and dictation run locally through Windows Speech. The RU / EN button switches between installed Windows recognizers. Automatic per-utterance language detection and guaranteed Russian-English code-switching in one offline utterance are not implemented; Gemini Live is the cloud duplex alternative and sends microphone audio to Google.
+- Offline wake phrase and dictation run locally through Windows Speech. The RU / EN button switches between installed Windows recognizers. If the preferred culture is missing, Capsule selects an installed recognizer and reports the selection. Automatic per-utterance language detection is not implemented.
 - Windows CPU and physical RAM are monitored. NVIDIA GPU utilization, temperature and VRAM are read through `nvidia-smi` when the NVIDIA driver utility is installed; unsupported GPUs show `--`.
 - CI build, smoke tests and standalone Windows x64 packaging run in GitHub Actions; see the Actions tab for the latest result.
 
 See `docs/ARCHITECTURE.md`, `docs/MIGRATION.md`, `docs/PROVIDER_SETUP.md` and `docs/CODEX_SETUP.md` for design and implementation notes.
+
 

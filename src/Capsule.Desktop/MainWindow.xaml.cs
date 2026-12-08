@@ -421,17 +421,8 @@ public partial class MainWindow : Window
         try
         {
             if (_speechInput.IsListening) _speechInput.Stop();
-            var available = _speechInput.AvailableCultures;
-            if (available.Count == 0) throw new InvalidOperationException(_isRussian
-                ? "В Windows не установлен распознаватель речи. Установите языковой пакет речи в Параметрах Windows."
-                : "Windows Speech recognition is not installed. Add a Speech language pack in Windows Settings.");
-            if (!available.Contains(_activeSpeechCulture, StringComparer.OrdinalIgnoreCase))
-            {
-                _activeSpeechCulture = available.FirstOrDefault(c => c.Equals("ru-RU", StringComparison.OrdinalIgnoreCase))
-                    ?? available.FirstOrDefault(c => c.Equals("en-US", StringComparison.OrdinalIgnoreCase)) ?? available[0];
-                AddMessage("SPEECH", $"Using installed Windows recognizer: {_activeSpeechCulture}", false);
-            }
-            _speechInput.Start(_activeSpeechCulture);
+            var culture = GetAvailableSpeechCulture();
+            _speechInput.Start(culture);
             _codexLiveMode = true;
             LiveButton.Content = "STOP LIVE  ■";
             NeuralCore.SetState(AssistantState.Listening);
@@ -472,7 +463,7 @@ public partial class MainWindow : Window
                 _speechInput.Stop();
                 MicButton.Content = "MIC  ●";
             }
-            _speechInput.StartWakeWord(_activeSpeechCulture, _settings.WakeWordName);
+            _speechInput.StartWakeWord(GetAvailableSpeechCulture(), _settings.WakeWordName);
             WakeButton.Content = "STOP WAKE  ■";
             MicButton.Content = "MIC  ●";
             NeuralCore.SetState(AssistantState.Listening);
@@ -538,7 +529,7 @@ public partial class MainWindow : Window
                 _speechInput.Stop();
                 WakeButton.Content = "WAKE  ◉";
             }
-            _speechInput.Start(_activeSpeechCulture);
+            _speechInput.Start(GetAvailableSpeechCulture());
             MicButton.Content = "STOP MIC  ■";
             WakeButton.Content = "WAKE  ◉";
             NeuralCore.SetState(AssistantState.Listening);
@@ -570,6 +561,24 @@ public partial class MainWindow : Window
         });
     }
 
+    private string GetAvailableSpeechCulture()
+    {
+        var available = _speechInput.AvailableCultures;
+        if (available.Count == 0) throw new InvalidOperationException(_isRussian
+            ? "В Windows не установлен распознаватель речи. Установите языковой пакет речи в Параметрах Windows."
+            : "Windows Speech recognition is not installed. Add a Speech language pack in Windows Settings.");
+        if (!available.Contains(_activeSpeechCulture, StringComparer.OrdinalIgnoreCase))
+        {
+            _activeSpeechCulture = available.FirstOrDefault(c => c.Equals("ru-RU", StringComparison.OrdinalIgnoreCase))
+                ?? available.FirstOrDefault(c => c.Equals("en-US", StringComparison.OrdinalIgnoreCase)) ?? available[0];
+            LanguageButton.Content = _activeSpeechCulture.StartsWith("ru", StringComparison.OrdinalIgnoreCase) ? "RU  /  EN" : "EN  /  RU";
+            AddMessage("SPEECH", _isRussian
+                ? $"Распознаватель {_activeSpeechCulture} выбран: предпочитаемый язык не установлен."
+                : $"Using installed Windows recognizer {_activeSpeechCulture}; the preferred language is not installed.", false);
+        }
+        return _activeSpeechCulture;
+    }
+
     private async Task ProcessCodexLiveTurnAsync()
     {
         try
@@ -583,7 +592,7 @@ public partial class MainWindow : Window
                 .FirstOrDefault(v => v.VoiceInfo.Culture.Name.Equals(_activeSpeechCulture, StringComparison.OrdinalIgnoreCase));
             if (voice is not null) _windowsSpeech.SelectVoice(voice.VoiceInfo.Name);
             await Task.Run(() => _windowsSpeech.Speak(_lastAssistantResponse));
-            _speechInput.Start(_activeSpeechCulture);
+            _speechInput.Start(GetAvailableSpeechCulture());
             NeuralCore.SetState(AssistantState.Listening);
         }
         catch (Exception ex)
@@ -760,7 +769,7 @@ public partial class MainWindow : Window
         ParticleCount.Text = _isRussian ? "520 ЧАСТИЦ" : "520 PARTICLES";
         FooterTagline.Text = _isRussian ? "ЛОКАЛЬНО  •  МОДУЛЬНО  •  ГИБКО" : "LOCAL-FIRST  •  MODULAR  •  PROVIDER-NEUTRAL";
         ConnectCodexButton.ToolTip = _isRussian ? "Войти в Codex через ChatGPT в браузере" : "Sign in to Codex with your ChatGPT account in the browser";
-        LiveButton.ToolTip = _isRussian ? "Запустить или остановить голосовой режим Gemini Live" : "Start or stop bidirectional Gemini Live voice mode";
+        LiveButton.ToolTip = _isRussian ? "Запустить или остановить голосовой режим Codex через Windows Speech" : "Start or stop Codex voice mode using Windows Speech";
         WakeButton.ToolTip = _isRussian ? "Локально ожидать кодовую фразу и записать команду" : "Listen locally for the configured wake phrase, then capture a command";
         MicButton.ToolTip = _isRussian ? "Включить или выключить офлайн-распознавание Windows" : "Start or stop offline Windows speech recognition";
         SpeakButton.ToolTip = _isRussian ? "Синтезировать и воспроизвести ответ через Fish Audio" : "Synthesize and play the latest assistant response with Fish Audio";
