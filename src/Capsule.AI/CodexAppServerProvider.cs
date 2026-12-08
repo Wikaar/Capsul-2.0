@@ -247,7 +247,7 @@ public sealed class CodexAppServerProvider : IChatProvider, IAsyncDisposable
         }
     }
 
-    internal static ProcessStartInfo CreateStartInfo()
+    private static ProcessStartInfo CreateStartInfo()
     {
         var info = new ProcessStartInfo
         {
@@ -256,9 +256,6 @@ public sealed class CodexAppServerProvider : IChatProvider, IAsyncDisposable
             RedirectStandardInput = true,
             RedirectStandardOutput = true,
             RedirectStandardError = true,
-            StandardInputEncoding = new UTF8Encoding(false),
-            StandardOutputEncoding = new UTF8Encoding(false),
-            StandardErrorEncoding = new UTF8Encoding(false),
             CreateNoWindow = true
         };
         info.ArgumentList.Add("/d");
@@ -301,4 +298,3 @@ public sealed class CodexAppServerProvider : IChatProvider, IAsyncDisposable
         finally { _gate.Release(); _gate.Dispose(); }
     }
 }
-

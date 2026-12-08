@@ -2,7 +2,6 @@ using System.IO;
 using System.Globalization;
 using System.Reflection;
 using System.Text.Json;
-using System.Speech.Synthesis;
 using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Input;
@@ -41,8 +40,6 @@ public partial class MainWindow : Window
     private Mp3FileReader? _audioReader;
     private string? _lastAssistantResponse;
     private bool _isSpeaking;
-    private bool _codexLiveMode;
-    private readonly SpeechSynthesizer _windowsSpeech = new();
     private readonly WindowsSystemMonitor _systemMonitor = new();
     private readonly DispatcherTimer _monitorTimer = new() { Interval = TimeSpan.FromSeconds(3) };
     private bool _monitorCaptureInProgress;
@@ -404,36 +401,97 @@ public partial class MainWindow : Window
 
     private async void LiveButton_Click(object sender, RoutedEventArgs e)
     {
-        if (_codexLiveMode)
+        if (_liveVoice is not null && !_liveVoice.IsRunning)
         {
-            _codexLiveMode = false;
-            if (_speechInput.IsListening) _speechInput.Stop();
-            LiveButton.Content = "LIVE  ◉";
-            StatusText.Text = _isRussian ? "ГОТОВ" : "READY";
-            NeuralCore.SetState(AssistantState.Standby);
+            await _liveVoice.DisposeAsync();
+            _liveVoice = null;
+        }
+        if (_liveVoice?.IsRunning == true)
+        {
+            LiveButton.IsEnabled = false;
+            try { await _liveVoice.StopAsync(); }
+            catch (Exception ex) { AddMessage("GEMINI LIVE ERROR", ex.Message, false, true); }
+            finally
+            {
+                await _liveVoice.DisposeAsync();
+                _liveVoice = null;
+                LiveButton.Content = "LIVE  ◉";
+                LiveButton.IsEnabled = true;
+                NeuralCore.SetState(AssistantState.Standby);
+            }
             return;
         }
-        if (_provider is not CodexAppServerProvider)
+
+        var apiKey = Environment.GetEnvironmentVariable("GEMINI_API_KEY");
+        var model = Environment.GetEnvironmentVariable("GEMINI_LIVE_MODEL") ?? "models/gemini-4-live";
+        if (string.IsNullOrWhiteSpace(apiKey))
         {
-            AddMessage("CODEX LIVE", _isRussian ? "Выберите Codex в настройках, чтобы использовать голосовой режим." : "Select Codex in Settings to use voice mode.", false, true);
+            AddMessage("GEMINI LIVE", "Set GEMINI_API_KEY in the environment and restart Capsule.", false, true);
             return;
         }
+
+        if (_speechInput.IsListening)
+        {
+            _speechInput.Stop();
+            MicButton.Content = "MIC  ●";
+            WakeButton.Content = "WAKE  ◉";
+        }
+
+        LiveButton.IsEnabled = false;
+        var bridge = new GeminiLiveVoiceBridge();
+        _liveVoice = bridge;
+        bridge.InputTranscriptReceived += text => Dispatcher.InvokeAsync(() =>
+        {
+            AddMessage("YOU · LIVE", text, true);
+            _history.Add(new ChatMessage("user", text, DateTimeOffset.UtcNow));
+            _ = _store.SaveAsync(_history.TakeLast(40).ToArray());
+        });
+        bridge.OutputTranscriptReceived += text => Dispatcher.InvokeAsync(() =>
+        {
+            AddMessage("CAPSULE · LIVE", text, false);
+            _lastAssistantResponse = text;
+            _history.Add(new ChatMessage("assistant", text, DateTimeOffset.UtcNow));
+            _ = _store.SaveAsync(_history.TakeLast(40).ToArray());
+        });
+        bridge.StatusChanged += status => Dispatcher.InvokeAsync(() =>
+        {
+            StatusText.Text = status;
+            LiveButton.Content = bridge.IsRunning ? "STOP LIVE  ■" : "LIVE  ◉";
+            if (status.Contains("SPEAKING", StringComparison.OrdinalIgnoreCase))
+                NeuralCore.SetState(AssistantState.Speaking);
+            else if (status.Contains("LISTENING", StringComparison.OrdinalIgnoreCase))
+                NeuralCore.SetState(AssistantState.Listening);
+            if (!bridge.IsRunning && LiveButton.IsEnabled && status.Contains("CONNECTION CLOSED", StringComparison.OrdinalIgnoreCase))
+            {
+                if (ReferenceEquals(_liveVoice, bridge)) _liveVoice = null;
+                _ = bridge.DisposeAsync();
+                NeuralCore.SetState(AssistantState.Error);
+            }
+        });
+        bridge.ErrorReceived += error => Dispatcher.InvokeAsync(() =>
+            AddMessage("GEMINI LIVE ERROR", error, false, true));
+        bridge.TurnCompleted += () => Dispatcher.InvokeAsync(() => NeuralCore.SetState(AssistantState.Standby));
+        bridge.ToolCallReceived += call => Dispatcher.InvokeAsync(() => _ = HandleLiveToolCallAsync(bridge, call));
         try
         {
-            if (_speechInput.IsListening) _speechInput.Stop();
-            var culture = GetAvailableSpeechCulture();
-            _speechInput.Start(culture);
-            _codexLiveMode = true;
+            var recentContext = string.Join("\n", _history.TakeLast(12)
+                .Where(item => item.Role is "user" or "assistant")
+                .Select(item => $"{item.Role}: {item.Content}"));
+            var systemInstruction = "You are Capsule, a bilingual Russian/English desktop AI assistant. Understand mixed Russian-English utterances and preserve exact English names of apps, games, Discord servers and projects. Reply in the user's language. You may use approved local tools to inspect system status and open or gracefully close application windows. " +
+                (string.IsNullOrWhiteSpace(recentContext) ? "" : "Recent conversation context:\n" + recentContext);
+            await bridge.StartAsync(apiKey, model, systemInstruction, _settings.EnableAgentTools);
             LiveButton.Content = "STOP LIVE  ■";
             NeuralCore.SetState(AssistantState.Listening);
-            StatusText.Text = _isRussian ? "CODEX · СЛУШАЮ" : "CODEX · LISTENING";
+            StatusText.Text = "GEMINI LIVE · LISTENING";
         }
         catch (Exception ex)
         {
-            AddMessage("CODEX LIVE ERROR", ex.Message, false, true);
-            _codexLiveMode = false;
+            AddMessage("GEMINI LIVE ERROR", ex.Message, false, true);
+            await bridge.DisposeAsync();
+            _liveVoice = null;
             LiveButton.Content = "LIVE  ◉";
         }
+        finally { LiveButton.IsEnabled = true; }
     }
 
     private void WakeButton_Click(object sender, RoutedEventArgs e)
@@ -463,7 +521,7 @@ public partial class MainWindow : Window
                 _speechInput.Stop();
                 MicButton.Content = "MIC  ●";
             }
-            _speechInput.StartWakeWord(GetAvailableSpeechCulture(), _settings.WakeWordName);
+            _speechInput.StartWakeWord(_activeSpeechCulture, _settings.WakeWordName);
             WakeButton.Content = "STOP WAKE  ■";
             MicButton.Content = "MIC  ●";
             NeuralCore.SetState(AssistantState.Listening);
@@ -529,7 +587,7 @@ public partial class MainWindow : Window
                 _speechInput.Stop();
                 WakeButton.Content = "WAKE  ◉";
             }
-            _speechInput.Start(GetAvailableSpeechCulture());
+            _speechInput.Start(_activeSpeechCulture);
             MicButton.Content = "STOP MIC  ■";
             WakeButton.Content = "WAKE  ◉";
             NeuralCore.SetState(AssistantState.Listening);
@@ -546,62 +604,12 @@ public partial class MainWindow : Window
         Dispatcher.InvokeAsync(() =>
         {
             if (string.IsNullOrWhiteSpace(text)) return;
-            if (_codexLiveMode)
-            {
-                AddMessage("YOU · LIVE", text, true);
-                MessageInput.Text = text;
-                _ = ProcessCodexLiveTurnAsync();
-                return;
-            }
             var normalized = _voiceDictionary.Normalize(text);
             var existing = MessageInput.Text.TrimEnd();
             MessageInput.Text = string.IsNullOrWhiteSpace(existing) ? normalized : existing + " " + normalized;
             MessageInput.CaretIndex = MessageInput.Text.Length;
             MessageInput.ScrollToEnd();
         });
-    }
-
-    private string GetAvailableSpeechCulture()
-    {
-        var available = _speechInput.AvailableCultures;
-        if (available.Count == 0) throw new InvalidOperationException(_isRussian
-            ? "В Windows не установлен распознаватель речи. Установите языковой пакет речи в Параметрах Windows."
-            : "Windows Speech recognition is not installed. Add a Speech language pack in Windows Settings.");
-        if (!available.Contains(_activeSpeechCulture, StringComparer.OrdinalIgnoreCase))
-        {
-            _activeSpeechCulture = available.FirstOrDefault(c => c.Equals("ru-RU", StringComparison.OrdinalIgnoreCase))
-                ?? available.FirstOrDefault(c => c.Equals("en-US", StringComparison.OrdinalIgnoreCase)) ?? available[0];
-            LanguageButton.Content = _activeSpeechCulture.StartsWith("ru", StringComparison.OrdinalIgnoreCase) ? "RU  /  EN" : "EN  /  RU";
-            AddMessage("SPEECH", _isRussian
-                ? $"Распознаватель {_activeSpeechCulture} выбран: предпочитаемый язык не установлен."
-                : $"Using installed Windows recognizer {_activeSpeechCulture}; the preferred language is not installed.", false);
-        }
-        return _activeSpeechCulture;
-    }
-
-    private async Task ProcessCodexLiveTurnAsync()
-    {
-        try
-        {
-            var previousResponse = _lastAssistantResponse;
-            await SendAsync();
-            if (!_codexLiveMode || string.IsNullOrWhiteSpace(_lastAssistantResponse) ||
-                string.Equals(previousResponse, _lastAssistantResponse, StringComparison.Ordinal)) return;
-            NeuralCore.SetState(AssistantState.Speaking);
-            var voice = _windowsSpeech.GetInstalledVoices()
-                .FirstOrDefault(v => v.VoiceInfo.Culture.Name.Equals(_activeSpeechCulture, StringComparison.OrdinalIgnoreCase));
-            if (voice is not null) _windowsSpeech.SelectVoice(voice.VoiceInfo.Name);
-            await Task.Run(() => _windowsSpeech.Speak(_lastAssistantResponse));
-            _speechInput.Start(GetAvailableSpeechCulture());
-            NeuralCore.SetState(AssistantState.Listening);
-        }
-        catch (Exception ex)
-        {
-            AddMessage("CODEX LIVE ERROR", ex.Message, false, true);
-            _codexLiveMode = false;
-            if (_speechInput.IsListening) _speechInput.Stop();
-            LiveButton.Content = "LIVE  ◉";
-        }
     }
 
     private void SpeechInput_StatusChanged(string status)
@@ -769,7 +777,7 @@ public partial class MainWindow : Window
         ParticleCount.Text = _isRussian ? "520 ЧАСТИЦ" : "520 PARTICLES";
         FooterTagline.Text = _isRussian ? "ЛОКАЛЬНО  •  МОДУЛЬНО  •  ГИБКО" : "LOCAL-FIRST  •  MODULAR  •  PROVIDER-NEUTRAL";
         ConnectCodexButton.ToolTip = _isRussian ? "Войти в Codex через ChatGPT в браузере" : "Sign in to Codex with your ChatGPT account in the browser";
-        LiveButton.ToolTip = _isRussian ? "Запустить или остановить голосовой режим Codex через Windows Speech" : "Start or stop Codex voice mode using Windows Speech";
+        LiveButton.ToolTip = _isRussian ? "Запустить или остановить голосовой режим Gemini Live" : "Start or stop bidirectional Gemini Live voice mode";
         WakeButton.ToolTip = _isRussian ? "Локально ожидать кодовую фразу и записать команду" : "Listen locally for the configured wake phrase, then capture a command";
         MicButton.ToolTip = _isRussian ? "Включить или выключить офлайн-распознавание Windows" : "Start or stop offline Windows speech recognition";
         SpeakButton.ToolTip = _isRussian ? "Синтезировать и воспроизвести ответ через Fish Audio" : "Synthesize and play the latest assistant response with Fish Audio";
@@ -878,4 +886,3 @@ public partial class MainWindow : Window
         ChatScroll.ScrollToEnd();
     }
 }
-

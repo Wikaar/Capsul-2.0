@@ -70,7 +70,7 @@
           <DockPanel Grid.Row="1" LastChildFill="False" Margin="0,6,0,0">
             <TextBlock x:Name="ProviderHint" Text="Provider: Ollama (local default)" Foreground="#627B91" FontSize="10" VerticalAlignment="Center"/>
             <WrapPanel DockPanel.Dock="Right" HorizontalAlignment="Right">
-              <Button x:Name="LiveButton" Content="LIVE  ◉" Click="LiveButton_Click" MinWidth="82" ToolTip="Start or stop Codex voice mode using Windows Speech"/>
+              <Button x:Name="LiveButton" Content="LIVE  ◉" Click="LiveButton_Click" MinWidth="82" ToolTip="Start or stop bidirectional Gemini Live voice mode"/>
               <Button x:Name="WakeButton" Content="WAKE  ◉" Click="WakeButton_Click" MinWidth="82" ToolTip="Listen locally for the configured wake phrase, then capture a command"/>
               <Button x:Name="LanguageButton" Content="RU  /  EN" Click="LanguageButton_Click" MinWidth="72" ToolTip="Switch offline dictation between the configured primary and secondary Windows speech languages"/>
               <Button x:Name="MicButton" Content="MIC  ●" Click="MicButton_Click" MinWidth="82" ToolTip="Start or stop offline Windows speech recognition"/>
@@ -87,4 +87,3 @@
     </DockPanel>
   </Grid>
 </Window>
-

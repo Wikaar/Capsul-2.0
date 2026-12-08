@@ -2,7 +2,6 @@ using System.Globalization;
 using System.Net;
 using System.Net.Http;
 using System.Text;
-using System.Reflection;
 using Capsule.AI;
 using Capsule.Agents;
 using Capsule.Core;
@@ -23,7 +22,6 @@ internal static class Program
         await WindowsSystemMonitorCapture();
         ProviderRegistryLookup();
         CodexProviderIdentity();
-        CodexAppServerUsesUtf8();
         AgentToolRegistryExecution();
         PersonalVoiceDictionaryNormalization();
         WakeWordGrammarCreation();
@@ -169,17 +167,6 @@ internal static class Program
         provider.DisposeAsync().AsTask().GetAwaiter().GetResult();
     }
 
-    private static void CodexAppServerUsesUtf8()
-    {
-        var factory = typeof(CodexAppServerProvider).GetMethod("CreateStartInfo", BindingFlags.NonPublic | BindingFlags.Static)
-            ?? throw new InvalidOperationException("Codex process configuration was not found.");
-        var startInfo = (System.Diagnostics.ProcessStartInfo)factory.Invoke(null, null)!;
-        Assert(startInfo.StandardInputEncoding?.CodePage == Encoding.UTF8.CodePage &&
-            startInfo.StandardOutputEncoding?.CodePage == Encoding.UTF8.CodePage &&
-            startInfo.StandardErrorEncoding?.CodePage == Encoding.UTF8.CodePage,
-            "Codex App Server redirected streams should use UTF-8 to preserve Cyrillic text.");
-    }
-
     private static void AgentToolRegistryExecution()
     {
         var registry = new AgentToolRegistry();
@@ -252,4 +239,3 @@ internal static class Program
             Task.FromResult(responseFactory(request));
     }
 }
-
