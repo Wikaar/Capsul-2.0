@@ -31,14 +31,22 @@ internal static class Program
             var expected = new[]
             {
                 new ChatMessage("user", "Hello Capsule", DateTimeOffset.UtcNow),
-                new ChatMessage("assistant", "Hello. Ready.", DateTimeOffset.UtcNow)
+                new ChatMessage("assistant", "Hello. Ready.", DateTimeOffset.UtcNow),
+                new ChatMessage("assistant", "", DateTimeOffset.UtcNow,
+                    ToolCalls: new[] { new ChatToolCall("call-1", "get_local_time", "{}") }),
+                new ChatMessage("tool", """{"localTime":"test"}""", DateTimeOffset.UtcNow,
+                    Name: "get_local_time", ToolCallId: "call-1")
             };
             await store.SaveAsync(expected);
             var actual = await store.LoadAsync();
-            Assert(actual.Count == 2, "Conversation store should restore both messages.");
+            Assert(actual.Count == 4, "Conversation store should restore all messages.");
             Assert(actual[0].Role == "user" && actual[0].Content == "Hello Capsule",
                 "Conversation store should preserve role and content.");
             Assert(actual[1].Role == "assistant", "Conversation store should preserve message order.");
+            Assert(actual[2].ToolCalls?.Single().Id == "call-1",
+                "Conversation store should preserve assistant tool calls.");
+            Assert(actual[3].Role == "tool" && actual[3].ToolCallId == "call-1" && actual[3].Name == "get_local_time",
+                "Conversation store should preserve tool response metadata.");
         }
         finally
         {
