@@ -1,4 +1,5 @@
 using System.IO;
+using System.Globalization;
 using System.Text.Json;
 using System.Windows;
 using System.Windows.Controls;
@@ -158,8 +159,19 @@ internal sealed class SettingsWindow : Window
         if (string.IsNullOrWhiteSpace(_provider.Text) || string.IsNullOrWhiteSpace(_model.Text)
             || string.IsNullOrWhiteSpace(_wakeWord.Text))
         {
-            MessageBox.Show(this, "Provider, model and wake-word name are required.", "Missing settings",
+            MessageBox.Show(this, "Provider, model and wake phrase are required.", "Missing settings",
                 MessageBoxButton.OK, MessageBoxImage.Warning);
+            return;
+        }
+        try
+        {
+            _ = CultureInfo.GetCultureInfo(_primaryCulture.Text.Trim());
+            _ = CultureInfo.GetCultureInfo(_secondaryCulture.Text.Trim());
+        }
+        catch (CultureNotFoundException)
+        {
+            MessageBox.Show(this, "Enter valid Windows culture names, for example ru-RU and en-US.",
+                "Invalid speech language", MessageBoxButton.OK, MessageBoxImage.Warning);
             return;
         }
 
