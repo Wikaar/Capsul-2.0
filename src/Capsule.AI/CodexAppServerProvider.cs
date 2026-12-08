@@ -186,10 +186,16 @@ public sealed class CodexAppServerProvider : IChatProvider, IAsyncDisposable
     {
         try
         {
-            while (!process.HasExited && !cancellationToken.IsCancellationRequested)
+            while (!cancellationToken.IsCancellationRequested)
             {
                 var line = await process.StandardOutput.ReadLineAsync(cancellationToken);
-                if (line is null) break;
+                if (line is null)
+                {
+                    var stderr = _stderrTask is null ? "" : await _stderrTask;
+                    throw new InvalidOperationException(string.IsNullOrWhiteSpace(stderr)
+                        ? "Codex App Server closed its output unexpectedly. Verify that the Codex CLI is installed and available on PATH."
+                        : stderr.Trim());
+                }
                 if (string.IsNullOrWhiteSpace(line)) continue;
                 JsonObject message;
                 try { message = JsonNode.Parse(line)?.AsObject() ?? new JsonObject(); }
