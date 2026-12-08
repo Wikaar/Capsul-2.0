@@ -54,13 +54,13 @@ public sealed class GeminiLiveVoiceBridge : IAsyncDisposable
         };
     }
 
-    public async Task StartAsync(string apiKey, string model, CancellationToken cancellationToken = default)
+    public async Task StartAsync(string apiKey, string model, string? systemInstruction = null, CancellationToken cancellationToken = default)
     {
         ObjectDisposedException.ThrowIf(_disposed, this);
         if (IsRunning) return;
 
         StatusChanged?.Invoke("CONNECTING TO GEMINI LIVE");
-        await _session.ConnectAsync(apiKey, model, cancellationToken: cancellationToken);
+        await _session.ConnectAsync(apiKey, model, systemInstruction ?? "You are Capsule, a helpful desktop AI assistant. Reply in the user's language.", cancellationToken);
         _speaker.Play();
         _microphone.StartRecording();
         IsRunning = true;
