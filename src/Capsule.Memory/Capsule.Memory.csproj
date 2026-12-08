@@ -3,4 +3,7 @@
     <RootNamespace>Capsule.Memory</RootNamespace>
     <AssemblyName>Capsule.Memory</AssemblyName>
   </PropertyGroup>
+  <ItemGroup>
+    <ProjectReference Include="../Capsule.Core/Capsule.Core.csproj" />
+  </ItemGroup>
 </Project>
