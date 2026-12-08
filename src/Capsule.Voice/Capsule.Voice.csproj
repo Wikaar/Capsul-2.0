@@ -5,6 +5,9 @@
     <RootNamespace>Capsule.Voice</RootNamespace>
     <AssemblyName>Capsule.Voice</AssemblyName>
   </PropertyGroup>
-  <ItemGroup><PackageReference Include="System.Speech" Version="10.0.0" /></ItemGroup>
+  <ItemGroup>
+    <PackageReference Include="System.Speech" Version="10.0.0" />
+    <PackageReference Include="NAudio" Version="2.2.1" />
+  </ItemGroup>
   <ItemGroup><ProjectReference Include="../Capsule.Core/Capsule.Core.csproj" /></ItemGroup>
 </Project>
