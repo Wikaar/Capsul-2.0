@@ -38,6 +38,13 @@ public sealed class GeminiLiveVoiceBridge : IAsyncDisposable
         _session.OutputTranscriptReceived += text => OutputTranscriptReceived?.Invoke(text);
         _session.AudioReceived += audio => _playback.AddSamples(audio, 0, audio.Length);
         _session.ErrorReceived += error => ErrorReceived?.Invoke(error);
+        _session.ConnectionClosed += reason =>
+        {
+            IsRunning = false;
+            try { _microphone.StopRecording(); } catch { }
+            try { _speaker.Stop(); } catch { }
+            StatusChanged?.Invoke("GEMINI LIVE · CONNECTION CLOSED");
+        };
         _session.TurnCompleted += () => TurnCompleted?.Invoke();
         _session.ToolCallReceived += call => ToolCallReceived?.Invoke(call);
         _microphone.DataAvailable += Microphone_DataAvailable;
