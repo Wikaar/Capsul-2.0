@@ -341,7 +341,12 @@ public partial class MainWindow : Window
         bridge.ToolCallReceived += call => Dispatcher.InvokeAsync(() => _ = HandleLiveToolCallAsync(bridge, call));
         try
         {
-            await bridge.StartAsync(apiKey, model);
+            var recentContext = string.Join("\n", _history.TakeLast(12)
+                .Where(item => item.Role is "user" or "assistant")
+                .Select(item => $"{item.Role}: {item.Content}"));
+            var systemInstruction = "You are Capsule, a helpful desktop AI assistant. Be clear, practical, and reply in the user's language. You may use the approved read-only local tools when useful. " +
+                (string.IsNullOrWhiteSpace(recentContext) ? "" : "Recent conversation context:\n" + recentContext);
+            await bridge.StartAsync(apiKey, model, systemInstruction);
             LiveButton.Content = "STOP LIVE  ■";
             NeuralCore.SetState(AssistantState.Listening);
             StatusText.Text = "GEMINI LIVE · LISTENING";
