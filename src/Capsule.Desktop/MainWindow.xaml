@@ -24,6 +24,7 @@
         <TextBlock Text="AUTONOMOUS INTELLIGENCE SYSTEM  /  2.0.0" FontSize="10" Foreground="#71869D" Margin="1,3,0,0"/>
       </StackPanel>
       <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" VerticalAlignment="Center">
+        <Button x:Name="ConnectCodexButton" Content="CONNECT CODEX" Click="ConnectCodexButton_Click" Padding="10,6" FontSize="10" ToolTip="Sign in to Codex with your ChatGPT account in the browser"/>
         <Button Content="SETTINGS" Click="SettingsButton_Click" Padding="10,6" FontSize="10"/>
         <Ellipse x:Name="StatusDot" Width="8" Height="8" Fill="#E8B35C" Margin="8,0,8,0"/>
         <TextBlock x:Name="StatusText" Text="INITIALIZING" Foreground="#91A6BA" FontSize="11" VerticalAlignment="Center"/>
