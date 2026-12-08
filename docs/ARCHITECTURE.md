@@ -34,7 +34,7 @@
 
 **Offline dictation:** Windows microphone → NAudio/WASAPI → mono 16 kHz PCM → local Vosk model → composer text → user presses Send → text assistant.
 
-**Wake word:** WASAPI microphone → Vosk grammar constrained to the configured phrase → local activation → full Vosk dictation for the command window. Models are downloaded on first use and cached under `%LOCALAPPDATA%\Capsule\Models`; `CAPSULE_VOSK_MODEL_PATH` can point at an existing model folder.
+**Wake word:** WASAPI microphone → Vosk grammar constrained to the configured phrase → local activation → full Vosk dictation for the command window. Models are downloaded during startup initialization or first voice use and cached under `%LOCALAPPDATA%\Capsule\Models`; `CAPSULE_VOSK_MODEL_PATH` can point at an existing model folder.
 
 **Gemini Live:** 16 kHz mono PCM microphone capture → Gemini Live WebSocket → 24 kHz mono PCM playback. Input/output transcripts are appended to local conversation history. Gemini Live function calls pass through the same read-only allow-list and explicit approval prompt.
 
