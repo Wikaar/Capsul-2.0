@@ -63,7 +63,7 @@ public partial class MainWindow : Window
         var url = useCodex ? "http://127.0.0.1" : Environment.GetEnvironmentVariable("CAPSULE_AI_BASE_URL") ?? _settings.BaseUrl;
         var model = useCodex ? "Codex App Server" : Environment.GetEnvironmentVariable("CAPSULE_AI_MODEL") ?? _settings.Model;
         var key = Environment.GetEnvironmentVariable("CAPSULE_AI_API_KEY") ?? "";
-        _settings = new CapsuleSettings(name, url, model) { EnableAgentTools = _settings.EnableAgentTools };
+        _settings = _settings with { ProviderName = name, BaseUrl = url, Model = model };
         _provider = useCodex ? new CodexAppServerProvider() : new OpenAiCompatibleProvider(name, url, model, key);
         ProviderHint.Text = useCodex ? "Provider: OpenAI Codex  •  ChatGPT sign-in" : $"Provider: {name}  •  {model}";
         StatusText.Text = useCodex ? "CODEX / SIGN-IN REQUIRED" : "READY  /  LOCAL PROVIDER";
@@ -113,6 +113,7 @@ public partial class MainWindow : Window
         if (dialog.ShowDialog() != true || dialog.Result is null) return;
 
         _settings = dialog.Result;
+        _voiceDictionary.Clear();
         foreach (var entry in _settings.VoiceDictionary) _voiceDictionary.Set(entry.Key, entry.Value);
         CapsuleSettingsStore.Save(_settings);
         var key = Environment.GetEnvironmentVariable("CAPSULE_AI_API_KEY") ?? "";
@@ -153,9 +154,11 @@ public partial class MainWindow : Window
                 (previous as IDisposable)?.Dispose();
                 if (previous is CodexAppServerProvider previousCodex) await previousCodex.DisposeAsync();
             }
-            _settings = new CapsuleSettings("Codex", "http://127.0.0.1", "Codex App Server")
+            _settings = _settings with
             {
-                EnableAgentTools = _settings.EnableAgentTools
+                ProviderName = "Codex",
+                BaseUrl = "http://127.0.0.1",
+                Model = "Codex App Server"
             };
             CapsuleSettingsStore.Save(_settings);
             ProviderHint.Text = "Provider: OpenAI Codex  •  ChatGPT sign-in";
