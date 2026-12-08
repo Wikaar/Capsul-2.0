@@ -288,6 +288,11 @@ public partial class MainWindow : Window
 
     private async void LiveButton_Click(object sender, RoutedEventArgs e)
     {
+        if (_liveVoice is not null && !_liveVoice.IsRunning)
+        {
+            await _liveVoice.DisposeAsync();
+            _liveVoice = null;
+        }
         if (_liveVoice?.IsRunning == true)
         {
             LiveButton.IsEnabled = false;
