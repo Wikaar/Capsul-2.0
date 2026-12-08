@@ -34,7 +34,7 @@
         <Grid>
           <Grid.RowDefinitions><RowDefinition Height="Auto"/><RowDefinition Height="*"/><RowDefinition Height="Auto"/></Grid.RowDefinitions>
           <StackPanel Margin="22,18,22,0">
-            <TextBlock Text="NEURAL CORE" FontSize="12" CharacterSpacing="180" Foreground="#9BB4C8"/>
+            <TextBlock Text="NEURAL CORE" FontSize="12" Foreground="#9BB4C8"/>
             <TextBlock Text="Live neural visualization" FontSize="11" Foreground="#526B82" Margin="0,5,0,0"/>
           </StackPanel>
           <neural:NeuralCoreControl x:Name="NeuralCore" Grid.Row="1" Margin="10"/>
@@ -47,7 +47,7 @@
       <Grid Grid.Column="1">
         <Grid.RowDefinitions><RowDefinition Height="Auto"/><RowDefinition Height="*"/><RowDefinition Height="Auto"/></Grid.RowDefinitions>
         <StackPanel Margin="8,4,8,14">
-          <TextBlock Text="CONVERSATION" FontSize="12" CharacterSpacing="160" Foreground="#9BB4C8"/>
+          <TextBlock Text="CONVERSATION" FontSize="12" Foreground="#9BB4C8"/>
           <TextBlock Text="Local-first assistant interface" FontSize="11" Foreground="#526B82" Margin="0,5,0,0"/>
         </StackPanel>
         <Border Grid.Row="1" Background="#0B1421" BorderBrush="#1D3045" BorderThickness="1" CornerRadius="16" Padding="16">
