@@ -5,12 +5,12 @@
 ### Offline speech and wake phrase
 - Offline dictation uses NAudio/WASAPI capture and the local Vosk model. Microphone audio stays on the PC in this mode.
 - The user can start and stop a local wake phrase listener with the **WAKE** button.
-- Wake phrase is configurable in Settings (default: `Капсула`). For Russian Vosk, Latin phrases also include a Russian acoustic form (for example `Jarvis` matches `джарвис`).
+- Wake phrase is configurable in Settings (default: `Капсула`). Russian mode also matches Russian acoustic spellings for Latin phrases (for example `Jarvis` matches `джарвис`). The unrestricted Vosk recognizer inspects partial results rather than restricting decoding to a phrase-only grammar.
 - Vosk downloads its model on first use and caches it under `%LOCALAPPDATA%\Capsule\Models`; no Windows Speech language pack is needed.
 - After the wake phrase is recognized, Capsule opens a 12-second command window and routes dictation into the chat composer. The command is not sent automatically; the user reviews and presses SEND.
 - After 12 seconds without another recognized command, the listener returns to wake-phrase mode. The **STOP WAKE** button turns the microphone off.
 - Wake-word listening is opt-in in Settings and started manually. It does not silently start on application launch.
-- The microphone status reports when WASAPI receives an audio signal and warns if the selected input remains silent.
+- The microphone status reports when WASAPI receives an audio signal and warns if the selected input remains silent. While waiting for the wake phrase it displays Vosk's current partial transcript, making microphone and pronunciation issues visible.
 
 ### Russian / English speech
 - Settings store primary and secondary speech cultures (default `ru-RU` and `en-US`).
@@ -33,7 +33,7 @@ CI verifies compilation, smoke tests, standalone publishing and artifact upload.
 
 ## Known limitations
 
-- Wake phrase recognition uses a Vosk grammar constrained to the configured phrase. Recognition quality depends on the selected Vosk model and microphone.
+- Wake phrase recognition uses the selected local Vosk model's partial and final transcripts; it is not a dedicated acoustic wake-word model. Recognition quality depends on the model, microphone and pronunciation.
 - Wake phrase and command recognition use the primary culture in wake mode. After wake, commands are dictated with the same recognizer culture. Use the RU / EN button to select the local Vosk model before starting wake mode.
 - The offline dictation service loads one local Vosk model per session. It does not perform automatic language identification or guarantee Russian-English code-switching in one utterance.
 - Gemini Live is cloud-based and requires a Google API key and internet access. Offline dictation and wake phrase recognition do not require a cloud connection.
@@ -47,4 +47,4 @@ CI verifies compilation, smoke tests, standalone publishing and artifact upload.
 4. Wait 12 seconds and confirm the listener returns to wake mode; press STOP WAKE and confirm the microphone stops.
 5. Press RU / EN, dictate an English app name, switch back and dictate a Russian sentence with an English proper noun. Add an alias if the recognizer mishears the name.
 6. Test "open Discord", "open Steam", "close Discord" and "close it" against the applications installed on that PC.
-7. Test **LIVE** with Fish Audio configured; verify the reply is spoken and local Vosk listening resumes.
+7. Test **LIVE** with Fish Audio configured; verify a concise butler-style reply is spoken, the Neural Core pulses with the audio, and local Vosk listening resumes.
