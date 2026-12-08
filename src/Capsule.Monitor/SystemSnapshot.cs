@@ -1,7 +1,8 @@
 namespace Capsule.Monitor;
 
 public sealed record SystemSnapshot(DateTimeOffset CapturedAt, double? CpuPercent, double? MemoryUsedBytes,
-    double? MemoryTotalBytes, double? GpuPercent = null, double? GpuTemperatureCelsius = null);
+    double? MemoryTotalBytes, double? GpuPercent = null, double? GpuTemperatureCelsius = null,
+    double? GpuMemoryUsedBytes = null, double? GpuMemoryTotalBytes = null);
 
 public interface ISystemMonitor
 {
