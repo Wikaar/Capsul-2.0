@@ -2,9 +2,24 @@ namespace Capsule.Core;
 
 public enum AssistantState { Standby, Listening, Thinking, Speaking, Error }
 
-public sealed record ChatMessage(string Role, string Content, DateTimeOffset CreatedAt);
-public sealed record ChatRequest(IReadOnlyList<ChatMessage> Messages, string? SystemPrompt = null);
-public sealed record ChatResponse(string Text, string Provider, string Model);
+public sealed record ChatToolCall(string Id, string Name, string ArgumentsJson);
+public sealed record ChatToolDefinition(string Name, string Description, string ParametersJson);
+public sealed record ChatMessage(
+    string Role,
+    string Content,
+    DateTimeOffset CreatedAt,
+    string? Name = null,
+    string? ToolCallId = null,
+    IReadOnlyList<ChatToolCall>? ToolCalls = null);
+public sealed record ChatRequest(
+    IReadOnlyList<ChatMessage> Messages,
+    string? SystemPrompt = null,
+    IReadOnlyList<ChatToolDefinition>? Tools = null);
+public sealed record ChatResponse(
+    string Text,
+    string Provider,
+    string Model,
+    IReadOnlyList<ChatToolCall>? ToolCalls = null);
 
 public interface IChatProvider
 {
