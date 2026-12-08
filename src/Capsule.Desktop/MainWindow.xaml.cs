@@ -328,7 +328,7 @@ public partial class MainWindow : Window
         {
             StatusText.Text = status;
             LiveButton.Content = bridge.IsRunning ? "STOP LIVE  ■" : "LIVE  ◉";
-            if (!bridge.IsRunning && status.Contains("CONNECTION CLOSED", StringComparison.OrdinalIgnoreCase))
+            if (!bridge.IsRunning && LiveButton.IsEnabled && status.Contains("CONNECTION CLOSED", StringComparison.OrdinalIgnoreCase))
             {
                 if (ReferenceEquals(_liveVoice, bridge)) _liveVoice = null;
                 _ = bridge.DisposeAsync();
