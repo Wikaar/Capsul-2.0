@@ -65,15 +65,15 @@
         <Grid Grid.Row="2" Margin="0,12,0,0">
           <Grid.RowDefinitions><RowDefinition Height="Auto"/><RowDefinition Height="Auto"/></Grid.RowDefinitions>
           <TextBox x:Name="MessageInput" MinHeight="82" MaxHeight="140" AcceptsReturn="True" TextWrapping="Wrap"
-                   VerticalScrollBarVisibility="Auto" KeyDown="MessageInput_KeyDown"
+                   VerticalScrollBarVisibility="Auto" PreviewKeyDown="MessageInput_PreviewKeyDown"
                    ToolTip="Enter sends, Shift+Enter adds a line"/>
           <DockPanel Grid.Row="1" LastChildFill="False" Margin="0,6,0,0">
             <TextBlock x:Name="ProviderHint" Text="Provider: Ollama (local default)" Foreground="#627B91" FontSize="10" VerticalAlignment="Center"/>
             <WrapPanel DockPanel.Dock="Right" HorizontalAlignment="Right">
-              <Button x:Name="LiveButton" Content="LIVE  ◉" Click="LiveButton_Click" MinWidth="82" ToolTip="Start or stop Codex voice mode using Windows Speech"/>
+              <Button x:Name="LiveButton" Content="LIVE  ◉" Click="LiveButton_Click" MinWidth="82" ToolTip="Codex voice mode: local Vosk recognition and Fish Audio speech"/>
               <Button x:Name="WakeButton" Content="WAKE  ◉" Click="WakeButton_Click" MinWidth="82" ToolTip="Listen locally for the configured wake phrase, then capture a command"/>
-              <Button x:Name="LanguageButton" Content="RU  /  EN" Click="LanguageButton_Click" MinWidth="72" ToolTip="Switch offline dictation between the configured primary and secondary Windows speech languages"/>
-              <Button x:Name="MicButton" Content="MIC  ●" Click="MicButton_Click" MinWidth="82" ToolTip="Start or stop offline Windows speech recognition"/>
+              <Button x:Name="LanguageButton" Content="RU  /  EN" Click="LanguageButton_Click" MinWidth="72" ToolTip="Switch offline dictation between Russian and English Vosk models"/>
+              <Button x:Name="MicButton" Content="MIC  ●" Click="MicButton_Click" MinWidth="82" ToolTip="Start or stop local WASAPI and Vosk dictation"/>
               <Button x:Name="SpeakButton" Content="VOICE  ▶" Click="SpeakButton_Click" MinWidth="96" ToolTip="Synthesize and play the latest assistant response with Fish Audio"/>
               <Button x:Name="SendButton" Content="SEND  →" Click="SendButton_Click" MinWidth="110"/>
             </WrapPanel>

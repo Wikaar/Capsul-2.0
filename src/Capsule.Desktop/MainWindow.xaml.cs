@@ -2,7 +2,6 @@ using System.IO;
 using System.Globalization;
 using System.Reflection;
 using System.Text.Json;
-using System.Speech.Synthesis;
 using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Input;
@@ -42,7 +41,7 @@ public partial class MainWindow : Window
     private string? _lastAssistantResponse;
     private bool _isSpeaking;
     private bool _codexLiveMode;
-    private readonly SpeechSynthesizer _windowsSpeech = new();
+    private TaskCompletionSource<Exception?>? _playbackCompletion;
     private readonly WindowsSystemMonitor _systemMonitor = new();
     private readonly DispatcherTimer _monitorTimer = new() { Interval = TimeSpan.FromSeconds(3) };
     private bool _monitorCaptureInProgress;
@@ -204,13 +203,12 @@ public partial class MainWindow : Window
 
     private async void SendButton_Click(object sender, RoutedEventArgs e) => await SendAsync();
 
-    private async void MessageInput_KeyDown(object sender, KeyEventArgs e)
+    private async void MessageInput_PreviewKeyDown(object sender, KeyEventArgs e)
     {
-        if (e.Key == Key.Enter && Keyboard.Modifiers != ModifierKeys.Shift)
-        {
-            e.Handled = true;
-            await SendAsync();
-        }
+        var key = e.Key == Key.System ? e.SystemKey : e.Key;
+        if (key != Key.Enter || (Keyboard.Modifiers & ModifierKeys.Shift) != 0) return;
+        e.Handled = true;
+        await SendAsync();
     }
 
     private async Task SendAsync()
@@ -421,6 +419,13 @@ public partial class MainWindow : Window
             AddMessage("CODEX LIVE", _isRussian ? "Выберите Codex в настройках, чтобы использовать голосовой режим." : "Select Codex in Settings to use voice mode.", false, true);
             return;
         }
+        if (!HasFishAudioConfiguration())
+        {
+            AddMessage("VOICE", _isRussian
+                ? "Для голосового режима Codex настройте ключ Fish Audio и Voice ID в настройках."
+                : "Configure the Fish Audio key and Voice ID in Settings to use Codex voice mode.", false, true);
+            return;
+        }
         try
         {
             if (_speechInput.IsListening) await _speechInput.StopAsync();
@@ -590,11 +595,8 @@ public partial class MainWindow : Window
             await SendAsync();
             if (!_codexLiveMode || string.IsNullOrWhiteSpace(_lastAssistantResponse) ||
                 string.Equals(previousResponse, _lastAssistantResponse, StringComparison.Ordinal)) return;
-            NeuralCore.SetState(AssistantState.Speaking);
-            var voice = _windowsSpeech.GetInstalledVoices()
-                .FirstOrDefault(v => v.VoiceInfo.Culture.Name.Equals(_activeSpeechCulture, StringComparison.OrdinalIgnoreCase));
-            if (voice is not null) _windowsSpeech.SelectVoice(voice.VoiceInfo.Name);
-            await Task.Run(() => _windowsSpeech.Speak(_lastAssistantResponse));
+            await PlayFishAudioAsync(_lastAssistantResponse, waitForPlayback: true);
+            if (!_codexLiveMode) return;
             await _speechInput.StartAsync(GetAvailableSpeechCulture());
             NeuralCore.SetState(AssistantState.Listening);
         }
@@ -611,14 +613,30 @@ public partial class MainWindow : Window
     {
         Dispatcher.InvokeAsync(() =>
         {
-            StatusText.Text = status;
+            var noSignal = status.StartsWith("NO MICROPHONE SIGNAL", StringComparison.OrdinalIgnoreCase);
+            var audioError = status.StartsWith("AUDIO CAPTURE ERROR", StringComparison.OrdinalIgnoreCase);
+            var speechError = status.StartsWith("VOSK ERROR", StringComparison.OrdinalIgnoreCase) ||
+                              status.StartsWith("SPEECH ERROR", StringComparison.OrdinalIgnoreCase);
+            StatusText.Text = noSignal
+                ? (_isRussian ? "НЕТ СИГНАЛА МИКРОФОНА · ПРОВЕРЬТЕ УСТРОЙСТВО ВВОДА" : "NO MICROPHONE SIGNAL · CHECK INPUT DEVICE")
+                : status.StartsWith("MICROPHONE SIGNAL DETECTED", StringComparison.OrdinalIgnoreCase)
+                    ? (_isRussian ? "СИГНАЛ МИКРОФОНА ОБНАРУЖЕН" : status)
+                    : audioError || speechError
+                        ? $"{(_isRussian ? "ОШИБКА МИКРОФОНА" : "MICROPHONE ERROR")}: {status[(status.IndexOf('·') + 1)..].Trim()}"
+                        : status;
             if (_speechInput.IsWakeWordMode)
                 WakeButton.Content = _speechInput.IsAwaitingCommand ? "SPEAK NOW  ●" : "STOP WAKE  ■";
             if (status.StartsWith("MICROPHONE OFF", StringComparison.OrdinalIgnoreCase) ||
-                status.StartsWith("SPEECH ERROR", StringComparison.OrdinalIgnoreCase))
+                audioError || speechError)
             {
                 MicButton.Content = "MIC  ●";
                 WakeButton.Content = "WAKE  ◉";
+                if (audioError || speechError)
+                {
+                    _codexLiveMode = false;
+                    LiveButton.Content = "LIVE  ◉";
+                    NeuralCore.SetState(AssistantState.Error);
+                }
             }
         });
     }
@@ -632,65 +650,73 @@ public partial class MainWindow : Window
         }
 
         var text = _lastAssistantResponse;
-        var apiKey = Environment.GetEnvironmentVariable("FISH_AUDIO_API_KEY");
-        var voiceId = Environment.GetEnvironmentVariable("FISH_AUDIO_VOICE_ID");
-        if (string.IsNullOrWhiteSpace(apiKey))
-        {
-            try { apiKey = _settings.FishAudioApiKey; } catch (Exception ex) { AddMessage("VOICE", $"Could not unlock Fish Audio key: {ex.Message}", false, true); return; }
-        }
-        if (string.IsNullOrWhiteSpace(voiceId)) voiceId = _settings.FishAudioVoiceId;
         if (string.IsNullOrWhiteSpace(text))
         {
-            AddMessage("VOICE", "There is no assistant response to read yet.", false, true);
-            return;
-        }
-        if (string.IsNullOrWhiteSpace(apiKey) || string.IsNullOrWhiteSpace(voiceId))
-        {
-            AddMessage("VOICE", _isRussian ? "Укажите ключ и голос Fish Audio в настройках." : "Configure the Fish Audio key and voice in Settings.", false, true);
+            AddMessage("VOICE", _isRussian ? "Пока нет ответа для озвучивания." : "There is no assistant response to read yet.", false, true);
             return;
         }
 
         SpeakButton.IsEnabled = false;
-        StatusText.Text = "GENERATING SPEECH";
+        StatusText.Text = _isRussian ? "СИНТЕЗ РЕЧИ" : "GENERATING SPEECH";
         try
         {
-            var fishModel = Environment.GetEnvironmentVariable("FISH_AUDIO_MODEL") ?? _settings.FishAudioModel;
-            var fishLatency = Environment.GetEnvironmentVariable("FISH_AUDIO_LATENCY") ?? _settings.FishAudioLatency;
-            var fishSpeed = double.TryParse(Environment.GetEnvironmentVariable("FISH_AUDIO_SPEED"),
-                NumberStyles.Float, CultureInfo.InvariantCulture, out var parsedSpeed) ? parsedSpeed : _settings.FishAudioSpeed;
-            using var voice = new FishAudioProvider(apiKey, voiceId, fishModel, fishLatency, fishSpeed);
-            var bytes = await voice.SynthesizeAsync(text);
-            StopPlayback();
-            _audioReader = new Mp3FileReader(new MemoryStream(bytes));
-            _audioOutput = new WaveOutEvent();
-            _audioOutput.PlaybackStopped += AudioOutput_PlaybackStopped;
-            _audioOutput.Init(_audioReader);
-            _isSpeaking = true;
-            SpeakButton.Content = "STOP  ■";
-            SpeakButton.IsEnabled = true;
-            StatusText.Text = "SPEAKING";
-            NeuralCore.SetState(AssistantState.Speaking);
-            _audioOutput.Play();
+            await PlayFishAudioAsync(text, waitForPlayback: false);
         }
         catch (Exception ex)
         {
             StopPlayback();
             SpeakButton.IsEnabled = true;
             SpeakButton.Content = "VOICE  ▶";
-            StatusText.Text = "VOICE ERROR";
+            StatusText.Text = _isRussian ? "ОШИБКА ОЗВУЧИВАНИЯ" : "VOICE ERROR";
             NeuralCore.SetState(AssistantState.Error);
             AddMessage("VOICE ERROR", ex.Message, false, true);
         }
     }
 
+    private async Task PlayFishAudioAsync(string text, bool waitForPlayback)
+    {
+        var apiKey = Environment.GetEnvironmentVariable("FISH_AUDIO_API_KEY");
+        var voiceId = Environment.GetEnvironmentVariable("FISH_AUDIO_VOICE_ID");
+        if (string.IsNullOrWhiteSpace(apiKey)) apiKey = _settings.FishAudioApiKey;
+        if (string.IsNullOrWhiteSpace(voiceId)) voiceId = _settings.FishAudioVoiceId;
+        if (string.IsNullOrWhiteSpace(apiKey) || string.IsNullOrWhiteSpace(voiceId))
+            throw new InvalidOperationException(_isRussian
+                ? "Укажите ключ и Voice ID Fish Audio в настройках."
+                : "Configure the Fish Audio API key and Voice ID in Settings.");
+
+        var fishModel = Environment.GetEnvironmentVariable("FISH_AUDIO_MODEL") ?? _settings.FishAudioModel;
+        var fishLatency = Environment.GetEnvironmentVariable("FISH_AUDIO_LATENCY") ?? _settings.FishAudioLatency;
+        var fishSpeed = double.TryParse(Environment.GetEnvironmentVariable("FISH_AUDIO_SPEED"),
+            NumberStyles.Float, CultureInfo.InvariantCulture, out var parsedSpeed) ? parsedSpeed : _settings.FishAudioSpeed;
+        using var voice = new FishAudioProvider(apiKey, voiceId, fishModel, fishLatency, fishSpeed);
+        var bytes = await voice.SynthesizeAsync(text);
+        StopPlayback();
+        var completion = new TaskCompletionSource<Exception?>(TaskCreationOptions.RunContinuationsAsynchronously);
+        _playbackCompletion = completion;
+        _audioReader = new Mp3FileReader(new MemoryStream(bytes));
+        _audioOutput = new WaveOutEvent();
+        _audioOutput.PlaybackStopped += AudioOutput_PlaybackStopped;
+        _audioOutput.Init(_audioReader);
+        _isSpeaking = true;
+        SpeakButton.Content = "STOP  ■";
+        SpeakButton.IsEnabled = true;
+        StatusText.Text = _isRussian ? "ВОСПРОИЗВЕДЕНИЕ · FISH AUDIO" : "SPEAKING · FISH AUDIO";
+        NeuralCore.SetState(AssistantState.Speaking);
+        _audioOutput.Play();
+        if (!waitForPlayback) return;
+        var playbackError = await completion.Task;
+        if (playbackError is not null) throw playbackError;
+    }
+
     private void AudioOutput_PlaybackStopped(object? sender, StoppedEventArgs e)
     {
+        Interlocked.Exchange(ref _playbackCompletion, null)?.TrySetResult(e.Exception);
         Dispatcher.Invoke(() =>
         {
             _isSpeaking = false;
             SpeakButton.Content = "VOICE  ▶";
             SpeakButton.IsEnabled = true;
-            StatusText.Text = "READY";
+            StatusText.Text = _isRussian ? "ГОТОВ" : "READY";
             NeuralCore.SetState(AssistantState.Standby);
             if (e.Exception is not null)
                 AddMessage("VOICE ERROR", e.Exception.Message, false, true);
@@ -700,6 +726,7 @@ public partial class MainWindow : Window
 
     private void StopPlayback()
     {
+        Interlocked.Exchange(ref _playbackCompletion, null)?.TrySetResult(null);
         _isSpeaking = false;
         var output = _audioOutput;
         _audioOutput = null;

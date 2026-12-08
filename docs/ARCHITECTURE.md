@@ -36,7 +36,7 @@
 
 **Wake word:** WASAPI microphone → Vosk grammar constrained to the configured phrase → local activation → full Vosk dictation for the command window. Models are downloaded during startup initialization or first voice use and cached under `%LOCALAPPDATA%\Capsule\Models`; `CAPSULE_VOSK_MODEL_PATH` can point at an existing model folder.
 
-**Gemini Live:** 16 kHz mono PCM microphone capture → Gemini Live WebSocket → 24 kHz mono PCM playback. Input/output transcripts are appended to local conversation history. Gemini Live function calls pass through the same read-only allow-list and explicit approval prompt.
+**Codex LIVE:** Windows microphone → NAudio/WASAPI → local Vosk recognition → Codex text response → Fish Audio synthesis → MP3 playback through NAudio. Microphone audio remains local; Gemini is not required.
 
 **Fish Audio:** latest assistant response → Fish Audio HTTP synthesis → MP3 playback through NAudio. This is non-streaming output-only TTS.
 
@@ -46,8 +46,7 @@ Neural Core consumes Standby, Listening, Thinking, Speaking and Error states; it
 
 ## Current limitations
 - Text chat and Fish Audio synthesis are non-streaming.
-- Fish Audio does not provide microphone input; offline Windows dictation and Gemini Live are separate modes.
-- Gemini Live uses a standard API key for local development. Production client-to-server deployments should use ephemeral tokens.
+- Fish Audio provides speech output; microphone input is handled separately by local Vosk recognition.
 - NVIDIA metrics require the NVIDIA driver utility; other GPUs display unavailable values.
 - Only read-only local agent tools are exposed. Arbitrary command execution, file mutation and unrestricted system access are deliberately excluded.
 - End-to-end audio device and cloud credential testing must be performed on the target Windows PC; CI validates compile, smoke tests and packaging.

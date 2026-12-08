@@ -10,7 +10,7 @@ namespace Capsule.Desktop;
 public sealed record CapsuleSettings(string ProviderName, string BaseUrl, string Model)
 {
     public bool EnableAgentTools { get; init; } = true;
-    public string WakeWordName { get; init; } = "Jarvis";
+    public string WakeWordName { get; init; } = "Капсула";
     public bool WakeWordEnabled { get; init; }
     public string PrimarySpeechCulture { get; init; } = "ru-RU";
     public string SecondarySpeechCulture { get; init; } = "en-US";
@@ -114,7 +114,7 @@ internal sealed class SettingsWindow : Window
         root.Children.Add(_agentTools);
 
         root.Children.Add(Heading(T("VOICE · WAKE WORD", "ГОЛОС · КОДОВАЯ ФРАЗА")));
-        root.Children.Add(Label(T("Wake phrase (recognized locally by Windows Speech)", "Кодовая фраза (распознаётся локально Windows Speech)")));
+        root.Children.Add(Label(T("Wake phrase (recognized locally by Vosk)", "Кодовая фраза (распознаётся локально Vosk)")));
         _wakeWord = AddInput(root, current.WakeWordName);
         _wakeWordEnabled = new CheckBox
         {
