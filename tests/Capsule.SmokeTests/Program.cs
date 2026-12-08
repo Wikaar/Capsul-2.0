@@ -8,12 +8,14 @@ using Capsule.Core;
 using Capsule.Memory;
 using Capsule.Voice;
 using Capsule.Monitor;
+using Capsule.Infrastructure;
 
 internal static class Program
 {
     private static async Task Main()
     {
         await ConversationStoreRoundTrip();
+        WindowsSecretProtection();
         await ProviderSuccess();
         await ProviderError();
         await ProviderToolCalling();
@@ -36,8 +38,8 @@ internal static class Program
             var store = new ConversationStore(file);
             var expected = new[]
             {
-                new ChatMessage("user", "Hello Capsule", DateTimeOffset.UtcNow),
-                new ChatMessage("assistant", "Hello. Ready.", DateTimeOffset.UtcNow),
+                new ChatMessage("user", "Привет, Capsule — ёжик 🦊", DateTimeOffset.UtcNow),
+                new ChatMessage("assistant", "Здравствуйте. Готово.", DateTimeOffset.UtcNow),
                 new ChatMessage("assistant", "", DateTimeOffset.UtcNow,
                     ToolCalls: new[] { new ChatToolCall("call-1", "get_local_time", "{}") }),
                 new ChatMessage("tool", """{"localTime":"test"}""", DateTimeOffset.UtcNow,
@@ -46,10 +48,12 @@ internal static class Program
             await store.SaveAsync(expected);
             var actual = await store.LoadAsync();
             Assert(actual.Count == 4, "Conversation store should restore all messages.");
-            Assert(actual[0].Role == "user" && actual[0].Content == "Hello Capsule",
-                "Conversation store should preserve role and content.");
+            Assert(actual[0].Role == "user" && actual[0].Content == "Привет, Capsule — ёжик 🦊",
+                "Conversation store should preserve UTF-8 Cyrillic and emoji content.");
+            var raw = await File.ReadAllTextAsync(file, System.Text.Encoding.UTF8);
+            Assert(raw.Contains("Привет", StringComparison.Ordinal), "Conversation JSON should remain readable UTF-8.");
             Assert(actual[1].Role == "assistant", "Conversation store should preserve message order.");
-            Assert(actual[2].ToolCalls?.Single().Id == "call-1",
+            Assert(actual[2].ToolCalls is { Count: 1 } calls && calls[0].Id == "call-1",
                 "Conversation store should preserve assistant tool calls.");
             Assert(actual[3].Role == "tool" && actual[3].ToolCallId == "call-1" && actual[3].Name == "get_local_time",
                 "Conversation store should preserve tool response metadata.");
@@ -58,6 +62,14 @@ internal static class Program
         {
             if (Directory.Exists(root)) Directory.Delete(root, true);
         }
+    }
+
+    private static void WindowsSecretProtection()
+    {
+        const string secret = "fish-audio-secret-ключ";
+        var protectedValue = WindowsSecretProtector.Protect(secret);
+        Assert(!protectedValue.Contains(secret, StringComparison.Ordinal), "Protected secrets must not be stored as plaintext.");
+        Assert(WindowsSecretProtector.Unprotect(protectedValue) == secret, "Windows DPAPI should round-trip a stored secret.");
     }
 
     private static async Task ProviderSuccess()
@@ -120,8 +132,9 @@ internal static class Program
                 Name: "get_app_info", ToolCallId: "call-prev")
         };
         var response = await provider.CompleteAsync(new ChatRequest(messages, "system", tools));
-        Assert(response.ToolCalls?.Count == 1, "Provider should parse function tool calls.");
-        Assert(response.ToolCalls!.Single().Name == "get_local_time" && response.ToolCalls.Single().Id == "call-1",
+        var toolCalls = response.ToolCalls ?? throw new InvalidOperationException("Provider should return function tool calls.");
+        Assert(toolCalls.Count == 1, "Provider should parse function tool calls.");
+        Assert(toolCalls.Single().Name == "get_local_time" && toolCalls.Single().Id == "call-1",
             "Provider should preserve tool call name and ID.");
         Assert(sentBody is not null && sentBody.Contains("tools") &&
             sentBody.Contains("tool_call_id") &&

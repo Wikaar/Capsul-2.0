@@ -46,6 +46,7 @@ public partial class MainWindow : Window
     private readonly WindowsSpeechInputService _speechInput = new();
     private string _activeSpeechCulture = "ru-RU";
     private GeminiLiveVoiceBridge? _liveVoice;
+    private bool _isRussian = true;
 
     public MainWindow()
     {
@@ -59,6 +60,7 @@ public partial class MainWindow : Window
         _speechInput.WakeWordDetected += SpeechInput_WakeWordDetected;
 
         _settings = CapsuleSettingsStore.Load();
+        _isRussian = _settings.Language == "ru";
         _activeSpeechCulture = Environment.GetEnvironmentVariable("CAPSULE_SPEECH_CULTURE") ?? _settings.PrimarySpeechCulture;
         LanguageButton.Content = _activeSpeechCulture.StartsWith("ru", StringComparison.OrdinalIgnoreCase) ? "RU  /  EN" : "EN  /  RU";
         foreach (var entry in _settings.VoiceDictionary) _voiceDictionary.Set(entry.Key, entry.Value);
@@ -73,13 +75,16 @@ public partial class MainWindow : Window
         StatusText.Text = useCodex ? "CODEX / SIGN-IN REQUIRED" : "READY  /  LOCAL PROVIDER";
         StatusDot.Fill = new SolidColorBrush(Color.FromRgb(66, 217, 150));
         NeuralCore.SetState(AssistantState.Standby);
-        SpeakButton.IsEnabled = !string.IsNullOrWhiteSpace(Environment.GetEnvironmentVariable("FISH_AUDIO_API_KEY"))
-            && !string.IsNullOrWhiteSpace(Environment.GetEnvironmentVariable("FISH_AUDIO_VOICE_ID"));
-        AddMessage("CAPSULE", $"Core initialized. Provider: {name}. Endpoint: {url}. Model: {model}.", false);
+        SpeakButton.IsEnabled = HasFishAudioConfiguration();
+        ApplyLocalization();
+        AddMessage("CAPSULE", _isRussian
+            ? $"Система запущена. Интеллект: {name}. Модель: {model}."
+            : $"Core initialized. Provider: {name}. Model: {model}.", false);
     }
 
     private async void MainWindow_Loaded(object sender, RoutedEventArgs e)
     {
+        ApplyResponsiveLayout();
         try
         {
             var saved = await _store.LoadAsync();
@@ -123,6 +128,8 @@ public partial class MainWindow : Window
         if (dialog.ShowDialog() != true || dialog.Result is null) return;
 
         _settings = dialog.Result;
+        _isRussian = _settings.Language == "ru";
+        ApplyLocalization();
         _activeSpeechCulture = _settings.PrimarySpeechCulture;
         LanguageButton.Content = _activeSpeechCulture.StartsWith("ru", StringComparison.OrdinalIgnoreCase) ? "RU  /  EN" : "EN  /  RU";
         _voiceDictionary.Clear();
@@ -147,7 +154,9 @@ public partial class MainWindow : Window
         }
         StatusText.Text = "SETTINGS SAVED";
         StatusDot.Fill = new SolidColorBrush(Color.FromRgb(66, 217, 150));
-        AddMessage("SYSTEM", $"Provider settings updated: {_settings.ProviderName} / {_settings.Model}.", false);
+        SpeakButton.IsEnabled = HasFishAudioConfiguration();
+        ApplyLocalization();
+        AddMessage("SYSTEM", _isRussian ? $"Настройки обновлены: {_settings.ProviderName} / {_settings.Model}." : $"Provider settings updated: {_settings.ProviderName} / {_settings.Model}.", false);
     }
 
 
@@ -173,10 +182,10 @@ public partial class MainWindow : Window
                 Model = "Codex App Server"
             };
             CapsuleSettingsStore.Save(_settings);
-            ProviderHint.Text = "Provider: OpenAI Codex  •  ChatGPT sign-in";
+            ApplyLocalization();
             StatusText.Text = "CODEX CONNECTED";
             StatusDot.Fill = new SolidColorBrush(Color.FromRgb(66, 217, 150));
-            AddMessage("SYSTEM", "Codex is now the primary Capsule brain. ChatGPT browser sign-in completed; no API key was used.", false);
+            AddMessage("SYSTEM", _isRussian ? "Codex подключён и выбран основным интеллектом Capsule. Вход выполнен через ChatGPT; API-ключ не использовался." : "Codex is now the primary Capsule brain. ChatGPT browser sign-in completed; no API key was used.", false);
         }
         catch (Exception ex)
         {
@@ -630,6 +639,11 @@ public partial class MainWindow : Window
         var text = _lastAssistantResponse;
         var apiKey = Environment.GetEnvironmentVariable("FISH_AUDIO_API_KEY");
         var voiceId = Environment.GetEnvironmentVariable("FISH_AUDIO_VOICE_ID");
+        if (string.IsNullOrWhiteSpace(apiKey))
+        {
+            try { apiKey = _settings.FishAudioApiKey; } catch (Exception ex) { AddMessage("VOICE", $"Could not unlock Fish Audio key: {ex.Message}", false, true); return; }
+        }
+        if (string.IsNullOrWhiteSpace(voiceId)) voiceId = _settings.FishAudioVoiceId;
         if (string.IsNullOrWhiteSpace(text))
         {
             AddMessage("VOICE", "There is no assistant response to read yet.", false, true);
@@ -637,7 +651,7 @@ public partial class MainWindow : Window
         }
         if (string.IsNullOrWhiteSpace(apiKey) || string.IsNullOrWhiteSpace(voiceId))
         {
-            AddMessage("VOICE", "Configure FISH_AUDIO_API_KEY and FISH_AUDIO_VOICE_ID in the environment, then restart Capsule.", false, true);
+            AddMessage("VOICE", _isRussian ? "Укажите ключ и голос Fish Audio в настройках." : "Configure the Fish Audio key and voice in Settings.", false, true);
             return;
         }
 
@@ -645,10 +659,10 @@ public partial class MainWindow : Window
         StatusText.Text = "GENERATING SPEECH";
         try
         {
-            var fishModel = Environment.GetEnvironmentVariable("FISH_AUDIO_MODEL") ?? "s2.1-pro-free";
-            var fishLatency = Environment.GetEnvironmentVariable("FISH_AUDIO_LATENCY") ?? "balanced";
+            var fishModel = Environment.GetEnvironmentVariable("FISH_AUDIO_MODEL") ?? _settings.FishAudioModel;
+            var fishLatency = Environment.GetEnvironmentVariable("FISH_AUDIO_LATENCY") ?? _settings.FishAudioLatency;
             var fishSpeed = double.TryParse(Environment.GetEnvironmentVariable("FISH_AUDIO_SPEED"),
-                NumberStyles.Float, CultureInfo.InvariantCulture, out var parsedSpeed) ? parsedSpeed : 1.0;
+                NumberStyles.Float, CultureInfo.InvariantCulture, out var parsedSpeed) ? parsedSpeed : _settings.FishAudioSpeed;
             using var voice = new FishAudioProvider(apiKey, voiceId, fishModel, fishLatency, fishSpeed);
             var bytes = await voice.SynthesizeAsync(text);
             StopPlayback();
@@ -724,6 +738,81 @@ public partial class MainWindow : Window
         DisposeAudio();
     }
 
+    private bool HasFishAudioConfiguration()
+    {
+        if (!string.IsNullOrWhiteSpace(Environment.GetEnvironmentVariable("FISH_AUDIO_API_KEY")))
+            return !string.IsNullOrWhiteSpace(Environment.GetEnvironmentVariable("FISH_AUDIO_VOICE_ID") ?? _settings.FishAudioVoiceId);
+        return !string.IsNullOrWhiteSpace(_settings.FishAudioApiKeyProtected)
+            && !string.IsNullOrWhiteSpace(Environment.GetEnvironmentVariable("FISH_AUDIO_VOICE_ID") ?? _settings.FishAudioVoiceId);
+    }
+
+    private void UiLanguageButton_Click(object sender, RoutedEventArgs e)
+    {
+        _isRussian = !_isRussian;
+        _settings = _settings with { Language = _isRussian ? "ru" : "en" };
+        CapsuleSettingsStore.Save(_settings);
+        ApplyLocalization();
+    }
+
+    private void ApplyLocalization()
+    {
+        UiLanguageButton.Content = _isRussian ? "EN" : "RU";
+        SettingsButton.Content = _isRussian ? "НАСТРОЙКИ" : "SETTINGS";
+        ConnectCodexButton.Content = _isRussian ? "ПОДКЛЮЧИТЬ CODEX" : "CONNECT CODEX";
+        NeuralTitle.Text = _isRussian ? "НЕЙРОСЕТЬ" : "NEURAL CORE";
+        NeuralSubtitle.Text = _isRussian ? "Визуализация в реальном времени" : "Live neural visualization";
+        StandbyLabel.Text = _isRussian ? "ОЖИДАНИЕ" : "STANDBY";
+        ConversationTitle.Text = _isRussian ? "ДИАЛОГ" : "CONVERSATION";
+        ConversationSubtitle.Text = _isRussian ? "Локальный интерфейс ассистента" : "Local-first assistant interface";
+        WelcomeText.Text = _isRussian
+            ? "Capsule готов. Подключите Codex или настройте локального провайдера."
+            : "Capsule is online. Connect Codex or configure a local provider to begin.";
+        LiveButton.Content = _isRussian ? "LIVE  ◉" : "LIVE  ◉";
+        WakeButton.Content = _isRussian ? "БУДИЛЬНИК  ◉" : "WAKE  ◉";
+        LanguageButton.ToolTip = _isRussian ? "Переключить язык офлайн-диктовки" : "Switch offline dictation language";
+        MicButton.Content = _isRussian ? "МИКРОФОН  ●" : "MIC  ●";
+        SpeakButton.Content = _isRussian ? "ГОЛОС  ▶" : "VOICE  ▶";
+        SendButton.Content = _isRussian ? "ОТПРАВИТЬ  →" : "SEND  →";
+        MessageInput.ToolTip = _isRussian ? "Enter — отправить, Shift+Enter — новая строка" : "Enter sends, Shift+Enter adds a line";
+        ParticleCount.Text = _isRussian ? "520 ЧАСТИЦ" : "520 PARTICLES";
+        FooterTagline.Text = _isRussian ? "ЛОКАЛЬНО  •  МОДУЛЬНО  •  ГИБКО" : "LOCAL-FIRST  •  MODULAR  •  PROVIDER-NEUTRAL";
+        ConnectCodexButton.ToolTip = _isRussian ? "Войти в Codex через ChatGPT в браузере" : "Sign in to Codex with your ChatGPT account in the browser";
+        LiveButton.ToolTip = _isRussian ? "Запустить или остановить голосовой режим Gemini Live" : "Start or stop bidirectional Gemini Live voice mode";
+        WakeButton.ToolTip = _isRussian ? "Локально ожидать кодовую фразу и записать команду" : "Listen locally for the configured wake phrase, then capture a command";
+        MicButton.ToolTip = _isRussian ? "Включить или выключить офлайн-распознавание Windows" : "Start or stop offline Windows speech recognition";
+        SpeakButton.ToolTip = _isRussian ? "Синтезировать и воспроизвести ответ через Fish Audio" : "Synthesize and play the latest assistant response with Fish Audio";
+        ProviderHint.Text = _provider is CodexAppServerProvider
+            ? (_isRussian ? "Основной интеллект: Codex · вход через ChatGPT" : "Primary brain: Codex · ChatGPT sign-in")
+            : $"{(_isRussian ? "Провайдер" : "Provider")}: {_settings.ProviderName} · {_settings.Model}";
+    }
+
+    private void Window_SizeChanged(object sender, SizeChangedEventArgs e) => ApplyResponsiveLayout();
+
+    private void ApplyResponsiveLayout()
+    {
+        if (!IsLoaded) return;
+        if (ActualWidth < 1000)
+        {
+            WorkspaceGrid.ColumnDefinitions.Clear();
+            WorkspaceGrid.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
+            WorkspaceGrid.RowDefinitions.Clear();
+            WorkspaceGrid.RowDefinitions.Add(new RowDefinition { Height = new GridLength(0.82, GridUnitType.Star) });
+            WorkspaceGrid.RowDefinitions.Add(new RowDefinition { Height = new GridLength(1.18, GridUnitType.Star) });
+            Grid.SetRow(NeuralPanel, 0); Grid.SetColumn(NeuralPanel, 0); NeuralPanel.Margin = new Thickness(0, 0, 0, 10);
+            Grid.SetRow(ChatPanel, 1); Grid.SetColumn(ChatPanel, 0);
+        }
+        else
+        {
+            WorkspaceGrid.RowDefinitions.Clear();
+            WorkspaceGrid.RowDefinitions.Add(new RowDefinition { Height = new GridLength(1, GridUnitType.Star) });
+            WorkspaceGrid.ColumnDefinitions.Clear();
+            WorkspaceGrid.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(2.1, GridUnitType.Star) });
+            WorkspaceGrid.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1.25, GridUnitType.Star) });
+            Grid.SetRow(NeuralPanel, 0); Grid.SetColumn(NeuralPanel, 0); NeuralPanel.Margin = new Thickness(0, 0, 12, 0);
+            Grid.SetRow(ChatPanel, 0); Grid.SetColumn(ChatPanel, 1);
+        }
+    }
+
     private async void MonitorTimer_Tick(object? sender, EventArgs e)
     {
         await RefreshSystemStatsAsync();
@@ -766,7 +855,13 @@ public partial class MainWindow : Window
         MessageInput.IsEnabled = !busy;
         MicButton.IsEnabled = !busy;
         LiveButton.IsEnabled = !busy;
-        StatusText.Text = status;
+        StatusText.Text = _isRussian ? status switch
+        {
+            "THINKING" => "ДУМАЮ",
+            "READY" => "ГОТОВ",
+            "PROVIDER ERROR" => "ОШИБКА ПРОВАЙДЕРА",
+            _ => status
+        } : status;
         StatusDot.Fill = new SolidColorBrush(busy ? Color.FromRgb(66, 217, 255) :
             state == AssistantState.Error ? Color.FromRgb(235, 105, 105) : Color.FromRgb(66, 217, 150));
         NeuralCore.SetState(state);

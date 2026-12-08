@@ -1,5 +1,7 @@
 # Provider and voice setup
 
+Capsule's default intelligence provider is Codex App Server. Codex CLI must be installed and signed in with ChatGPT; no Gemini or OpenAI API key is required. Select an OpenAI-compatible provider in **Settings** to use Ollama or another endpoint instead. The visible interface defaults to Russian and can be switched to English; this is separate from the RU/EN offline speech-recognition selector.
+
 ## OpenAI-compatible endpoints
 
 The desktop app reads its default provider configuration from `%LOCALAPPDATA%\\Wikaar\\Capsule\\settings.json`. Open **SETTINGS** in the application to change provider name, endpoint and model. Environment variables override the saved values when present:
@@ -23,7 +25,7 @@ Hosted providers may receive conversation content. Use a local endpoint when con
 
 ## Fish Audio output
 
-`Capsule.Voice.FishAudioProvider` implements the Fish Audio `/v1/tts` MP3 synthesis request. Set these variables before launching the app:
+`Capsule.Voice.FishAudioProvider` implements the Fish Audio `/v1/tts` MP3 synthesis request. Enter the key, voice ID/share URL, model, latency and speed in **Settings → Fish Audio**. The key is encrypted for the signed-in Windows account with DPAPI before it is saved. Environment variables remain supported as overrides:
 
 ```powershell
 $env:FISH_AUDIO_API_KEY = 'your-api-key'
@@ -33,7 +35,7 @@ $env:FISH_AUDIO_LATENCY = 'balanced'  # balanced, low or normal
 $env:FISH_AUDIO_SPEED = '1.0'        # 0.5–2.0
 ```
 
-After an assistant reply, use **VOICE** to synthesize and play the response. Press **STOP** to end playback. Credentials are not saved to the settings file or source control. This path is non-streaming MP3 TTS.
+After an assistant reply, use **VOICE** to synthesize and play the response. Press **STOP** to end playback. The settings file stores only the encrypted credential; it is not committed to source control. This path is non-streaming MP3 TTS.
 
 ## Offline Windows microphone dictation
 
