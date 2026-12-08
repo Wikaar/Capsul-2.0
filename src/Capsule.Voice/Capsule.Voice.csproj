@@ -1,0 +1,6 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <RootNamespace>Capsule.Voice</RootNamespace>
+    <AssemblyName>Capsule.Voice</AssemblyName>
+  </PropertyGroup>
+</Project>
