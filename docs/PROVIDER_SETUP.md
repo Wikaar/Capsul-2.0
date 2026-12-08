@@ -28,6 +28,9 @@ Hosted providers may receive conversation content. Use a local endpoint when con
 ```powershell
 $env:FISH_AUDIO_API_KEY = 'your-api-key'
 $env:FISH_AUDIO_VOICE_ID = 'your-voice-reference-id'
+$env:FISH_AUDIO_MODEL = 's2.1-pro-free'
+$env:FISH_AUDIO_LATENCY = 'balanced'  # balanced, low or normal
+$env:FISH_AUDIO_SPEED = '1.0'        # 0.5–2.0
 ```
 
 After an assistant reply, use **VOICE** to synthesize and play the response. Press **STOP** to end playback. Credentials are not saved to the settings file or source control. This path is non-streaming MP3 TTS.
