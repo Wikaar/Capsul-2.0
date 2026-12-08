@@ -116,6 +116,16 @@ public partial class MainWindow : Window
     {
         var prompt = MessageInput.Text.Trim();
         if (prompt.Length == 0 || !SendButton.IsEnabled) return;
+        if (_liveVoice?.IsRunning == true)
+        {
+            AddMessage("SYSTEM", "Stop Gemini Live before sending a separate text request.", false, true);
+            return;
+        }
+        if (_speechInput.IsListening)
+        {
+            _speechInput.Stop();
+            MicButton.Content = "MIC  ●";
+        }
 
         MessageInput.Clear();
         AddMessage("YOU", prompt, true);
