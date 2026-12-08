@@ -1,0 +1,11 @@
+<Solution>
+  <Project Path="src/Capsule.Desktop/Capsule.Desktop.csproj" />
+  <Project Path="src/Capsule.Core/Capsule.Core.csproj" />
+  <Project Path="src/Capsule.AI/Capsule.AI.csproj" />
+  <Project Path="src/Capsule.Voice/Capsule.Voice.csproj" />
+  <Project Path="src/Capsule.Neural/Capsule.Neural.csproj" />
+  <Project Path="src/Capsule.Memory/Capsule.Memory.csproj" />
+  <Project Path="src/Capsule.Agents/Capsule.Agents.csproj" />
+  <Project Path="src/Capsule.Monitor/Capsule.Monitor.csproj" />
+  <Project Path="src/Capsule.Infrastructure/Capsule.Infrastructure.csproj" />
+</Solution>
