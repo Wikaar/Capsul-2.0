@@ -14,6 +14,7 @@ internal static class Program
         await ConversationStoreRoundTrip();
         await ProviderSuccess();
         await ProviderError();
+        await ProviderToolCalling();
         ProviderRegistryLookup();
         AgentToolRegistryExecution();
         FishAudioVoiceIdParsing();
@@ -80,6 +81,38 @@ internal static class Program
             Assert(ex.StatusCode == HttpStatusCode.ServiceUnavailable,
                 "Provider exception should preserve the HTTP status code.");
         }
+    }
+
+    private static async Task ProviderToolCalling()
+    {
+        string? sentBody = null;
+        using var client = new HttpClient(new StubHandler(request =>
+        {
+            sentBody = request.Content!.ReadAsStringAsync().GetAwaiter().GetResult();
+            return new HttpResponseMessage(HttpStatusCode.OK)
+            {
+                Content = new StringContent(
+                    """{"choices":[{"message":{"content":null,"tool_calls":[{"id":"call-1","type":"function","function":{"name":"get_local_time","arguments":"{}"}}]}}]}""",
+                    Encoding.UTF8, "application/json")
+            };
+        }));
+        var provider = new OpenAiCompatibleProvider("Test", "https://example.test/v1", "test-model", httpClient: client);
+        var tools = new[] { new ChatToolDefinition("get_local_time", "Gets local time", """{"type":"object","properties":{}}""") };
+        var messages = new[]
+        {
+            new ChatMessage("assistant", "", DateTimeOffset.UtcNow,
+                ToolCalls: new[] { new ChatToolCall("call-prev", "get_app_info", "{}") }),
+            new ChatMessage("tool", """{"version":"2.0"}""", DateTimeOffset.UtcNow,
+                Name: "get_app_info", ToolCallId: "call-prev")
+        };
+        var response = await provider.CompleteAsync(new ChatRequest(messages, "system", tools));
+        Assert(response.ToolCalls?.Count == 1, "Provider should parse function tool calls.");
+        Assert(response.ToolCalls[0].Name == "get_local_time" && response.ToolCalls[0].Id == "call-1",
+            "Provider should preserve tool call name and ID.");
+        Assert(sentBody is not null && sentBody.Contains("\\"tools\\"") &&
+            sentBody.Contains("\\"tool_call_id\\":\\"call-prev\\"") &&
+            sentBody.Contains("\\"tool_calls\\""),
+            "Provider should serialize tool definitions and tool result history.");
     }
 
     private static void ProviderRegistryLookup()
