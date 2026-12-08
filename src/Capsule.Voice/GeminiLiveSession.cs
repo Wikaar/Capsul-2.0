@@ -24,6 +24,7 @@ public sealed class GeminiLiveSession : IAsyncDisposable
     public event Action<string>? ErrorReceived;
     public event Action<string>? ConnectionClosed;
     public event Action? TurnCompleted;
+    public event Action? ResponseInterrupted;
     public event Action<GeminiLiveToolCall>? ToolCallReceived;
 
     public bool IsConnected => _socket.State == WebSocketState.Open;
@@ -159,6 +160,8 @@ public sealed class GeminiLiveSession : IAsyncDisposable
                     continue;
                 }
                 if (!root.TryGetProperty("serverContent", out var server)) continue;
+                if (server.TryGetProperty("interrupted", out var interrupted) && interrupted.ValueKind == JsonValueKind.True)
+                    ResponseInterrupted?.Invoke();
 
                 if (server.TryGetProperty("inputTranscription", out var input) &&
                     input.TryGetProperty("text", out var inputText))
