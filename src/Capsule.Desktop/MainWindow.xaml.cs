@@ -623,7 +623,7 @@ public partial class MainWindow : Window
                 : status.StartsWith("MICROPHONE SIGNAL DETECTED", StringComparison.OrdinalIgnoreCase)
                     ? (_isRussian ? "СИГНАЛ МИКРОФОНА ОБНАРУЖЕН" : status)
                     : audioError || speechError
-                        ? `${(_isRussian ? "ОШИБКА МИКРОФОНА" : "MICROPHONE ERROR")}: ${status[(status.IndexOf('·') + 1)..].Trim()}`
+                        ? $"{(_isRussian ? "ОШИБКА МИКРОФОНА" : "MICROPHONE ERROR")}: {status[(status.IndexOf('·') + 1)..].Trim()}"
                         : status;
             if (_speechInput.IsWakeWordMode)
                 WakeButton.Content = _speechInput.IsAwaitingCommand ? "SPEAK NOW  ●" : "STOP WAKE  ■";
