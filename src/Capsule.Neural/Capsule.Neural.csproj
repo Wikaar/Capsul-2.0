@@ -3,4 +3,7 @@
     <RootNamespace>Capsule.Neural</RootNamespace>
     <AssemblyName>Capsule.Neural</AssemblyName>
   </PropertyGroup>
+  <ItemGroup>
+    <ProjectReference Include="../Capsule.Core/Capsule.Core.csproj" />
+  </ItemGroup>
 </Project>
