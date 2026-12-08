@@ -212,8 +212,12 @@ internal static class Program
 
     private static void WakeWordPhraseValidation()
     {
+        Assert(WindowsSpeechInputService.SupportedCultures.SequenceEqual(new[] { "ru-RU", "en-US" }),
+            "Vosk should provide Russian by default and English as the alternate local model.");
         Assert(WindowsSpeechInputService.ValidateWakePhrase(" Jarvis ") == "Jarvis",
             "Wake phrase input should be trimmed before creating the Vosk grammar.");
+        Assert(WindowsSpeechInputService.ValidateWakePhrase("Капсула") == "Капсула",
+            "Vosk wake phrases should support Cyrillic text.");
         try
         {
             WindowsSpeechInputService.ValidateWakePhrase("   ");
