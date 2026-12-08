@@ -1,5 +1,6 @@
 using System.IO;
 using System.Reflection;
+using System.Text.Json;
 using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Input;
@@ -17,6 +18,13 @@ namespace Capsule.Desktop;
 
 public partial class MainWindow : Window
 {
+    private static readonly IReadOnlyList<ChatToolDefinition> LocalAgentTools = new[]
+    {
+        new ChatToolDefinition("get_local_time", "Returns the current local date and time.", "{\"type\":\"object\",\"properties\":{},\"additionalProperties\":false}"),
+        new ChatToolDefinition("get_system_status", "Returns CPU and physical memory usage on this computer.", "{\"type\":\"object\",\"properties\":{},\"additionalProperties\":false}"),
+        new ChatToolDefinition("get_app_info", "Returns Capsule version and runtime information.", "{\"type\":\"object\",\"properties\":{},\"additionalProperties\":false}")
+    };
+
     private readonly List<ChatMessage> _history = new();
     private IChatProvider _provider;
     private CapsuleSettings _settings;
@@ -114,10 +122,31 @@ public partial class MainWindow : Window
         try
         {
             await _store.SaveAsync(_history.TakeLast(40));
-            var response = await _provider.CompleteAsync(new ChatRequest(_history.TakeLast(40).ToArray(),
-                "You are Capsule, a helpful desktop AI assistant. Be clear, practical, and reply in the user's language."));
-            if (string.IsNullOrWhiteSpace(response.Text))
-                throw new InvalidDataException("The AI provider returned an empty response.");
+            ChatResponse? response = null;
+            for (var round = 0; round < 4; round++)
+            {
+                response = await _provider.CompleteAsync(new ChatRequest(_history.TakeLast(40).ToArray(),
+                    "You are Capsule, a helpful desktop AI assistant. Be clear, practical, and reply in the user's language. You may use the provided read-only local tools when useful. Never claim a tool ran unless its result is returned.",
+                    LocalAgentTools));
+
+                if (response.ToolCalls is not { Count: > 0 })
+                    break;
+
+                _history.Add(new ChatMessage("assistant", response.Text, DateTimeOffset.UtcNow, ToolCalls: response.ToolCalls));
+                if (!string.IsNullOrWhiteSpace(response.Text))
+                    AddMessage("CAPSULE", response.Text, false);
+
+                foreach (var call in response.ToolCalls)
+                {
+                    var result = await ExecuteApprovedLocalToolAsync(call);
+                    _history.Add(new ChatMessage("tool", JsonSerializer.Serialize(result), DateTimeOffset.UtcNow,
+                        Name: call.Name, ToolCallId: call.Id));
+                }
+                await _store.SaveAsync(_history.TakeLast(40));
+            }
+
+            if (response is null || response.ToolCalls is { Count: > 0 } || string.IsNullOrWhiteSpace(response.Text))
+                throw new InvalidDataException("The AI provider did not return a final text response after tool execution.");
 
             _lastAssistantResponse = response.Text;
             _history.Add(new ChatMessage("assistant", response.Text, DateTimeOffset.UtcNow));
@@ -133,6 +162,46 @@ public partial class MainWindow : Window
     }
 
 
+
+    private async Task<object> ExecuteApprovedLocalToolAsync(ChatToolCall call)
+    {
+        var allowed = call.Name is "get_local_time" or "get_system_status" or "get_app_info";
+        var approval = allowed
+            ? MessageBox.Show(this,
+                $"The assistant requests the read-only local tool '{call.Name}'.\n\nArguments: {call.ArgumentsJson}\n\nAllow this action?",
+                "Capsule — Tool permission", MessageBoxButton.YesNo, MessageBoxImage.Question)
+            : MessageBoxResult.No;
+
+        if (!allowed || approval != MessageBoxResult.Yes)
+        {
+            AddMessage("AGENT", $"Tool denied: {call.Name}", false, true);
+            return new { status = "denied", reason = "The user did not approve this tool or it is not allow-listed." };
+        }
+
+        try
+        {
+            object result = call.Name switch
+            {
+                "get_local_time" => new { localTime = DateTimeOffset.Now.ToString("O"), timeZone = TimeZoneInfo.Local.Id },
+                "get_app_info" => new
+                {
+                    name = "Capsule",
+                    version = Assembly.GetExecutingAssembly().GetName().Version?.ToString() ?? "unknown",
+                    runtime = Environment.Version.ToString(),
+                    os = Environment.OSVersion.ToString()
+                },
+                "get_system_status" => await GetSystemStatusForAgentAsync(),
+                _ => new { error = "Tool is not allow-listed." }
+            };
+            AddMessage("AGENT", $"Approved and executed: {call.Name}", false);
+            return result;
+        }
+        catch (Exception ex)
+        {
+            AddMessage("AGENT ERROR", ex.Message, false, true);
+            return new { error = ex.Message };
+        }
+    }
 
     private async Task HandleLiveToolCallAsync(GeminiLiveVoiceBridge bridge, GeminiLiveToolCall call)
     {
