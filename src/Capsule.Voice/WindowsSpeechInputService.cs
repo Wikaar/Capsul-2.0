@@ -12,8 +12,8 @@ public sealed class WindowsSpeechInputService : IDisposable
     private SpeechRecognitionEngine? _engine;
     private bool _disposed;
 
-    public event EventHandler<string>? TextRecognized;
-    public event EventHandler<string>? StatusChanged;
+    public event Action<string>? TextRecognized;
+    public event Action<string>? StatusChanged;
 
     public bool IsListening { get; private set; }
 
@@ -52,7 +52,7 @@ public sealed class WindowsSpeechInputService : IDisposable
         _engine.AudioStateChanged += OnAudioStateChanged;
         _engine.RecognizeAsync(RecognizeMode.Multiple);
         IsListening = true;
-        StatusChanged?.Invoke(this, $"LISTENING · {selected.Culture.Name}");
+        StatusChanged?.Invoke($"LISTENING · {selected.Culture.Name}");
     }
 
     public void Stop()
@@ -60,25 +60,25 @@ public sealed class WindowsSpeechInputService : IDisposable
         if (!IsListening) return;
         try { _engine?.RecognizeAsyncCancel(); } catch (InvalidOperationException) { }
         IsListening = false;
-        StatusChanged?.Invoke(this, "MICROPHONE OFF");
+        StatusChanged?.Invoke("MICROPHONE OFF");
     }
 
     private void OnSpeechRecognized(object? sender, SpeechRecognizedEventArgs e)
     {
         if (e.Result.Confidence >= 0.55 && !string.IsNullOrWhiteSpace(e.Result.Text))
-            TextRecognized?.Invoke(this, e.Result.Text.Trim());
+            TextRecognized?.Invoke(e.Result.Text.Trim());
     }
 
     private void OnRecognizeCompleted(object? sender, RecognizeCompletedEventArgs e)
     {
         IsListening = false;
-        if (e.Error is not null) StatusChanged?.Invoke(this, $"SPEECH ERROR · {e.Error.Message}");
+        if (e.Error is not null) StatusChanged?.Invoke($"SPEECH ERROR · {e.Error.Message}");
     }
 
     private void OnAudioStateChanged(object? sender, AudioStateChangedEventArgs e)
     {
         if (e.AudioState == AudioState.Silence && IsListening)
-            StatusChanged?.Invoke(this, "LISTENING · WAITING FOR SPEECH");
+            StatusChanged?.Invoke("LISTENING · WAITING FOR SPEECH");
     }
 
     public void Dispose()
