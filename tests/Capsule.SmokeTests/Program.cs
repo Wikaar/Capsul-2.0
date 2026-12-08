@@ -220,6 +220,10 @@ internal static class Program
             "English wake phrases should include their Russian acoustic form for the Russian Vosk model.");
         Assert(WindowsSpeechInputService.GetWakePhraseAlternatives("Capsule", "ru-RU").Contains("капсула"),
             "Capsule should be recognized as Капсула by the Russian Vosk model.");
+        Assert(WindowsSpeechInputService.RemoveWakePhrase("Капсула, открой дверь", "Капсула", "ru-RU") == "открой дверь",
+            "Wake activation should preserve a command spoken in the same phrase.");
+        Assert(WindowsSpeechInputService.RemoveWakePhrase("Открой окно", "Капсула", "ru-RU") == "Открой окно",
+            "Wake activation should preserve a command when it contains no wake phrase.");
         Assert(WindowsSpeechInputService.GetWakePhraseAlternatives("Jarvis", "en-US").SequenceEqual(new[] { "Jarvis" }),
             "English Vosk wake grammar should remain unchanged.");
         Assert(WindowsSpeechInputService.ValidateWakePhrase("Капсула") == "Капсула",
