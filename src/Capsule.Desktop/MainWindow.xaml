@@ -41,7 +41,8 @@
           <neural:NeuralCoreControl x:Name="NeuralCore" Grid.Row="1" Margin="10"/>
           <StackPanel Grid.Row="2" Orientation="Horizontal" HorizontalAlignment="Center" Margin="0,0,0,20">
             <TextBlock Text="●" Foreground="#42D9FF" Margin="5,0"/><TextBlock Text="STANDBY" FontSize="10" Foreground="#91A6BA" Margin="0,0,14,0"/>
-            <TextBlock Text="520 PARTICLES" FontSize="10" Foreground="#526B82"/>
+            <TextBlock Text="520 PARTICLES" FontSize="10" Foreground="#526B82" Margin="0,0,14,0"/>
+            <TextBlock x:Name="SystemStats" Text="CPU --  /  RAM --" FontSize="10" Foreground="#71869D"/>
           </StackPanel>
         </Grid>
       </Border>
