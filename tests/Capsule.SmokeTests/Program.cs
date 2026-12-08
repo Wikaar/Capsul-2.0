@@ -20,6 +20,7 @@ internal static class Program
         ProviderRegistryLookup();
         CodexProviderIdentity();
         AgentToolRegistryExecution();
+        PersonalVoiceDictionaryNormalization();
         FishAudioVoiceIdParsing();
         Console.WriteLine("All Capsule smoke tests passed.");
     }
@@ -164,6 +165,20 @@ internal static class Program
             throw new InvalidOperationException("Unknown agent tools must be rejected.");
         }
         catch (KeyNotFoundException) { }
+    }
+
+
+    private static void PersonalVoiceDictionaryNormalization()
+    {
+        var dictionary = new PersonalVoiceDictionary();
+        dictionary.Set("вандерер", "Wanderer");
+        dictionary.Set("дискорд", "Discord");
+        var normalized = dictionary.Normalize("Открой в Дискорд сервер Вандерер");
+        Assert(normalized == "Открой в Discord сервер Wanderer",
+            "Personal voice dictionary should normalize spoken aliases while preserving the command.");
+        Assert(dictionary.Remove("вандерер"), "Personal voice dictionary should remove an alias.");
+        Assert(dictionary.Normalize("Вандерер") == "Вандерер",
+            "Removed aliases should no longer be normalized.");
     }
 
     private static void FishAudioVoiceIdParsing()
