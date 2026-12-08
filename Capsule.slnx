@@ -8,4 +8,5 @@
   <Project Path="src/Capsule.Agents/Capsule.Agents.csproj" />
   <Project Path="src/Capsule.Monitor/Capsule.Monitor.csproj" />
   <Project Path="src/Capsule.Infrastructure/Capsule.Infrastructure.csproj" />
+  <Project Path="tests/Capsule.SmokeTests/Capsule.SmokeTests.csproj" />
 </Solution>
