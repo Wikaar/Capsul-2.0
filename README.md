@@ -9,7 +9,7 @@ A standalone Windows desktop AI assistant built as a modular .NET 10 application
 - OpenAI-compatible chat adapter for Ollama and hosted providers.
 - Local JSON conversation persistence.
 - Fish Audio TTS synthesis wired to desktop MP3 playback (requires environment credentials).
-- In-app provider settings persisted locally; secrets remain in environment variables.
+- In-app provider settings persisted locally, including an agent-tools enable/disable switch; secrets remain in environment variables.
 - Provider registry and assistant orchestration contracts.
 - OpenAI-compatible function calling with a safe local tool allow-list and per-call approval prompts.
 - Gemini Live function calling for read-only local tools with the same approval gate.
