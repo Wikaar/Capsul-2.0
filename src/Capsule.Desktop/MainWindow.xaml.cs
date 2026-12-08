@@ -158,6 +158,12 @@ public partial class MainWindow : Window
             return;
         }
 
+        if (_speechInput.IsListening)
+        {
+            _speechInput.Stop();
+            MicButton.Content = "MIC  ●";
+        }
+
         LiveButton.IsEnabled = false;
         var bridge = new GeminiLiveVoiceBridge();
         _liveVoice = bridge;
@@ -201,6 +207,11 @@ public partial class MainWindow : Window
 
     private void MicButton_Click(object sender, RoutedEventArgs e)
     {
+        if (_liveVoice?.IsRunning == true)
+        {
+            AddMessage("MICROPHONE", "Stop Gemini Live before switching to offline dictation.", false, true);
+            return;
+        }
         try
         {
             if (_speechInput.IsListening)
