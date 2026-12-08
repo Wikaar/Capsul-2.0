@@ -28,6 +28,17 @@ public sealed class WindowsSpeechInputService : IDisposable
     public bool IsWakeWordMode => IsListening && _wakeMode;
     public bool IsAwaitingCommand => _awaitingCommand;
 
+    public static Grammar CreateWakeWordGrammar(string cultureName, string wakePhrase)
+    {
+        ArgumentException.ThrowIfNullOrWhiteSpace(cultureName);
+        ArgumentException.ThrowIfNullOrWhiteSpace(wakePhrase);
+        if (wakePhrase.Trim().Length > 64)
+            throw new ArgumentOutOfRangeException(nameof(wakePhrase), "Wake phrase must be 64 characters or shorter.");
+        var builder = new GrammarBuilder { Culture = CultureInfo.GetCultureInfo(cultureName) };
+        builder.Append(wakePhrase.Trim());
+        return new Grammar(builder) { Name = "CapsuleWakeWord" };
+    }
+
     public IReadOnlyList<string> AvailableCultures =>
         SpeechRecognitionEngine.InstalledRecognizers()
             .Select(x => x.Culture.Name)
@@ -79,9 +90,7 @@ public sealed class WindowsSpeechInputService : IDisposable
         _wakePhrase = wakePhrase;
         if (_wakeMode)
         {
-            var builder = new GrammarBuilder { Culture = selected.Culture };
-            builder.Append(wakePhrase);
-            _wakeGrammar = new Grammar(builder) { Name = "CapsuleWakeWord" };
+            _wakeGrammar = CreateWakeWordGrammar(selected.Culture.Name, wakePhrase);
             _engine.LoadGrammar(_wakeGrammar);
         }
 
