@@ -1,4 +1,5 @@
 using System.IO;
+using System.Globalization;
 using System.Reflection;
 using System.Text.Json;
 using System.Windows;
@@ -458,7 +459,11 @@ public partial class MainWindow : Window
         StatusText.Text = "GENERATING SPEECH";
         try
         {
-            using var voice = new FishAudioProvider(apiKey, voiceId);
+            var fishModel = Environment.GetEnvironmentVariable("FISH_AUDIO_MODEL") ?? "s2.1-pro-free";
+            var fishLatency = Environment.GetEnvironmentVariable("FISH_AUDIO_LATENCY") ?? "balanced";
+            var fishSpeed = double.TryParse(Environment.GetEnvironmentVariable("FISH_AUDIO_SPEED"),
+                NumberStyles.Float, CultureInfo.InvariantCulture, out var parsedSpeed) ? parsedSpeed : 1.0;
+            using var voice = new FishAudioProvider(apiKey, voiceId, fishModel, fishLatency, fishSpeed);
             var bytes = await voice.SynthesizeAsync(text);
             StopPlayback();
             _audioReader = new Mp3FileReader(new MemoryStream(bytes));
