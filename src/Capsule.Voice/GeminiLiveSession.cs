@@ -4,6 +4,8 @@ using System.Text.Json;
 
 namespace Capsule.Voice;
 
+public sealed record GeminiLiveToolCall(string Id, string Name, string ArgumentsJson);
+
 /// <summary>Raw WebSocket client for Google's bidirectional Gemini Live API.</summary>
 public sealed class GeminiLiveSession : IAsyncDisposable
 {
@@ -20,6 +22,7 @@ public sealed class GeminiLiveSession : IAsyncDisposable
     public event Action<byte[]>? AudioReceived;
     public event Action<string>? ErrorReceived;
     public event Action? TurnCompleted;
+    public event Action<GeminiLiveToolCall>? ToolCallReceived;
 
     public bool IsConnected => _socket.State == WebSocketState.Open;
 
@@ -44,7 +47,19 @@ public sealed class GeminiLiveSession : IAsyncDisposable
                 systemInstruction = new { parts = new[] { new { text = systemInstruction } } },
                 inputAudioTranscription = new { },
                 outputAudioTranscription = new { },
-                sessionResumption = new { }
+                sessionResumption = new { },
+                tools = new[]
+                {
+                    new
+                    {
+                        functionDeclarations = new object[]
+                        {
+                            new { name = "get_local_time", description = "Returns the current local date and time on the user's computer.", parameters = new { type = "OBJECT", properties = new { } } },
+                            new { name = "get_system_status", description = "Returns CPU and physical memory usage on the user's computer.", parameters = new { type = "OBJECT", properties = new { } } },
+                            new { name = "get_app_info", description = "Returns Capsule application version and runtime information.", parameters = new { type = "OBJECT", properties = new { } } }
+                        }
+                    }
+                }
             }
         };
         await SendJsonAsync(setup, cancellationToken);
@@ -68,6 +83,9 @@ public sealed class GeminiLiveSession : IAsyncDisposable
         };
         return SendJsonAsync(payload, cancellationToken);
     }
+
+    public Task SendToolResponseAsync(string id, string name, object result, CancellationToken cancellationToken = default) =>
+        SendJsonAsync(new { toolResponse = new { functionResponses = new[] { new { id, name, response = new { result } } } } }, cancellationToken);
 
     public Task SendTextAsync(string text, CancellationToken cancellationToken = default)
     {
@@ -117,6 +135,17 @@ public sealed class GeminiLiveSession : IAsyncDisposable
                     var text = detail ?? "Gemini Live returned an unspecified error.";
                     _setup.TrySetException(new InvalidOperationException(text));
                     ErrorReceived?.Invoke(text);
+                    continue;
+                }
+                if (root.TryGetProperty("toolCall", out var toolCall) && toolCall.TryGetProperty("functionCalls", out var calls))
+                {
+                    foreach (var call in calls.EnumerateArray())
+                    {
+                        var id = call.TryGetProperty("id", out var idNode) ? idNode.GetString() ?? "" : "";
+                        var name = call.TryGetProperty("name", out var nameNode) ? nameNode.GetString() ?? "" : "";
+                        var args = call.TryGetProperty("args", out var argsNode) ? argsNode.GetRawText() : "{}";
+                        ToolCallReceived?.Invoke(new GeminiLiveToolCall(id, name, args));
+                    }
                     continue;
                 }
                 if (!root.TryGetProperty("serverContent", out var server)) continue;
