@@ -450,7 +450,7 @@ public partial class MainWindow : Window
             var recentContext = string.Join("\n", _history.TakeLast(12)
                 .Where(item => item.Role is "user" or "assistant")
                 .Select(item => $"{item.Role}: {item.Content}"));
-            var systemInstruction = "You are Capsule, a helpful desktop AI assistant. Be clear, practical, and reply in the user's language. You may use the approved read-only local tools when useful. " +
+            var systemInstruction = "You are Capsule, a bilingual Russian/English desktop AI assistant. Understand mixed Russian-English utterances and preserve exact English names of apps, games, Discord servers and projects. Reply in the user's language. You may use approved local tools to inspect system status and open or gracefully close application windows. " +
                 (string.IsNullOrWhiteSpace(recentContext) ? "" : "Recent conversation context:\n" + recentContext);
             await bridge.StartAsync(apiKey, model, systemInstruction, _settings.EnableAgentTools);
             LiveButton.Content = "STOP LIVE  ■";
