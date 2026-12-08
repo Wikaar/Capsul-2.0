@@ -16,6 +16,7 @@ public sealed class GeminiLiveVoiceBridge : IAsyncDisposable
     public event Action<string>? StatusChanged;
     public event Action<string>? ErrorReceived;
     public event Action? TurnCompleted;
+    public event Action<GeminiLiveToolCall>? ToolCallReceived;
 
     public bool IsRunning { get; private set; }
 
@@ -38,6 +39,7 @@ public sealed class GeminiLiveVoiceBridge : IAsyncDisposable
         _session.AudioReceived += audio => _playback.AddSamples(audio, 0, audio.Length);
         _session.ErrorReceived += error => ErrorReceived?.Invoke(error);
         _session.TurnCompleted += () => TurnCompleted?.Invoke();
+        _session.ToolCallReceived += call => ToolCallReceived?.Invoke(call);
         _microphone.DataAvailable += Microphone_DataAvailable;
         _microphone.RecordingStopped += (_, e) =>
         {
@@ -66,6 +68,9 @@ public sealed class GeminiLiveVoiceBridge : IAsyncDisposable
         try { await _session.SendAudioAsync(chunk); }
         catch (Exception ex) { ErrorReceived?.Invoke(ex.Message); }
     }
+
+    public Task SendToolResponseAsync(GeminiLiveToolCall call, object result, CancellationToken cancellationToken = default) =>
+        _session.SendToolResponseAsync(call.Id, call.Name, result, cancellationToken);
 
     public async Task StopAsync()
     {
