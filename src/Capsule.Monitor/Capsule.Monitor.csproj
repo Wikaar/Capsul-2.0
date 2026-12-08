@@ -1,0 +1,6 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <RootNamespace>Capsule.Monitor</RootNamespace>
+    <AssemblyName>Capsule.Monitor</AssemblyName>
+  </PropertyGroup>
+</Project>
