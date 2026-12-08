@@ -1,0 +1,6 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <RootNamespace>Capsule.Neural</RootNamespace>
+    <AssemblyName>Capsule.Neural</AssemblyName>
+  </PropertyGroup>
+</Project>
