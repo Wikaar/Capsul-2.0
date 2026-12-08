@@ -32,6 +32,7 @@ public partial class MainWindow : Window
     private readonly List<ChatMessage> _history = new();
     private readonly AgentToolRegistry _agentTools = new();
     private readonly WindowsApplicationControl _applicationControl = new();
+    private readonly PersonalVoiceDictionary _voiceDictionary = new();
     private IChatProvider _provider;
     private CapsuleSettings _settings;
     private readonly ConversationStore _store = new(UserDataPaths.Conversations);
@@ -56,6 +57,7 @@ public partial class MainWindow : Window
         _speechInput.StatusChanged += SpeechInput_StatusChanged;
 
         _settings = CapsuleSettingsStore.Load();
+        foreach (var entry in _settings.VoiceDictionary) _voiceDictionary.Set(entry.Key, entry.Value);
         var name = Environment.GetEnvironmentVariable("CAPSULE_AI_PROVIDER") ?? _settings.ProviderName;
         var useCodex = name.Equals("Codex", StringComparison.OrdinalIgnoreCase);
         var url = useCodex ? "http://127.0.0.1" : Environment.GetEnvironmentVariable("CAPSULE_AI_BASE_URL") ?? _settings.BaseUrl;
@@ -111,6 +113,7 @@ public partial class MainWindow : Window
         if (dialog.ShowDialog() != true || dialog.Result is null) return;
 
         _settings = dialog.Result;
+        foreach (var entry in _settings.VoiceDictionary) _voiceDictionary.Set(entry.Key, entry.Value);
         CapsuleSettingsStore.Save(_settings);
         var key = Environment.GetEnvironmentVariable("CAPSULE_AI_API_KEY") ?? "";
         if (_settings.ProviderName.Equals("Codex", StringComparison.OrdinalIgnoreCase))
@@ -480,7 +483,7 @@ public partial class MainWindow : Window
                 NeuralCore.SetState(AssistantState.Standby);
                 return;
             }
-            var culture = Environment.GetEnvironmentVariable("CAPSULE_SPEECH_CULTURE") ?? "ru-RU";
+            var culture = Environment.GetEnvironmentVariable("CAPSULE_SPEECH_CULTURE") ?? _settings.PrimarySpeechCulture;
             _speechInput.Start(culture);
             MicButton.Content = "STOP MIC  ■";
             NeuralCore.SetState(AssistantState.Listening);
@@ -497,8 +500,9 @@ public partial class MainWindow : Window
         Dispatcher.InvokeAsync(() =>
         {
             if (string.IsNullOrWhiteSpace(text)) return;
+            var normalized = _voiceDictionary.Normalize(text);
             var existing = MessageInput.Text.TrimEnd();
-            MessageInput.Text = string.IsNullOrWhiteSpace(existing) ? text : existing + " " + text;
+            MessageInput.Text = string.IsNullOrWhiteSpace(existing) ? normalized : existing + " " + normalized;
             MessageInput.CaretIndex = MessageInput.Text.Length;
             MessageInput.ScrollToEnd();
         });
