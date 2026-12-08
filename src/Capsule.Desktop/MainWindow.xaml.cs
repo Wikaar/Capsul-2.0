@@ -12,6 +12,7 @@ using Capsule.Memory;
 using Capsule.Infrastructure;
 using Capsule.Voice;
 using Capsule.Monitor;
+using Capsule.Agents;
 using System.Windows.Threading;
 
 namespace Capsule.Desktop;
@@ -26,6 +27,7 @@ public partial class MainWindow : Window
     };
 
     private readonly List<ChatMessage> _history = new();
+    private readonly AgentToolRegistry _agentTools = new();
     private IChatProvider _provider;
     private CapsuleSettings _settings;
     private readonly ConversationStore _store = new(UserDataPaths.Conversations);
@@ -42,6 +44,7 @@ public partial class MainWindow : Window
     public MainWindow()
     {
         InitializeComponent();
+        RegisterAgentTools();
         Loaded += MainWindow_Loaded;
         Closed += MainWindow_Closed;
         _monitorTimer.Tick += MonitorTimer_Tick;
@@ -163,6 +166,51 @@ public partial class MainWindow : Window
 
 
 
+    private void RegisterAgentTools()
+    {
+        _agentTools.Register(new AgentTool("get_local_time", "Returns the current local date and time.", AgentLocalTimeAsync));
+        _agentTools.Register(new AgentTool("get_system_status", "Returns CPU, RAM and supported GPU telemetry.", AgentSystemStatusAsync));
+        _agentTools.Register(new AgentTool("get_app_info", "Returns Capsule version and runtime information.", AgentAppInfoAsync));
+    }
+
+    private Task<string> AgentLocalTimeAsync(string arguments, CancellationToken cancellationToken)
+    {
+        cancellationToken.ThrowIfCancellationRequested();
+        return Task.FromResult(JsonSerializer.Serialize(new
+        {
+            localTime = DateTimeOffset.Now.ToString("O"),
+            timeZone = TimeZoneInfo.Local.Id
+        }));
+    }
+
+    private async Task<string> AgentSystemStatusAsync(string arguments, CancellationToken cancellationToken)
+    {
+        var snapshot = await _systemMonitor.CaptureAsync(cancellationToken);
+        return JsonSerializer.Serialize(new
+        {
+            cpuPercent = snapshot.CpuPercent,
+            memoryUsedBytes = snapshot.MemoryUsedBytes,
+            memoryTotalBytes = snapshot.MemoryTotalBytes,
+            gpuPercent = snapshot.GpuPercent,
+            gpuTemperatureCelsius = snapshot.GpuTemperatureCelsius,
+            gpuMemoryUsedBytes = snapshot.GpuMemoryUsedBytes,
+            gpuMemoryTotalBytes = snapshot.GpuMemoryTotalBytes,
+            capturedAt = snapshot.CapturedAt
+        });
+    }
+
+    private Task<string> AgentAppInfoAsync(string arguments, CancellationToken cancellationToken)
+    {
+        cancellationToken.ThrowIfCancellationRequested();
+        return Task.FromResult(JsonSerializer.Serialize(new
+        {
+            name = "Capsule",
+            version = Assembly.GetExecutingAssembly().GetName().Version?.ToString() ?? "unknown",
+            runtime = Environment.Version.ToString(),
+            os = Environment.OSVersion.ToString()
+        }));
+    }
+
     private async Task<object> ExecuteApprovedLocalToolAsync(ChatToolCall call)
     {
         var allowed = call.Name is "get_local_time" or "get_system_status" or "get_app_info";
@@ -180,21 +228,10 @@ public partial class MainWindow : Window
 
         try
         {
-            object result = call.Name switch
-            {
-                "get_local_time" => new { localTime = DateTimeOffset.Now.ToString("O"), timeZone = TimeZoneInfo.Local.Id },
-                "get_app_info" => new
-                {
-                    name = "Capsule",
-                    version = Assembly.GetExecutingAssembly().GetName().Version?.ToString() ?? "unknown",
-                    runtime = Environment.Version.ToString(),
-                    os = Environment.OSVersion.ToString()
-                },
-                "get_system_status" => await GetSystemStatusForAgentAsync(),
-                _ => new { error = "Tool is not allow-listed." }
-            };
+            var json = await _agentTools.ExecuteAsync(call.Name, call.ArgumentsJson);
+            using var document = JsonDocument.Parse(json);
             AddMessage("AGENT", $"Approved and executed: {call.Name}", false);
-            return result;
+            return document.RootElement.Clone();
         }
         catch (Exception ex)
         {
@@ -222,19 +259,9 @@ public partial class MainWindow : Window
         {
             try
             {
-                result = call.Name switch
-                {
-                    "get_local_time" => new { localTime = DateTimeOffset.Now.ToString("O"), timeZone = TimeZoneInfo.Local.Id },
-                    "get_app_info" => new
-                    {
-                        name = "Capsule",
-                        version = Assembly.GetExecutingAssembly().GetName().Version?.ToString() ?? "unknown",
-                        runtime = Environment.Version.ToString(),
-                        os = Environment.OSVersion.ToString()
-                    },
-                    "get_system_status" => await GetSystemStatusForAgentAsync(),
-                    _ => new { error = "Tool is not allow-listed." }
-                };
+                var json = await _agentTools.ExecuteAsync(call.Name, call.ArgumentsJson);
+                using var document = JsonDocument.Parse(json);
+                result = document.RootElement.Clone();
                 AddMessage("AGENT", $"Approved and executed: {call.Name}", false);
             }
             catch (Exception ex)
@@ -248,21 +275,6 @@ public partial class MainWindow : Window
         catch (Exception ex) { AddMessage("AGENT ERROR", $"Could not return tool result: {ex.Message}", false, true); }
     }
 
-    private async Task<object> GetSystemStatusForAgentAsync()
-    {
-        var snapshot = await _systemMonitor.CaptureAsync();
-        return new
-        {
-            cpuPercent = snapshot.CpuPercent,
-            memoryUsedBytes = snapshot.MemoryUsedBytes,
-            memoryTotalBytes = snapshot.MemoryTotalBytes,
-            gpuPercent = snapshot.GpuPercent,
-            gpuTemperatureCelsius = snapshot.GpuTemperatureCelsius,
-            gpuMemoryUsedBytes = snapshot.GpuMemoryUsedBytes,
-            gpuMemoryTotalBytes = snapshot.GpuMemoryTotalBytes,
-            capturedAt = snapshot.CapturedAt
-        };
-    }
 
     private async void LiveButton_Click(object sender, RoutedEventArgs e)
     {
