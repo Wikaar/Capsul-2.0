@@ -622,13 +622,13 @@ public partial class MainWindow : Window
             var wakeHeard = status.StartsWith("WAKE HEARD · ", StringComparison.OrdinalIgnoreCase);
             var heardText = wakeHeard ? status["WAKE HEARD · ".Length..] : "";
             StatusText.Text = wakeHeard
-                ? (_isRussian ? $"СЛЫШУ: ${heardText}" : $"HEARD: ${heardText}")
+                ? (_isRussian ? $"СЛЫШУ: {heardText}" : $"HEARD: {heardText}")
                 : noSignal
                     ? (_isRussian ? "НЕТ СИГНАЛА МИКРОФОНА · ПРОВЕРЬТЕ УСТРОЙСТВО ВВОДА" : "NO MICROPHONE SIGNAL · CHECK INPUT DEVICE")
                     : status.StartsWith("MICROPHONE SIGNAL DETECTED", StringComparison.OrdinalIgnoreCase)
                         ? (_isRussian ? "СИГНАЛ МИКРОФОНА ОБНАРУЖЕН" : status)
                         : audioError || speechError
-                            ? $"ОШИБКА: ${status[(status.IndexOf('·') + 1)..].Trim()}"
+                            ? $"ОШИБКА: {status[(status.IndexOf('·') + 1)..].Trim()}"
                             : status;
             if (_speechInput.IsWakeWordMode)
                 WakeButton.Content = _speechInput.IsAwaitingCommand ? "SPEAK NOW  ●" : "STOP WAKE  ■";
