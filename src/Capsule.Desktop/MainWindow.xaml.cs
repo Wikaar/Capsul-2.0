@@ -27,6 +27,7 @@ public partial class MainWindow : Window
     private readonly WindowsSystemMonitor _systemMonitor = new();
     private readonly DispatcherTimer _monitorTimer = new() { Interval = TimeSpan.FromSeconds(3) };
     private bool _monitorCaptureInProgress;
+    private readonly WindowsSpeechInputService _speechInput = new();
 
     public MainWindow()
     {
@@ -34,6 +35,8 @@ public partial class MainWindow : Window
         Loaded += MainWindow_Loaded;
         Closed += MainWindow_Closed;
         _monitorTimer.Tick += MonitorTimer_Tick;
+        _speechInput.TextRecognized += SpeechInput_TextRecognized;
+        _speechInput.StatusChanged += SpeechInput_StatusChanged;
 
         _settings = CapsuleSettingsStore.Load();
         var url = Environment.GetEnvironmentVariable("CAPSULE_AI_BASE_URL") ?? _settings.BaseUrl;
@@ -125,6 +128,46 @@ public partial class MainWindow : Window
             AddMessage("SYSTEM ERROR", ex.Message, false, true);
             SetBusy(false, AssistantState.Error, "PROVIDER ERROR");
         }
+    }
+
+    private void MicButton_Click(object sender, RoutedEventArgs e)
+    {
+        try
+        {
+            if (_speechInput.IsListening)
+            {
+                _speechInput.Stop();
+                MicButton.Content = "MIC  ●";
+                NeuralCore.SetState(AssistantState.Standby);
+                return;
+            }
+            var culture = Environment.GetEnvironmentVariable("CAPSULE_SPEECH_CULTURE") ?? "ru-RU";
+            _speechInput.Start(culture);
+            MicButton.Content = "STOP MIC  ■";
+            NeuralCore.SetState(AssistantState.Listening);
+        }
+        catch (Exception ex)
+        {
+            AddMessage("MICROPHONE ERROR", ex.Message, false, true);
+            StatusText.Text = "MICROPHONE ERROR";
+        }
+    }
+
+    private void SpeechInput_TextRecognized(string text)
+    {
+        Dispatcher.BeginInvoke(() =>
+        {
+            if (string.IsNullOrWhiteSpace(text)) return;
+            var existing = MessageInput.Text.TrimEnd();
+            MessageInput.Text = string.IsNullOrWhiteSpace(existing) ? text : existing + " " + text;
+            MessageInput.CaretIndex = MessageInput.Text.Length;
+            MessageInput.ScrollToEnd();
+        });
+    }
+
+    private void SpeechInput_StatusChanged(string status)
+    {
+        Dispatcher.BeginInvoke(() => StatusText.Text = status);
     }
 
     private async void SpeakButton_Click(object sender, RoutedEventArgs e)
@@ -220,6 +263,7 @@ public partial class MainWindow : Window
     private void MainWindow_Closed(object? sender, EventArgs e)
     {
         _monitorTimer.Stop();
+        _speechInput.Dispose();
         try { _audioOutput?.Stop(); } catch { }
         DisposeAudio();
     }
