@@ -203,13 +203,12 @@ public partial class MainWindow : Window
 
     private async void SendButton_Click(object sender, RoutedEventArgs e) => await SendAsync();
 
-    private async void MessageInput_KeyDown(object sender, KeyEventArgs e)
+    private async void MessageInput_PreviewKeyDown(object sender, KeyEventArgs e)
     {
-        if (e.Key == Key.Enter && Keyboard.Modifiers != ModifierKeys.Shift)
-        {
-            e.Handled = true;
-            await SendAsync();
-        }
+        var key = e.Key == Key.System ? e.SystemKey : e.Key;
+        if (key != Key.Enter || (Keyboard.Modifiers & ModifierKeys.Shift) != 0) return;
+        e.Handled = true;
+        await SendAsync();
     }
 
     private async Task SendAsync()
