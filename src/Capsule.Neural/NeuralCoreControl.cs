@@ -24,7 +24,7 @@ public sealed class NeuralCoreControl : FrameworkElement, IDisposable
     private double _mid;
     private double _high;
     private double _stateEnergy = 0.18;
-    private Capsule.Core.AssistantState _state = NeuralCoreState.Standby;
+    private Capsule.Core.AssistantState _state = Capsule.Core.AssistantState.Standby;
     private double _rotation;
 
     public NeuralCoreControl()
@@ -39,7 +39,7 @@ public sealed class NeuralCoreControl : FrameworkElement, IDisposable
         Unloaded += OnUnloaded;
     }
 
-    public NeuralCoreState State => _state;
+    public Capsule.Core.AssistantState State => _state;
 
     /// <summary>Normalized output amplitude, 0..1. Safe to call from a non-UI thread.</summary>
     public void SetAudioLevel(float level)
@@ -67,7 +67,7 @@ public sealed class NeuralCoreControl : FrameworkElement, IDisposable
         _bass = b; _mid = m; _high = h;
     }
 
-    public void SetState(NeuralCoreState state)
+    public void SetState(Capsule.Core.AssistantState state)
     {
         if (!Dispatcher.CheckAccess())
         {
@@ -146,18 +146,18 @@ public sealed class NeuralCoreControl : FrameworkElement, IDisposable
         double t = (DateTime.UtcNow - _started).TotalSeconds;
         double targetEnergy = _state switch
         {
-            NeuralCoreState.Listening => 0.36,
-            NeuralCoreState.Thinking => 0.48,
-            NeuralCoreState.Speaking => 0.55 + _audio * 0.45,
-            NeuralCoreState.Error => 0.72,
+            Capsule.Core.AssistantState.Listening => 0.36,
+            Capsule.Core.AssistantState.Thinking => 0.48,
+            Capsule.Core.AssistantState.Speaking => 0.55 + _audio * 0.45,
+            Capsule.Core.AssistantState.Error => 0.72,
             _ => 0.16
         };
         _stateEnergy += (targetEnergy - _stateEnergy) * 0.035;
-        double speech = _state == NeuralCoreState.Speaking ? Math.Max(_audio, _bass * 0.8) : _audio * 0.12;
+        double speech = _state == Capsule.Core.AssistantState.Speaking ? Math.Max(_audio, _bass * 0.8) : _audio * 0.12;
         double pulse = 1.0 + speech * 0.17 + Math.Sin(t * 1.35) * 0.018;
         double baseRadius = Math.Min(w, h) * 0.315 * pulse;
         double cx = w * 0.5, cy = h * 0.48;
-        _rotation = t * (_state == NeuralCoreState.Thinking ? 0.31 : 0.12);
+        _rotation = t * (_state == Capsule.Core.AssistantState.Thinking ? 0.31 : 0.12);
 
         var cyan = Color.FromRgb(54, 203, 255);
         var ice = Color.FromRgb(155, 238, 255);
@@ -166,9 +166,11 @@ public sealed class NeuralCoreControl : FrameworkElement, IDisposable
 
         // Soft atmospheric halo and the luminous central nucleus.
         double haloAlpha = 0.035 + _stateEnergy * 0.055 + speech * 0.035;
-        dc.DrawEllipse(new RadialGradientBrush(
-            Color.FromArgb((byte)(haloAlpha * 255), 35, 177, 255),
-            Color.FromArgb(0, 15, 70, 180)), null,
+        dc.DrawEllipse(new RadialGradientBrush(new GradientStopCollection
+        {
+            new GradientStop(Color.FromArgb((byte)(haloAlpha * 255), 35, 177, 255), 0.0),
+            new GradientStop(Color.FromArgb(0, 15, 70, 180), 1.0)
+        }), null,
             new Point(cx, cy), baseRadius * 1.55, baseRadius * 1.55);
 
         double coreR = baseRadius * (0.105 + speech * 0.035);
@@ -235,7 +237,7 @@ public sealed class NeuralCoreControl : FrameworkElement, IDisposable
             double twinkle = 0.65 + 0.35 * Math.Sin(t * (1.4 + _particles[i].Speed) + i * 0.71);
             double size = (0.75 + front * 1.25) * _particles[i].Size
                         * (1.0 + speech * (0.8 + _high * 0.7));
-            bool warm = i % 23 == 0 || (i % 41 == 0 && _state == NeuralCoreState.Thinking);
+            bool warm = i % 23 == 0 || (i % 41 == 0 && _state == Capsule.Core.AssistantState.Thinking);
             Color c = warm ? amber : (depth > 0.55 ? ice : cyan);
             byte alpha = (byte)Math.Clamp((65 + front * 170) * twinkle, 20, 235);
             dc.DrawEllipse(new SolidColorBrush(Color.FromArgb(alpha, c.R, c.G, c.B)),
@@ -315,13 +317,4 @@ public sealed class NeuralCoreControl : FrameworkElement, IDisposable
     }
 
     private readonly record struct Particle(double X, double Y, double Z, double Size, double Speed);
-}
-
-public enum NeuralCoreState
-{
-    Standby,
-    Listening,
-    Thinking,
-    Speaking,
-    Error
 }
