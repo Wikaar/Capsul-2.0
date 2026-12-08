@@ -70,21 +70,11 @@ public static class NvidiaSmiMonitor
 
     private static string? FindExecutable()
     {
-        var known = Path.Combine(
-            Environment.GetFolderPath(Environment.SpecialFolder.ProgramFiles),
-            "NVIDIA Corporation", "NVSMI", "nvidia-smi.exe");
-        if (File.Exists(known)) return known;
-
-        foreach (var folder in (Environment.GetEnvironmentVariable("PATH") ?? "")
-                     .Split(Path.PathSeparator, StringSplitOptions.RemoveEmptyEntries))
+        var candidates = new[]
         {
-            try
-            {
-                var candidate = Path.Combine(folder.Trim(), "nvidia-smi.exe");
-                if (File.Exists(candidate)) return candidate;
-            }
-            catch { }
-        }
-        return null;
-    }
-}
+            Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ProgramFiles),
+                "NVIDIA Corporation", "NVSMI", "nvidia-smi.exe"),
+            Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.System), "nvidia-smi.exe")
+        };
+        return candidates.FirstOrDefault(File.Exists);
+    }}
