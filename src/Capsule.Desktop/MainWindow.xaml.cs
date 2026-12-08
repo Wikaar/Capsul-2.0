@@ -53,14 +53,15 @@ public partial class MainWindow : Window
         _speechInput.StatusChanged += SpeechInput_StatusChanged;
 
         _settings = CapsuleSettingsStore.Load();
-        var url = Environment.GetEnvironmentVariable("CAPSULE_AI_BASE_URL") ?? _settings.BaseUrl;
-        var model = Environment.GetEnvironmentVariable("CAPSULE_AI_MODEL") ?? _settings.Model;
-        var key = Environment.GetEnvironmentVariable("CAPSULE_AI_API_KEY") ?? "";
         var name = Environment.GetEnvironmentVariable("CAPSULE_AI_PROVIDER") ?? _settings.ProviderName;
+        var useCodex = name.Equals("Codex", StringComparison.OrdinalIgnoreCase);
+        var url = useCodex ? "http://127.0.0.1" : Environment.GetEnvironmentVariable("CAPSULE_AI_BASE_URL") ?? _settings.BaseUrl;
+        var model = useCodex ? "Codex App Server" : Environment.GetEnvironmentVariable("CAPSULE_AI_MODEL") ?? _settings.Model;
+        var key = Environment.GetEnvironmentVariable("CAPSULE_AI_API_KEY") ?? "";
         _settings = new CapsuleSettings(name, url, model) { EnableAgentTools = _settings.EnableAgentTools };
-        _provider = new OpenAiCompatibleProvider(name, url, model, key);
-        ProviderHint.Text = $"Provider: {name}  •  {model}";
-        StatusText.Text = "READY  /  LOCAL PROVIDER";
+        _provider = useCodex ? new CodexAppServerProvider() : new OpenAiCompatibleProvider(name, url, model, key);
+        ProviderHint.Text = useCodex ? "Provider: OpenAI Codex  •  ChatGPT sign-in" : $"Provider: {name}  •  {model}";
+        StatusText.Text = useCodex ? "CODEX / SIGN-IN REQUIRED" : "READY  /  LOCAL PROVIDER";
         StatusDot.Fill = new SolidColorBrush(Color.FromRgb(66, 217, 150));
         NeuralCore.SetState(AssistantState.Standby);
         SpeakButton.IsEnabled = !string.IsNullOrWhiteSpace(Environment.GetEnvironmentVariable("FISH_AUDIO_API_KEY"))
@@ -83,6 +84,20 @@ public partial class MainWindow : Window
         {
             AddMessage("MEMORY", $"Could not load conversation history: {ex.Message}", false, true);
         }
+        if (_provider is CodexAppServerProvider codex)
+        {
+            try
+            {
+                var account = await codex.GetAccountStatusAsync();
+                StatusText.Text = account.Connected ? "CODEX CONNECTED" : "CODEX SIGN-IN REQUIRED";
+                AddMessage("CODEX", account.Connected ? $"Connected to ChatGPT account: {account.Account}" : "Press CONNECT CODEX to sign in through your browser.", false);
+            }
+            catch (Exception ex)
+            {
+                StatusText.Text = "CODEX NOT AVAILABLE";
+                AddMessage("CODEX", ex.Message, false, true);
+            }
+        }
         await RefreshSystemStatsAsync();
         _monitorTimer.Start();
     }
@@ -95,12 +110,60 @@ public partial class MainWindow : Window
         _settings = dialog.Result;
         CapsuleSettingsStore.Save(_settings);
         var key = Environment.GetEnvironmentVariable("CAPSULE_AI_API_KEY") ?? "";
-        (_provider as IDisposable)?.Dispose();
-        _provider = new OpenAiCompatibleProvider(_settings.ProviderName, _settings.BaseUrl, _settings.Model, key);
-        ProviderHint.Text = $"Provider: {_settings.ProviderName}  •  {_settings.Model}";
+        if (_settings.ProviderName.Equals("Codex", StringComparison.OrdinalIgnoreCase))
+        {
+            if (_provider is not CodexAppServerProvider)
+            {
+                (_provider as IDisposable)?.Dispose();
+                _provider = new CodexAppServerProvider();
+            }
+            ProviderHint.Text = "Provider: OpenAI Codex  •  ChatGPT sign-in";
+        }
+        else
+        {
+            (_provider as IDisposable)?.Dispose();
+            if (_provider is CodexAppServerProvider oldCodex) _ = oldCodex.DisposeAsync();
+            _provider = new OpenAiCompatibleProvider(_settings.ProviderName, _settings.BaseUrl, _settings.Model, key);
+            ProviderHint.Text = $"Provider: {_settings.ProviderName}  •  {_settings.Model}";
+        }
         StatusText.Text = "SETTINGS SAVED";
         StatusDot.Fill = new SolidColorBrush(Color.FromRgb(66, 217, 150));
         AddMessage("SYSTEM", $"Provider settings updated: {_settings.ProviderName} / {_settings.Model}.", false);
+    }
+
+
+    private async void ConnectCodexButton_Click(object sender, RoutedEventArgs e)
+    {
+        ConnectCodexButton.IsEnabled = false;
+        IChatProvider previous = _provider;
+        var codex = previous as CodexAppServerProvider ?? new CodexAppServerProvider();
+        codex.StatusChanged += status => Dispatcher.InvokeAsync(() => StatusText.Text = status);
+        try
+        {
+            await codex.LoginAsync();
+            _provider = codex;
+            if (!ReferenceEquals(previous, codex))
+            {
+                (previous as IDisposable)?.Dispose();
+                if (previous is CodexAppServerProvider previousCodex) await previousCodex.DisposeAsync();
+            }
+            _settings = new CapsuleSettings("Codex", "http://127.0.0.1", "Codex App Server")
+            {
+                EnableAgentTools = _settings.EnableAgentTools
+            };
+            CapsuleSettingsStore.Save(_settings);
+            ProviderHint.Text = "Provider: OpenAI Codex  •  ChatGPT sign-in";
+            StatusText.Text = "CODEX CONNECTED";
+            StatusDot.Fill = new SolidColorBrush(Color.FromRgb(66, 217, 150));
+            AddMessage("SYSTEM", "Codex is now the primary Capsule brain. ChatGPT browser sign-in completed; no API key was used.", false);
+        }
+        catch (Exception ex)
+        {
+            if (!ReferenceEquals(previous, codex)) await codex.DisposeAsync();
+            StatusText.Text = "CODEX SIGN-IN FAILED";
+            AddMessage("CODEX ERROR", ex.Message, false, true);
+        }
+        finally { ConnectCodexButton.IsEnabled = true; }
     }
 
     private async void SendButton_Click(object sender, RoutedEventArgs e) => await SendAsync();
@@ -532,6 +595,7 @@ public partial class MainWindow : Window
         _monitorTimer.Stop();
         _speechInput.Dispose();
         (_provider as IDisposable)?.Dispose();
+        if (_provider is CodexAppServerProvider codex) _ = codex.DisposeAsync();
         if (_liveVoice is not null) _ = _liveVoice.DisposeAsync();
         try { _audioOutput?.Stop(); } catch { }
         DisposeAudio();
