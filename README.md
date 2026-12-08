@@ -11,7 +11,7 @@ A standalone Windows desktop AI assistant built as a modular .NET 10 application
 - Fish Audio TTS synthesis wired to desktop MP3 playback (requires environment credentials).
 - In-app provider settings persisted locally; secrets remain in environment variables.
 - Provider registry and assistant orchestration contracts.
-- Agent tool registry contracts and permission-ready execution foundation.
+- Gemini Live function calling for a small allow-list of read-only local tools, with explicit per-call user approval.
 - Live Windows CPU and physical RAM telemetry in the Neural Core footer.
 - Offline microphone dictation through the installed Windows Speech recognizer.
 - Gemini Live bidirectional voice session over WebSocket with 16 kHz microphone input, 24 kHz audio playback and live transcription.
@@ -68,7 +68,7 @@ Press **LIVE** to connect and stream microphone audio to Gemini Live; Gemini's s
 - Chat requests and Fish Audio synthesis are non-streaming.
 - Offline Windows dictation and Gemini Live duplex audio are available as separate modes; Gemini Live requires an internet connection and a Google API key.
 - Fish Audio remains output-only TTS. Gemini Live supports realtime duplex audio, but Fish Audio does not yet support streaming synthesis.
-- Agent tool contracts exist, but safe built-in tools, model tool-calling loops and per-action permission prompts are not yet connected to the desktop UI.
+- Read-only local tools are currently available only during Gemini Live sessions; the OpenAI-compatible text chat does not yet expose model-driven function calling. Tools are limited to local time, app/runtime information and CPU/RAM telemetry, with a confirmation prompt before each execution.
 - Windows CPU and physical RAM are monitored; GPU telemetry is not yet implemented.
 - CI build, smoke tests and standalone Windows x64 packaging run in GitHub Actions; see the Actions tab for the latest result.
 
