@@ -142,7 +142,7 @@ public partial class MainWindow : Window
             {
                 response = await _provider.CompleteAsync(new ChatRequest(_history.TakeLast(40).ToArray(),
                     "You are Capsule, a helpful desktop AI assistant. Be clear, practical, and reply in the user's language. You may use the provided read-only local tools when useful. Never claim a tool ran unless its result is returned.",
-                    LocalAgentTools));
+                    _settings.EnableAgentTools ? LocalAgentTools : null));
 
                 if (response.ToolCalls is not { Count: > 0 })
                     break;
@@ -367,7 +367,7 @@ public partial class MainWindow : Window
                 .Select(item => $"{item.Role}: {item.Content}"));
             var systemInstruction = "You are Capsule, a helpful desktop AI assistant. Be clear, practical, and reply in the user's language. You may use the approved read-only local tools when useful. " +
                 (string.IsNullOrWhiteSpace(recentContext) ? "" : "Recent conversation context:\n" + recentContext);
-            await bridge.StartAsync(apiKey, model, systemInstruction);
+            await bridge.StartAsync(apiKey, model, systemInstruction, _settings.EnableAgentTools);
             LiveButton.Content = "STOP LIVE  ■";
             NeuralCore.SetState(AssistantState.Listening);
             StatusText.Text = "GEMINI LIVE · LISTENING";
