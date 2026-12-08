@@ -31,11 +31,37 @@ public sealed class OpenAiCompatibleProvider : Capsule.Core.IChatProvider
         var messages = new List<object>();
         if (!string.IsNullOrWhiteSpace(request.SystemPrompt))
             messages.Add(new { role = "system", content = request.SystemPrompt });
-        messages.AddRange(request.Messages.Select(m => (object)new { role = m.Role, content = m.Content }));
+        messages.AddRange(request.Messages.Select(ToApiMessage));
+
+        var payload = new Dictionary<string, object>
+        {
+            ["model"] = _model,
+            ["messages"] = messages,
+            ["stream"] = false,
+            ["temperature"] = 0.7
+        };
+        if (request.Tools is { Count: > 0 })
+        {
+            var tools = request.Tools.Select(tool =>
+            {
+                using var schema = JsonDocument.Parse(tool.ParametersJson);
+                return new
+                {
+                    type = "function",
+                    function = new
+                    {
+                        name = tool.Name,
+                        description = tool.Description,
+                        parameters = schema.RootElement.Clone()
+                    }
+                };
+            }).ToArray();
+            payload["tools"] = tools;
+        }
 
         using var message = new HttpRequestMessage(HttpMethod.Post, $"{_baseUrl}/chat/completions")
         {
-            Content = JsonContent.Create(new { model = _model, messages, stream = false, temperature = 0.7 })
+            Content = JsonContent.Create(payload)
         };
         if (!string.IsNullOrWhiteSpace(_apiKey))
             message.Headers.Authorization = new AuthenticationHeaderValue("Bearer", _apiKey);
@@ -46,7 +72,45 @@ public sealed class OpenAiCompatibleProvider : Capsule.Core.IChatProvider
             throw new HttpRequestException($"AI provider {Name} returned {(int)response.StatusCode}: {body}", null, response.StatusCode);
 
         using var json = JsonDocument.Parse(body);
-        var text = json.RootElement.GetProperty("choices")[0].GetProperty("message").GetProperty("content").GetString() ?? "";
-        return new Capsule.Core.ChatResponse(text, Name, _model);
+        var assistant = json.RootElement.GetProperty("choices")[0].GetProperty("message");
+        var text = assistant.TryGetProperty("content", out var contentNode) && contentNode.ValueKind == JsonValueKind.String
+            ? contentNode.GetString() ?? ""
+            : "";
+        var toolCalls = new List<Capsule.Core.ChatToolCall>();
+        if (assistant.TryGetProperty("tool_calls", out var callsNode) && callsNode.ValueKind == JsonValueKind.Array)
+        {
+            foreach (var call in callsNode.EnumerateArray())
+            {
+                var function = call.GetProperty("function");
+                var arguments = function.TryGetProperty("arguments", out var argsNode)
+                    ? argsNode.ValueKind == JsonValueKind.String ? argsNode.GetString() ?? "{}" : argsNode.GetRawText()
+                    : "{}";
+                toolCalls.Add(new Capsule.Core.ChatToolCall(
+                    call.TryGetProperty("id", out var idNode) ? idNode.GetString() ?? Guid.NewGuid().ToString("N") : Guid.NewGuid().ToString("N"),
+                    function.GetProperty("name").GetString() ?? "",
+                    arguments));
+            }
+        }
+
+        return new Capsule.Core.ChatResponse(text, Name, _model, toolCalls);
+    }
+
+    private static object ToApiMessage(Capsule.Core.ChatMessage message)
+    {
+        if (message.Role.Equals("assistant", StringComparison.OrdinalIgnoreCase) && message.ToolCalls is { Count: > 0 })
+        {
+            var calls = message.ToolCalls.Select(call => new
+            {
+                id = call.Id,
+                type = "function",
+                function = new { name = call.Name, arguments = call.ArgumentsJson }
+            }).ToArray();
+            return new { role = "assistant", content = message.Content, tool_calls = calls };
+        }
+
+        if (message.Role.Equals("tool", StringComparison.OrdinalIgnoreCase))
+            return new { role = "tool", tool_call_id = message.ToolCallId, name = message.Name, content = message.Content };
+
+        return new { role = message.Role, content = message.Content };
     }
 }
