@@ -1,50 +1,48 @@
 # Voice, Wake Word, Languages and PC Control
 
-This document records the implementation scope for the next Capsule milestone. It deliberately distinguishes implemented code from planned hardware-dependent behavior.
+## Implemented
 
-## Current verified baseline
+### Offline speech and wake phrase
+- Offline dictation uses the installed Windows Speech (SAPI) recognizer. Microphone audio stays on the PC in this mode.
+- The user can start and stop a local wake phrase listener with the **WAKE** button.
+- Wake phrase is configurable in Settings (default: `Jarvis`). It is compiled into a local SAPI grammar using the selected primary Windows speech culture; no cloud request or separate downloaded acoustic model is used.
+- After the wake phrase is recognized, Capsule opens a 12-second command window and routes dictation into the chat composer. The command is not sent automatically; the user reviews and presses SEND.
+- After 12 seconds without another recognized command, the listener returns to wake-phrase mode. The **STOP WAKE** button turns the microphone off.
+- Wake-word listening is opt-in in Settings and started manually. It does not silently start on application launch.
 
-- Windows dictation is implemented through the installed Windows Speech recognizer.
-- The current service selects one recognizer culture per session (defaults to `ru-RU`).
-- Fish Audio provides output TTS; Gemini Live is a separate cloud duplex voice mode.
-- The agent tool registry currently exposes read-only time, system telemetry and app information tools.
-- There is no always-on wake-word detector or general Windows application control in the current baseline.
+### Russian / English speech
+- Settings store primary and secondary Windows speech cultures (default `ru-RU` and `en-US`).
+- The **RU / EN** button switches offline dictation between the configured primary and secondary recognizer cultures.
+- The selected culture must exist in Windows Settings → Time & language → Language & region → Speech. Capsule reports installed cultures if a requested recognizer is missing.
+- The personal voice dictionary normalizes spoken aliases to canonical names (for example `вандерер = Wanderer`) after dictation.
+- Automatic per-utterance language detection and true mixed-language recognition inside a single offline Windows dictation session are not implemented. The auto-detect preference remains visibly disabled; use RU / EN to select the recognizer explicitly.
+- Gemini Live is a separate cloud-based duplex voice mode. It sends microphone audio to Google; language behavior depends on the selected Gemini Live model.
 
-## Work added in this branch
+### Windows application control
+- `open_application` opens a Start Menu shortcut, file path, or URL using the Windows shell.
+- `close_application` requests graceful closure of matching visible application windows; it does not force-kill processes.
+- Start Menu shortcut lookup supports natural app names. Browser aliases include common Windows browsers. Conversational references such as "close it" / "закрой это" resolve to the most recently opened target.
+- Both OpenAI-compatible/Codex tool calling and Gemini Live can request these tools. Local agent tools must be enabled in Settings.
+- Opening and closing apps are treated as direct user-intended commands. Other local inspection tools retain explicit confirmation. No arbitrary shell execution or unrestricted system administration is exposed.
 
-- `VoiceLanguageProfile`: persisted-contract candidate for primary/secondary cultures, auto-detection preference and mixed-language intent.
-- `WakeWordProfile`: profile metadata for user-named wake words. A display name is not itself an acoustic model; a model must be trained/provided and validated.
-- `PersonalVoiceDictionary`: case-insensitive, longest-first phrase normalization for names such as Discord servers, applications and projects.
+## Runtime validation still required
 
-## Required runtime integration
+CI verifies compilation, smoke tests, standalone publishing and artifact upload. It cannot verify the user's microphone, Windows speech language packs, acoustic environment, installed Start Menu shortcuts, or real app window behavior. Those must be tested on the target Windows PC.
 
-1. Add settings UI for primary/secondary speech languages and personal dictionary CRUD.
-2. Select or orchestrate speech recognizers based on installed Windows language packs. True code-switching inside one utterance requires a recognizer/model that supports it; two separate language recognizers do not guarantee mixed-language accuracy.
-3. Add a local wake-word engine with a model lifecycle (create/import, validate, enable/disable, sensitivity, microphone test). Arbitrary user-entered text cannot be treated as a working wake word until an acoustic model exists.
-4. Add a Windows app-control service using explicit application discovery and process/window APIs. Start with open/activate/close-main-window actions and report failures. Do not equate closing a window with forcibly terminating a process.
-5. Add explicit per-action confirmation for destructive or system-wide changes, plus audit logging.
-6. Add unit/integration tests and validate against a real Windows microphone and installed language packs.
+## Known limitations
 
-## Acceptance tests for the home-PC session
+- Wake phrase recognition is a constrained SAPI grammar, not a neural wake-word model. Recognition quality depends on the installed Windows speech recognizer, microphone and selected culture.
+- Wake phrase and command recognition use the primary culture in wake mode. After wake, commands are dictated with the same recognizer culture. Use the RU / EN button to change the offline recognizer culture before starting wake mode.
+- The offline dictation service uses one Windows recognizer per session. It does not perform automatic language identification or guarantee Russian-English code-switching in one utterance.
+- Gemini Live is cloud-based and requires a Google API key and internet access. Offline dictation and wake phrase recognition do not require a cloud connection.
+- PC control currently covers launching targets and graceful closure of visible windows. It does not automate arbitrary mouse/keyboard sequences or elevated system changes.
 
-- Russian-only command is transcribed correctly.
-- English-only app/server name is preserved in a Russian sentence.
-- A mixed Russian/English command is tested; unsupported code-switching is reported rather than silently guessed.
-- Dictionary maps a spoken alias to the exact canonical Discord server/project name.
-- Wake word only activates when a valid acoustic model is installed and enabled.
-- Open/activate and close-window commands report the actual process/window result.
-- Codex receives a structured intent/action request, not raw guessed shell text.
+## Home-PC acceptance checklist
 
-## Implemented in the current feature branch
-
-- Added `WindowsApplicationControl` with shell-based launch of an app/file/URL and graceful close requests for matching visible windows.
-- Registered `open_application` and `close_application` as agent tools. The assistant can request these through its tool-calling interface when local agent tools are enabled.
-- Added Settings fields for a custom wake-word display name, primary and secondary speech cultures, auto-detection preference, and alias dictionary. Wake-word activation and automatic language detection controls are visibly disabled until their runtime engines are integrated.
-- Connected the alias dictionary to the offline Windows transcription callback.
-- Added a smoke test for Russian spoken aliases mapping to canonical English Discord/server names.
-
-## Remaining integration gaps
-
-- Wake-word settings are profile/preferences only; there is still no acoustic wake-word detector, training workflow or always-on microphone loop.
-- The current Windows speech input still instantiates one installed recognizer per session. Secondary culture and auto-detect are stored but not yet used to orchestrate recognizers; true mixed-language transcription is not guaranteed.
-- Application launch and graceful window close are implemented as agent tools. Start Menu shortcut lookup and conversational references ("close it"/"закрой это") are supported; browser aliases cover common Windows browsers. Validate against installed applications and Windows packaging on the user's PC.
+1. Install Russian and English Speech language components in Windows.
+2. In Capsule Settings, set primary `ru-RU`, secondary `en-US`, enable local wake-word listening, and choose a wake phrase.
+3. Press **WAKE**, say the configured phrase, then speak a short command. Confirm the command appears in the composer and is not sent until SEND is pressed.
+4. Wait 12 seconds and confirm the listener returns to wake mode; press STOP WAKE and confirm the microphone stops.
+5. Press RU / EN, dictate an English app name, switch back and dictate a Russian sentence with an English proper noun. Add an alias if the recognizer mishears the name.
+6. Test "open Discord", "open Steam", "close Discord" and "close it" against the applications installed on that PC.
+7. Test Gemini Live separately if cloud audio is acceptable; microphone audio is sent to Google in that mode.
