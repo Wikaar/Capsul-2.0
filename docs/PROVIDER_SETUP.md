@@ -17,7 +17,7 @@ $env:CAPSULE_AI_MODEL = 'qwen2.5:7b'
 $env:CAPSULE_AI_PROVIDER = 'Ollama'
 ```
 
-OpenAI-compatible function calling is enabled for the local read-only tool set. The model can request local time, app/runtime information or CPU/RAM/GPU telemetry. Capsule asks for explicit approval before every tool execution. Arbitrary shell execution, file deletion and unrestricted system access are not exposed. If an endpoint or model does not support function calling, disable tool support in a future configurable release or use a compatible model; the current UI sends tool definitions on chat requests.
+OpenAI-compatible function calling is enabled for the local read-only tool set. The model can request local time, app/runtime information or CPU/RAM/GPU telemetry. Capsule asks for explicit approval before every tool execution. Arbitrary shell execution, file deletion and unrestricted system access are not exposed. The current UI sends tool definitions on chat requests, so use a model and endpoint that support OpenAI-compatible function calling; there is not yet a UI switch to disable tool definitions.
 
 Hosted providers may receive conversation content. Use a local endpoint when conversations must remain on the device.
 
