@@ -4,13 +4,13 @@ using System.Text.RegularExpressions;
 namespace Capsule.Voice;
 
 /// <summary>
-/// User-configurable voice profile. Wake-word names are stored as profiles, but
-/// detection requires a separately installed/trained acoustic model.
+/// User-configurable wake phrase profile. Windows SAPI can compile the configured
+/// phrase into a local recognition grammar; no separate acoustic model is required.
 /// </summary>
 public sealed record WakeWordProfile(
     string Id,
     string DisplayName,
-    string ModelPath,
+    string ModelPath = "",
     bool Enabled = true);
 
 /// <summary>
