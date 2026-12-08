@@ -14,7 +14,8 @@ namespace Capsule.Desktop;
 public partial class MainWindow : Window
 {
     private readonly List<ChatMessage> _history = new();
-    private readonly IChatProvider _provider;
+    private IChatProvider _provider;
+    private CapsuleSettings _settings;
     private readonly ConversationStore _store = new(UserDataPaths.Conversations);
     private WaveOutEvent? _audioOutput;
     private Mp3FileReader? _audioReader;
@@ -27,10 +28,12 @@ public partial class MainWindow : Window
         Loaded += MainWindow_Loaded;
         Closed += MainWindow_Closed;
 
-        var url = Environment.GetEnvironmentVariable("CAPSULE_AI_BASE_URL") ?? "http://localhost:11434/v1";
-        var model = Environment.GetEnvironmentVariable("CAPSULE_AI_MODEL") ?? "qwen2.5:7b";
+        _settings = CapsuleSettingsStore.Load();
+        var url = Environment.GetEnvironmentVariable("CAPSULE_AI_BASE_URL") ?? _settings.BaseUrl;
+        var model = Environment.GetEnvironmentVariable("CAPSULE_AI_MODEL") ?? _settings.Model;
         var key = Environment.GetEnvironmentVariable("CAPSULE_AI_API_KEY") ?? "";
-        var name = Environment.GetEnvironmentVariable("CAPSULE_AI_PROVIDER") ?? "Ollama";
+        var name = Environment.GetEnvironmentVariable("CAPSULE_AI_PROVIDER") ?? _settings.ProviderName;
+        _settings = new CapsuleSettings(name, url, model);
         _provider = new OpenAiCompatibleProvider(name, url, model, key);
         ProviderHint.Text = $"Provider: {name}  •  {model}";
         StatusText.Text = "READY  /  LOCAL PROVIDER";
@@ -56,6 +59,21 @@ public partial class MainWindow : Window
         {
             AddMessage("MEMORY", $"Could not load conversation history: {ex.Message}", false, true);
         }
+    }
+
+    private void SettingsButton_Click(object sender, RoutedEventArgs e)
+    {
+        var dialog = new SettingsWindow(_settings) { Owner = this };
+        if (dialog.ShowDialog() != true || dialog.Result is null) return;
+
+        _settings = dialog.Result;
+        CapsuleSettingsStore.Save(_settings);
+        var key = Environment.GetEnvironmentVariable("CAPSULE_AI_API_KEY") ?? "";
+        _provider = new OpenAiCompatibleProvider(_settings.ProviderName, _settings.BaseUrl, _settings.Model, key);
+        ProviderHint.Text = $"Provider: {_settings.ProviderName}  •  {_settings.Model}";
+        StatusText.Text = "SETTINGS SAVED";
+        StatusDot.Fill = new SolidColorBrush(Color.FromRgb(66, 217, 150));
+        AddMessage("SYSTEM", $"Provider settings updated: {_settings.ProviderName} / {_settings.Model}.", false);
     }
 
     private async void SendButton_Click(object sender, RoutedEventArgs e) => await SendAsync();
