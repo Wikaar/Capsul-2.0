@@ -187,8 +187,16 @@ public partial class MainWindow : Window
     private void StopPlayback()
     {
         _isSpeaking = false;
-        try { _audioOutput?.Stop(); }
-        catch { DisposeAudio(); }
+        var output = _audioOutput;
+        _audioOutput = null;
+        if (output is not null)
+        {
+            output.PlaybackStopped -= AudioOutput_PlaybackStopped;
+            try { output.Stop(); } catch { }
+            output.Dispose();
+        }
+        _audioReader?.Dispose();
+        _audioReader = null;
         SpeakButton.Content = "VOICE  ▶";
     }
 
