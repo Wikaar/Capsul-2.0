@@ -69,7 +69,7 @@ Press **LIVE** to connect and stream microphone audio to Gemini Live; Gemini's s
 - Offline Windows dictation and Gemini Live duplex audio are available as separate modes; Gemini Live requires an internet connection and a Google API key.
 - Fish Audio remains output-only TTS. Gemini Live supports realtime duplex audio, but Fish Audio does not yet support streaming synthesis.
 - Read-only local tools are currently available only during Gemini Live sessions; the OpenAI-compatible text chat does not yet expose model-driven function calling. Tools are limited to local time, app/runtime information and CPU/RAM telemetry, with a confirmation prompt before each execution.
-- Windows CPU and physical RAM are monitored; GPU telemetry is not yet implemented.
+- Windows CPU and physical RAM are monitored. NVIDIA GPU utilization, temperature and VRAM are read through `nvidia-smi` when the NVIDIA driver utility is installed; unsupported GPUs show `--`.
 - CI build, smoke tests and standalone Windows x64 packaging run in GitHub Actions; see the Actions tab for the latest result.
 
 See `docs/ARCHITECTURE.md`, `docs/MIGRATION.md` and `docs/PROVIDER_SETUP.md` for design and implementation notes.
