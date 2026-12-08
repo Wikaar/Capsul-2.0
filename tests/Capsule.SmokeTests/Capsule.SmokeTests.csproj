@@ -8,5 +8,7 @@
     <ProjectReference Include="../../src/Capsule.Core/Capsule.Core.csproj" />
     <ProjectReference Include="../../src/Capsule.AI/Capsule.AI.csproj" />
     <ProjectReference Include="../../src/Capsule.Memory/Capsule.Memory.csproj" />
+    <ProjectReference Include="../../src/Capsule.Agents/Capsule.Agents.csproj" />
+    <ProjectReference Include="../../src/Capsule.Voice/Capsule.Voice.csproj" />
   </ItemGroup>
 </Project>
