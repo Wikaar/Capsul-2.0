@@ -499,13 +499,18 @@ public partial class MainWindow : Window
         }
         try
         {
-            if (_speechInput.IsListening)
+            if (_speechInput.IsListening && _speechInput.IsWakeWordMode)
             {
                 _speechInput.Stop();
                 WakeButton.Content = "WAKE  ◉";
                 MicButton.Content = "MIC  ●";
                 NeuralCore.SetState(AssistantState.Standby);
                 return;
+            }
+            if (_speechInput.IsListening)
+            {
+                _speechInput.Stop();
+                MicButton.Content = "MIC  ●";
             }
             _speechInput.StartWakeWord(_activeSpeechCulture, _settings.WakeWordName);
             WakeButton.Content = "STOP WAKE  ■";
@@ -560,13 +565,18 @@ public partial class MainWindow : Window
         }
         try
         {
-            if (_speechInput.IsListening)
+            if (_speechInput.IsListening && !_speechInput.IsWakeWordMode)
             {
                 _speechInput.Stop();
                 MicButton.Content = "MIC  ●";
                 WakeButton.Content = "WAKE  ◉";
                 NeuralCore.SetState(AssistantState.Standby);
                 return;
+            }
+            if (_speechInput.IsListening)
+            {
+                _speechInput.Stop();
+                WakeButton.Content = "WAKE  ◉";
             }
             _speechInput.Start(_activeSpeechCulture);
             MicButton.Content = "STOP MIC  ■";
