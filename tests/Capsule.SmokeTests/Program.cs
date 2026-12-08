@@ -216,6 +216,12 @@ internal static class Program
             "Vosk should provide Russian by default and English as the alternate local model.");
         Assert(WindowsSpeechInputService.ValidateWakePhrase(" Jarvis ") == "Jarvis",
             "Wake phrase input should be trimmed before creating the Vosk grammar.");
+        Assert(WindowsSpeechInputService.GetWakePhraseAlternatives("Jarvis", "ru-RU").Contains("джарвис"),
+            "English wake phrases should include their Russian acoustic form for the Russian Vosk model.");
+        Assert(WindowsSpeechInputService.GetWakePhraseAlternatives("Capsule", "ru-RU").Contains("капсула"),
+            "Capsule should be recognized as Капсула by the Russian Vosk model.");
+        Assert(WindowsSpeechInputService.GetWakePhraseAlternatives("Jarvis", "en-US").SequenceEqual(new[] { "Jarvis" }),
+            "English Vosk wake grammar should remain unchanged.");
         Assert(WindowsSpeechInputService.ValidateWakePhrase("Капсула") == "Капсула",
             "Vosk wake phrases should support Cyrillic text.");
         try
