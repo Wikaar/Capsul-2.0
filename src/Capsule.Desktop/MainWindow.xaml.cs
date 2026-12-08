@@ -94,6 +94,7 @@ public partial class MainWindow : Window
         _settings = dialog.Result;
         CapsuleSettingsStore.Save(_settings);
         var key = Environment.GetEnvironmentVariable("CAPSULE_AI_API_KEY") ?? "";
+        (_provider as IDisposable)?.Dispose();
         _provider = new OpenAiCompatibleProvider(_settings.ProviderName, _settings.BaseUrl, _settings.Model, key);
         ProviderHint.Text = $"Provider: {_settings.ProviderName}  •  {_settings.Model}";
         StatusText.Text = "SETTINGS SAVED";
@@ -525,6 +526,7 @@ public partial class MainWindow : Window
     {
         _monitorTimer.Stop();
         _speechInput.Dispose();
+        (_provider as IDisposable)?.Dispose();
         if (_liveVoice is not null) _ = _liveVoice.DisposeAsync();
         try { _audioOutput?.Stop(); } catch { }
         DisposeAudio();
