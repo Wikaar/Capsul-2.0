@@ -4,8 +4,9 @@ using System.Text.Json;
 namespace Capsule.Agents;
 
 /// <summary>
-/// Basic Windows application control: launch a registered app/URL or request
-/// graceful closure of matching top-level application windows.
+/// Windows app control using shell execution and graceful top-level window closure.
+/// Resolves common Start Menu shortcuts so natural names such as "Discord" work
+/// even when the executable directory is not on PATH.
 /// </summary>
 public sealed class WindowsApplicationControl
 {
@@ -15,15 +16,18 @@ public sealed class WindowsApplicationControl
         ArgumentException.ThrowIfNullOrWhiteSpace(target);
         var value = target.Trim();
         if (value.Length > 512) throw new ArgumentOutOfRangeException(nameof(target));
+
+        var resolved = ResolveStartMenuShortcut(value) ?? value;
         var process = Process.Start(new ProcessStartInfo
         {
-            FileName = value,
+            FileName = resolved,
             UseShellExecute = true
         });
         return Task.FromResult(JsonSerializer.Serialize(new
         {
             status = process is null ? "requested" : "started",
             target = value,
+            resolvedTarget = resolved,
             processId = process?.Id
         }));
     }
@@ -41,18 +45,24 @@ public sealed class WindowsApplicationControl
             cancellationToken.ThrowIfCancellationRequested();
             try
             {
-                if (!process.ProcessName.Contains(query, StringComparison.OrdinalIgnoreCase) &&
-                    !process.MainWindowTitle.Contains(query, StringComparison.OrdinalIgnoreCase))
+                var processName = process.ProcessName;
+                var windowTitle = process.MainWindowTitle;
+                if (!processName.Contains(query, StringComparison.OrdinalIgnoreCase) &&
+                    !windowTitle.Contains(query, StringComparison.OrdinalIgnoreCase))
                     continue;
 
                 if (process.MainWindowHandle == IntPtr.Zero)
                     continue;
 
-                var title = process.MainWindowTitle;
                 var pid = process.Id;
                 var requested = process.CloseMainWindow();
-                matches.Add(new { processId = pid, processName = process.ProcessName,
-                    windowTitle = title, closeRequested = requested });
+                matches.Add(new
+                {
+                    processId = pid,
+                    processName,
+                    windowTitle,
+                    closeRequested = requested
+                });
             }
             catch (InvalidOperationException) { }
             catch (System.ComponentModel.Win32Exception) { }
@@ -65,5 +75,29 @@ public sealed class WindowsApplicationControl
             query,
             matches
         }));
+    }
+
+    private static string? ResolveStartMenuShortcut(string appName)
+    {
+        var roots = new[]
+        {
+            Environment.GetFolderPath(Environment.SpecialFolder.StartMenu),
+            Environment.GetFolderPath(Environment.SpecialFolder.CommonStartMenu)
+        }.Where(Directory.Exists);
+
+        foreach (var root in roots)
+        {
+            try
+            {
+                var match = Directory.EnumerateFiles(root, "*.lnk", SearchOption.AllDirectories)
+                    .FirstOrDefault(path => Path.GetFileNameWithoutExtension(path)
+                        .Equals(appName, StringComparison.OrdinalIgnoreCase));
+                if (match is not null) return match;
+            }
+            catch (UnauthorizedAccessException) { }
+            catch (IOException) { }
+        }
+
+        return null;
     }
 }
