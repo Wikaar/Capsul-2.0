@@ -213,7 +213,7 @@ internal static class Program
     private static void WakeWordPhraseValidation()
     {
         Assert(WindowsSpeechInputService.ValidateWakePhrase(" Jarvis ") == "Jarvis",
-            "Wake phrase input should be trimmed before creating the WinRT list constraint.");
+            "Wake phrase input should be trimmed before creating the Vosk grammar.");
         try
         {
             WindowsSpeechInputService.ValidateWakePhrase("   ");
