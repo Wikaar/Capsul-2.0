@@ -49,7 +49,7 @@ internal sealed class SettingsWindow : Window
     {
         Title = "Capsule — Settings";
         Width = 540;
-        Height = 390;
+        Height = 420;
         MinWidth = 480;
         WindowStartupLocation = WindowStartupLocation.CenterOwner;
         ResizeMode = ResizeMode.NoResize;
