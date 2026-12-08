@@ -36,6 +36,8 @@ public sealed class WindowsSpeechInputService : IDisposable
     private volatile bool _awaitingCommand;
     private volatile bool _disposed;
     private volatile bool _running;
+    private long _captureStartedAt;
+    private int _audioSignalState;
 
     public event Action<string>? TextRecognized;
     public event Action<string>? StatusChanged;
@@ -77,6 +79,38 @@ public sealed class WindowsSpeechInputService : IDisposable
         return phrase;
     }
 
+    public static IReadOnlyList<string> GetWakePhraseAlternatives(string wakePhrase, string? cultureName)
+    {
+        var phrase = ValidateWakePhrase(wakePhrase);
+        var alternatives = new List<string> { phrase };
+        if (cultureName?.StartsWith("ru", StringComparison.OrdinalIgnoreCase) == true)
+        {
+            var normalized = Normalize(phrase).Replace(" ", "", StringComparison.Ordinal);
+            if (normalized is "capsule" or "capsul") alternatives.Add("капсула");
+            var transliterated = TransliterateRussian(phrase);
+            if (!string.IsNullOrWhiteSpace(transliterated) &&
+                !alternatives.Contains(transliterated, StringComparer.OrdinalIgnoreCase))
+                alternatives.Add(transliterated);
+        }
+        return alternatives.AsReadOnly();
+    }
+
+    private static string TransliterateRussian(string phrase)
+    {
+        var map = new Dictionary<char, string>
+        {
+            ['a'] = "а", ['b'] = "б", ['c'] = "к", ['d'] = "д", ['e'] = "е", ['f'] = "ф",
+            ['g'] = "г", ['h'] = "х", ['i'] = "и", ['j'] = "дж", ['k'] = "к", ['l'] = "л",
+            ['m'] = "м", ['n'] = "н", ['o'] = "о", ['p'] = "п", ['q'] = "к", ['r'] = "р",
+            ['s'] = "с", ['t'] = "т", ['u'] = "у", ['v'] = "в", ['w'] = "в", ['x'] = "кс",
+            ['y'] = "й", ['z'] = "з"
+        };
+        var result = new System.Text.StringBuilder(phrase.Length * 2);
+        foreach (var character in phrase.ToLowerInvariant())
+            result.Append(map.TryGetValue(character, out var replacement) ? replacement : character.ToString());
+        return result.ToString();
+    }
+
     private async Task StartCoreAsync(string? cultureName, string? wakePhrase, CancellationToken cancellationToken)
     {
         ObjectDisposedException.ThrowIf(_disposed, this);
@@ -104,7 +138,9 @@ public sealed class WindowsSpeechInputService : IDisposable
             _capture.RecordingStopped += OnRecordingStopped;
             try
             {
-                _capture.StartRecording();
+                Interlocked.Exchange(ref _captureStartedAt, Environment.TickCount64);
+            Interlocked.Exchange(ref _audioSignalState, 0);
+            _capture.StartRecording();
                 _running = true;
                 StatusChanged?.Invoke(_wakeMode
                     ? $"WAKE WORD ACTIVE · {_wakePhrase} · VOSK {_cultureName}"
@@ -189,7 +225,7 @@ public sealed class WindowsSpeechInputService : IDisposable
     {
         var model = _model ?? throw new InvalidOperationException("Vosk model is not initialized.");
         var recognizer = wakeOnly
-            ? new VoskRecognizer(model, TargetSampleRate, JsonSerializer.Serialize(new[] { _wakePhrase }))
+            ? new VoskRecognizer(model, TargetSampleRate, JsonSerializer.Serialize(GetWakePhraseAlternatives(_wakePhrase!, _cultureName)))
             : new VoskRecognizer(model, TargetSampleRate);
         recognizer.SetWords(true);
         return recognizer;
@@ -201,9 +237,35 @@ public sealed class WindowsSpeechInputService : IDisposable
         try
         {
             var pcm = ConvertToPcm16Mono(args.Buffer, args.BytesRecorded, _capture.WaveFormat);
-            if (pcm.Length > 0) _audioQueue.Writer.TryWrite(pcm);
+            if (pcm.Length > 0)
+            {
+                ReportAudioSignal(pcm);
+                _audioQueue.Writer.TryWrite(pcm);
+            }
         }
         catch (Exception ex) { StatusChanged?.Invoke($"AUDIO CAPTURE ERROR · {ex.Message}"); }
+    }
+
+    private void ReportAudioSignal(byte[] pcm)
+    {
+        var peak = 0;
+        for (var i = 0; i + 1 < pcm.Length; i += 2)
+        {
+            var sample = Math.Abs((int)(short)(pcm[i] | pcm[i + 1] << 8));
+            if (sample > peak) peak = sample;
+            if (peak >= 512) break;
+        }
+
+        if (peak >= 512)
+        {
+            if (Interlocked.Exchange(ref _audioSignalState, 1) != 1)
+                StatusChanged?.Invoke("MICROPHONE SIGNAL DETECTED");
+        }
+        else if (Environment.TickCount64 - Interlocked.Read(ref _captureStartedAt) >= 5000 &&
+                 Interlocked.CompareExchange(ref _audioSignalState, -1, 0) == 0)
+        {
+            StatusChanged?.Invoke("NO MICROPHONE SIGNAL · CHECK WINDOWS INPUT DEVICE");
+        }
     }
 
     private async Task ConsumeAudioAsync(ChannelReader<byte[]> reader, CancellationToken cancellationToken)
@@ -245,7 +307,8 @@ public sealed class WindowsSpeechInputService : IDisposable
     }
 
     private bool IsWakePhrase(string text) =>
-        Normalize(text).Contains(Normalize(_wakePhrase ?? ""), StringComparison.Ordinal);
+        GetWakePhraseAlternatives(_wakePhrase ?? "", _cultureName)
+            .Any(phrase => Normalize(text).Contains(Normalize(phrase), StringComparison.Ordinal));
 
     private void ArmCommandWindow()
     {
@@ -307,7 +370,10 @@ public sealed class WindowsSpeechInputService : IDisposable
 
     private void OnRecordingStopped(object? sender, StoppedEventArgs args)
     {
-        if (args.Exception is not null) StatusChanged?.Invoke($"AUDIO CAPTURE ERROR · {args.Exception.Message}");
+        if (args.Exception is null) return;
+        _running = false;
+        _audioQueue?.Writer.TryComplete();
+        StatusChanged?.Invoke($"AUDIO CAPTURE ERROR · {args.Exception.Message}");
     }
 
     private static byte[] ConvertToPcm16Mono(byte[] input, int bytesRecorded, WaveFormat format)
