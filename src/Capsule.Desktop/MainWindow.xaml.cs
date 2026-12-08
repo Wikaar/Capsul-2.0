@@ -57,7 +57,7 @@ public partial class MainWindow : Window
         var model = Environment.GetEnvironmentVariable("CAPSULE_AI_MODEL") ?? _settings.Model;
         var key = Environment.GetEnvironmentVariable("CAPSULE_AI_API_KEY") ?? "";
         var name = Environment.GetEnvironmentVariable("CAPSULE_AI_PROVIDER") ?? _settings.ProviderName;
-        _settings = new CapsuleSettings(name, url, model);
+        _settings = new CapsuleSettings(name, url, model, _settings.EnableAgentTools);
         _provider = new OpenAiCompatibleProvider(name, url, model, key);
         ProviderHint.Text = $"Provider: {name}  •  {model}";
         StatusText.Text = "READY  /  LOCAL PROVIDER";
