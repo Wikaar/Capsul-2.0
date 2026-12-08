@@ -90,7 +90,7 @@ public sealed class WindowsSpeechInputService : IDisposable
         _wakePhrase = wakePhrase;
         if (_wakeMode)
         {
-            _wakeGrammar = CreateWakeWordGrammar(selected.Culture.Name, wakePhrase);
+            _wakeGrammar = CreateWakeWordGrammar(selected.Culture.Name, wakePhrase!);
             _engine.LoadGrammar(_wakeGrammar);
         }
 
