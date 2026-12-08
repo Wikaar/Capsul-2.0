@@ -5,12 +5,13 @@ using System.Text.Json;
 namespace Capsule.AI;
 
 /// <summary>Adapter for OpenAI-compatible chat-completions endpoints (Ollama, OpenRouter, Groq and compatible APIs).</summary>
-public sealed class OpenAiCompatibleProvider : Capsule.Core.IChatProvider
+public sealed class OpenAiCompatibleProvider : Capsule.Core.IChatProvider, IDisposable
 {
     private readonly HttpClient _http;
     private readonly string _baseUrl;
     private readonly string _model;
     private readonly string _apiKey;
+    private readonly bool _ownsHttpClient;
 
     public string Name { get; }
 
@@ -20,6 +21,7 @@ public sealed class OpenAiCompatibleProvider : Capsule.Core.IChatProvider
         _baseUrl = baseUrl.TrimEnd('/');
         _model = model;
         _apiKey = apiKey;
+        _ownsHttpClient = httpClient is null;
         _http = httpClient ?? new HttpClient { Timeout = TimeSpan.FromMinutes(2) };
     }
 
@@ -93,6 +95,11 @@ public sealed class OpenAiCompatibleProvider : Capsule.Core.IChatProvider
         }
 
         return new Capsule.Core.ChatResponse(text, Name, _model, toolCalls);
+    }
+
+    public void Dispose()
+    {
+        if (_ownsHttpClient) _http.Dispose();
     }
 
     private static object ToApiMessage(Capsule.Core.ChatMessage message)
