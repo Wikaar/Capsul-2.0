@@ -1,5 +1,10 @@
 <Project Sdk="Microsoft.NET.Sdk">
-  <PropertyGroup><RootNamespace>Capsule.Voice</RootNamespace><AssemblyName>Capsule.Voice</AssemblyName></PropertyGroup>
+  <PropertyGroup>
+    <TargetFramework>net10.0-windows</TargetFramework>
+    <EnableWindowsTargeting>true</EnableWindowsTargeting>
+    <RootNamespace>Capsule.Voice</RootNamespace>
+    <AssemblyName>Capsule.Voice</AssemblyName>
+  </PropertyGroup>
   <ItemGroup><PackageReference Include="System.Speech" Version="10.0.0" /></ItemGroup>
   <ItemGroup><ProjectReference Include="../Capsule.Core/Capsule.Core.csproj" /></ItemGroup>
 </Project>
