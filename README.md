@@ -11,7 +11,9 @@ A standalone Windows desktop AI assistant built as a modular .NET 10 application
 - Fish Audio TTS synthesis wired to desktop MP3 playback (requires environment credentials).
 - In-app provider settings persisted locally; secrets remain in environment variables.
 - Provider registry and assistant orchestration contracts.
-- Agent tool registry contracts and system telemetry abstraction.
+- Agent tool registry contracts and permission-ready execution foundation.
+- Live Windows CPU and physical RAM telemetry in the Neural Core footer.
+- Offline microphone speech-to-text through the installed Windows Speech recognizer.
 - Windows GitHub Actions build workflow.
 
 ## Technology
@@ -47,12 +49,16 @@ $env:FISH_AUDIO_VOICE_ID = 'your-voice-reference-id'
 
 Restart Capsule. After an assistant reply, press **VOICE** to synthesize and play it; press **STOP** to stop playback. Fish Audio credentials are never stored in the settings file. The endpoint currently uses non-streaming MP3 synthesis.
 
+## Offline microphone input
+Press **MIC** to start or stop Windows speech recognition. Recognized text is inserted into the chat composer; review it and press **SEND**. Recognition runs locally through a Windows Speech language pack and does not send microphone audio to a cloud service. The preferred culture defaults to Russian (`ru-RU`); override it before launch with `$env:CAPSULE_SPEECH_CULTURE = 'de-DE'` or another installed recognizer culture. If Windows has no matching speech recognizer installed, Capsule reports the available setup issue rather than silently uploading audio.
+
 ## Current limitations
-- The desktop chat currently uses one configured provider at a time; switch it in Settings.
-- Chat requests are non-streaming at this stage.
-- Fish Audio playback is output-only; microphone capture, speech recognition and Gemini Live are not yet integrated.
-- Agent tool contracts exist, but executable tools and permission prompts are not yet connected to the desktop UI.
-- System telemetry abstractions exist; live CPU/GPU/RAM dashboards are not yet wired into the shell.
-- CI build has been added; see the Actions tab for the latest result.
+- The desktop chat currently uses one configured OpenAI-compatible provider at a time; switch it in Settings.
+- Chat requests and Fish Audio synthesis are non-streaming.
+- Microphone input currently uses Windows offline dictation; Gemini Live bidirectional audio is not yet integrated.
+- Fish Audio is output-only TTS; interruption/barge-in and streaming synthesis are not yet implemented.
+- Agent tool contracts exist, but safe built-in tools, model tool-calling loops and per-action permission prompts are not yet connected to the desktop UI.
+- Windows CPU and physical RAM are monitored; GPU telemetry is not yet implemented.
+- CI build, smoke tests and standalone Windows x64 packaging run in GitHub Actions; see the Actions tab for the latest result.
 
 See `docs/ARCHITECTURE.md`, `docs/MIGRATION.md` and `docs/PROVIDER_SETUP.md` for design and implementation notes.
