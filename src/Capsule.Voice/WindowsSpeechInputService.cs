@@ -1,186 +1,392 @@
-using System.Globalization;
-using System.Speech.Recognition;
+using System.Text.Json;
+using System.Threading.Channels;
+using NAudio.CoreAudioApi;
+using NAudio.Wave;
+using Vosk;
 
 namespace Capsule.Voice;
 
-/// <summary>
-/// Offline Windows speech adapter. Supports dictation and a local grammar-based
-/// wake phrase using the installed SAPI recognizer. The wake phrase is recognized
-/// locally; after activation, dictation is accepted for a short command window.
-/// </summary>
+/// <summary>Captures microphone audio through WASAPI and recognizes speech locally with Vosk.</summary>
 public sealed class WindowsSpeechInputService : IDisposable
 {
-    private SpeechRecognitionEngine? _engine;
-    private System.Threading.Timer? _commandWindowTimer;
-    private Grammar? _wakeGrammar;
-    private Grammar? _dictationGrammar;
-    private bool _disposed;
+    private const int TargetSampleRate = 16_000;
+    private static readonly HttpClient Http = new() { Timeout = TimeSpan.FromMinutes(10) };
+    private static readonly IReadOnlyDictionary<string, (string ModelName, string Url)> Models =
+        new Dictionary<string, (string, string)>(StringComparer.OrdinalIgnoreCase)
+        {
+            ["ru-RU"] = ("vosk-model-small-ru-0.22", "https://alphacephei.com/vosk/models/vosk-model-small-ru-0.22.zip"),
+            ["en-US"] = ("vosk-model-small-en-us-0.15", "https://alphacephei.com/vosk/models/vosk-model-small-en-us-0.15.zip")
+        };
+
+    private readonly SemaphoreSlim _lifecycle = new(1, 1);
+    private readonly object _recognizerLock = new();
+    private Model? _model;
+    private string? _loadedModelCulture;
+    private VoskRecognizer? _recognizer;
+    private WasapiCapture? _capture;
+    private Channel<byte[]>? _audioQueue;
+    private Task? _consumer;
+    private CancellationTokenSource? _commandWindow;
+    private string? _wakePhrase;
+    private string _cultureName = "ru-RU";
     private bool _wakeMode;
     private bool _awaitingCommand;
-    private string? _wakePhrase;
-    private readonly object _sync = new();
+    private bool _disposed;
+    private bool _running;
 
     public event Action<string>? TextRecognized;
     public event Action<string>? StatusChanged;
     public event Action? WakeWordDetected;
 
-    public bool IsListening { get; private set; }
-    public bool IsWakeWordMode => IsListening && _wakeMode;
+    public bool IsListening => _running;
+    public bool IsWakeWordMode => _running && _wakeMode;
     public bool IsAwaitingCommand => _awaitingCommand;
+    public IReadOnlyList<string> AvailableCultures => Models.Keys.OrderBy(x => x).ToArray();
 
-    public static Grammar CreateWakeWordGrammar(string cultureName, string wakePhrase)
-    {
-        ArgumentException.ThrowIfNullOrWhiteSpace(cultureName);
-        ArgumentException.ThrowIfNullOrWhiteSpace(wakePhrase);
-        if (wakePhrase.Trim().Length > 64)
-            throw new ArgumentOutOfRangeException(nameof(wakePhrase), "Wake phrase must be 64 characters or shorter.");
-        var builder = new GrammarBuilder { Culture = CultureInfo.GetCultureInfo(cultureName) };
-        builder.Append(wakePhrase.Trim());
-        return new Grammar(builder) { Name = "CapsuleWakeWord" };
-    }
-
-    public IReadOnlyList<string> AvailableCultures =>
-        SpeechRecognitionEngine.InstalledRecognizers()
-            .Select(x => x.Culture.Name)
-            .Distinct(StringComparer.OrdinalIgnoreCase)
-            .OrderBy(x => x)
-            .ToArray();
-
-    public void Start(string? cultureName = null)
-    {
-        StartEngine(cultureName, null);
-    }
-
-    public void StartWakeWord(string? cultureName, string wakePhrase)
-    {
-        ArgumentException.ThrowIfNullOrWhiteSpace(wakePhrase);
-        if (wakePhrase.Trim().Length > 64)
-            throw new ArgumentOutOfRangeException(nameof(wakePhrase), "Wake phrase must be 64 characters or shorter.");
-        StartEngine(cultureName, wakePhrase.Trim());
-    }
-
-    private void StartEngine(string? cultureName, string? wakePhrase)
+    public async Task InitializeAsync(string? cultureName = null, CancellationToken cancellationToken = default)
     {
         ObjectDisposedException.ThrowIf(_disposed, this);
-        if (IsListening) return;
-
-        var recognizers = SpeechRecognitionEngine.InstalledRecognizers();
-        if (recognizers.Count == 0)
-            throw new InvalidOperationException("No Windows speech recognizer is installed. Add a Speech language pack in Windows Settings.");
-
-        RecognizerInfo? selected = null;
-        if (!string.IsNullOrWhiteSpace(cultureName))
-        {
-            var requested = CultureInfo.GetCultureInfo(cultureName);
-            selected = recognizers.FirstOrDefault(x => x.Culture.Equals(requested));
-            if (selected is null)
-                throw new InvalidOperationException($"Windows speech recognizer '{cultureName}' is not installed. Available: {string.Join(", ", recognizers.Select(x => x.Culture.Name))}");
-        }
-
-        selected ??= recognizers.FirstOrDefault(x => x.Culture.Name.Equals("ru-RU", StringComparison.OrdinalIgnoreCase))
-                     ?? recognizers.FirstOrDefault(x => x.Culture.Name.Equals(CultureInfo.CurrentUICulture.Name, StringComparison.OrdinalIgnoreCase))
-                     ?? recognizers[0];
-
-        _engine = new SpeechRecognitionEngine(selected);
-        _dictationGrammar = new DictationGrammar { Name = "CapsuleDictation" };
-        _engine.LoadGrammar(_dictationGrammar);
-
-        _wakeMode = !string.IsNullOrWhiteSpace(wakePhrase);
-        _awaitingCommand = !_wakeMode;
-        _wakePhrase = wakePhrase;
-        if (_wakeMode)
-        {
-            _wakeGrammar = CreateWakeWordGrammar(selected.Culture.Name, wakePhrase!);
-            _engine.LoadGrammar(_wakeGrammar);
-        }
-
-        _engine.SetInputToDefaultAudioDevice();
-        _engine.SpeechRecognized += OnSpeechRecognized;
-        _engine.RecognizeCompleted += OnRecognizeCompleted;
-        _engine.AudioStateChanged += OnAudioStateChanged;
-        _engine.RecognizeAsync(RecognizeMode.Multiple);
-        IsListening = true;
-        StatusChanged?.Invoke(_wakeMode
-            ? $"WAKE WORD ACTIVE · {wakePhrase} · {selected.Culture.Name}"
-            : $"LISTENING · {selected.Culture.Name}");
+        _cultureName = ResolveCulture(cultureName ?? _cultureName);
+        await Task.CompletedTask;
     }
 
-    public void Stop()
+    public Task StartAsync(string? cultureName = null, CancellationToken cancellationToken = default) =>
+        StartCoreAsync(cultureName, wakePhrase: null, cancellationToken);
+
+    public Task StartWakeWordAsync(string? cultureName, string wakePhrase, CancellationToken cancellationToken = default)
     {
-        if (!IsListening) return;
-        _commandWindowTimer?.Dispose();
-        _commandWindowTimer = null;
-        try { _engine?.RecognizeAsyncCancel(); } catch (InvalidOperationException) { }
-        IsListening = false;
-        _awaitingCommand = false;
-        StatusChanged?.Invoke("MICROPHONE OFF");
+        var phrase = ValidateWakePhrase(wakePhrase);
+        return StartCoreAsync(cultureName, phrase, cancellationToken);
     }
 
-    private void OnSpeechRecognized(object? sender, SpeechRecognizedEventArgs e)
+    public static string ValidateWakePhrase(string wakePhrase)
     {
-        if (e.Result.Confidence < 0.55 || string.IsNullOrWhiteSpace(e.Result.Text))
-            return;
+        ArgumentException.ThrowIfNullOrWhiteSpace(wakePhrase);
+        var phrase = wakePhrase.Trim();
+        if (phrase.Length > 64) throw new ArgumentOutOfRangeException(nameof(wakePhrase), "Wake phrase must be 64 characters or shorter.");
+        return phrase;
+    }
 
-        if (_wakeMode && !_awaitingCommand)
+    private async Task StartCoreAsync(string? cultureName, string? wakePhrase, CancellationToken cancellationToken)
+    {
+        ObjectDisposedException.ThrowIf(_disposed, this);
+        await _lifecycle.WaitAsync(cancellationToken);
+        try
         {
-            if (e.Result.Grammar.Name == "CapsuleWakeWord" &&
-                string.Equals(e.Result.Text.Trim(), _wakePhrase, StringComparison.OrdinalIgnoreCase))
+            if (_running) return;
+            _cultureName = ResolveCulture(cultureName ?? _cultureName);
+            await EnsureModelAsync(_cultureName, cancellationToken);
+            _wakeMode = wakePhrase is not null;
+            _wakePhrase = wakePhrase;
+            _awaitingCommand = false;
+            _recognizer = CreateRecognizer(wakeOnly: _wakeMode);
+            _audioQueue = Channel.CreateBounded<byte[]>(new BoundedChannelOptions(32)
             {
-                _awaitingCommand = true;
-                StatusChanged?.Invoke("WAKE WORD DETECTED · SPEAK YOUR COMMAND");
-                WakeWordDetected?.Invoke();
-                ArmCommandWindow();
+                SingleReader = true,
+                SingleWriter = false,
+                FullMode = BoundedChannelFullMode.DropOldest
+            });
+            _consumer = ConsumeAudioAsync(_audioQueue.Reader, cancellationToken);
+
+            _capture = new WasapiCapture(MMDeviceEnumerator.DefaultAudioEndpoint(DataFlow.Capture, Role.Communications));
+            _capture.DataAvailable += OnDataAvailable;
+            _capture.RecordingStopped += OnRecordingStopped;
+            try
+            {
+                _capture.StartRecording();
+                _running = true;
+                StatusChanged?.Invoke(_wakeMode
+                    ? $"WAKE WORD ACTIVE · {_wakePhrase} · VOSK {_cultureName}"
+                    : $"LISTENING · VOSK {_cultureName}");
             }
-            return;
+            catch (UnauthorizedAccessException ex)
+            {
+                throw new UnauthorizedAccessException("Capsule cannot access the microphone. Allow microphone access for desktop apps in Windows Privacy settings.", ex);
+            }
+            catch
+            {
+                await CleanupCaptureAsync();
+                throw;
+            }
         }
-
-        if (_wakeMode && e.Result.Grammar.Name == "CapsuleWakeWord")
-            return;
-
-        if (!_wakeMode || _awaitingCommand)
+        catch
         {
-            TextRecognized?.Invoke(e.Result.Text.Trim());
-            if (_wakeMode) ArmCommandWindow();
+            if (!_running) await CleanupCaptureAsync();
+            throw;
+        }
+        finally { _lifecycle.Release(); }
+    }
+
+    private async Task EnsureModelAsync(string cultureName, CancellationToken cancellationToken)
+    {
+        if (_model is not null && _loadedModelCulture?.Equals(cultureName, StringComparison.OrdinalIgnoreCase) == true) return;
+        if (!Models.TryGetValue(cultureName, out var descriptor))
+            throw new NotSupportedException($"Vosk model is not configured for {cultureName}. Supported: {string.Join(", ", Models.Keys)}.");
+
+        _model?.Dispose();
+        _model = null;
+        var modelPath = Environment.GetEnvironmentVariable("CAPSULE_VOSK_MODEL_PATH");
+        if (string.IsNullOrWhiteSpace(modelPath))
+            modelPath = await DownloadModelIfNeededAsync(descriptor.ModelName, descriptor.Url, cancellationToken);
+        if (!Directory.Exists(modelPath))
+            throw new DirectoryNotFoundException($"Vosk model folder was not found: {modelPath}");
+
+        StatusChanged?.Invoke($"LOADING VOSK MODEL · {cultureName}");
+        _model = await Task.Run(() => new Model(modelPath), cancellationToken);
+        _loadedModelCulture = cultureName;
+        _cultureName = cultureName;
+    }
+
+    private async Task<string> DownloadModelIfNeededAsync(string modelName, string url, CancellationToken cancellationToken)
+    {
+        var modelsRoot = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "Capsule", "Models");
+        var modelPath = Path.Combine(modelsRoot, modelName);
+        if (Directory.Exists(Path.Combine(modelPath, "conf"))) return modelPath;
+        Directory.CreateDirectory(modelsRoot);
+        var zipPath = Path.Combine(modelsRoot, modelName + ".zip.part");
+        var finalZip = Path.Combine(modelsRoot, modelName + ".zip");
+        var staging = Path.Combine(modelsRoot, modelName + ".extracting");
+        try
+        {
+            StatusChanged?.Invoke($"DOWNLOADING VOSK MODEL · {modelName}");
+            using var response = await Http.GetAsync(url, HttpCompletionOption.ResponseHeadersRead, cancellationToken);
+            response.EnsureSuccessStatusCode();
+            await using (var output = File.Create(zipPath))
+                await response.Content.CopyToAsync(output, cancellationToken);
+            File.Move(zipPath, finalZip, overwrite: true);
+            StatusChanged?.Invoke("EXTRACTING VOSK SPEECH MODEL");
+            if (Directory.Exists(staging)) Directory.Delete(staging, recursive: true);
+            Directory.CreateDirectory(staging);
+            System.IO.Compression.ZipFile.ExtractToDirectory(finalZip, staging);
+            var extracted = Directory.GetDirectories(staging).FirstOrDefault()
+                ?? throw new InvalidDataException("The downloaded Vosk archive did not contain a model folder.");
+            if (Directory.Exists(modelPath)) Directory.Delete(modelPath, recursive: true);
+            Directory.Move(extracted, modelPath);
+            File.Delete(finalZip);
+            Directory.Delete(staging, recursive: true);
+            return modelPath;
+        }
+        catch
+        {
+            if (File.Exists(zipPath)) File.Delete(zipPath);
+            if (Directory.Exists(staging)) Directory.Delete(staging, recursive: true);
+            throw;
         }
     }
+
+    private VoskRecognizer CreateRecognizer(bool wakeOnly)
+    {
+        var model = _model ?? throw new InvalidOperationException("Vosk model is not initialized.");
+        var recognizer = wakeOnly
+            ? new VoskRecognizer(model, TargetSampleRate, JsonSerializer.Serialize(new[] { _wakePhrase }))
+            : new VoskRecognizer(model, TargetSampleRate);
+        recognizer.SetWords(true);
+        return recognizer;
+    }
+
+    private void OnDataAvailable(object? sender, WaveInEventArgs args)
+    {
+        if (!_running || args.BytesRecorded <= 0 || _capture is null || _audioQueue is null) return;
+        try
+        {
+            var pcm = ConvertToPcm16Mono(args.Buffer, args.BytesRecorded, _capture.WaveFormat);
+            if (pcm.Length > 0) _audioQueue.Writer.TryWrite(pcm);
+        }
+        catch (Exception ex) { StatusChanged?.Invoke($"AUDIO CAPTURE ERROR · {ex.Message}"); }
+    }
+
+    private async Task ConsumeAudioAsync(ChannelReader<byte[]> reader, CancellationToken cancellationToken)
+    {
+        try
+        {
+            await foreach (var pcm in reader.ReadAllAsync(cancellationToken))
+            {
+                if (!_running || _recognizer is null) continue;
+                lock (_recognizerLock)
+                {
+                    if (!_recognizer.AcceptWaveform(pcm, pcm.Length)) continue;
+                    var text = ReadText(_recognizer.Result());
+                    if (text.Length == 0) continue;
+                    if (_wakeMode && !_awaitingCommand && IsWakePhrase(text))
+                    {
+                        _awaitingCommand = true;
+                        ReplaceRecognizer(wakeOnly: false);
+                        ArmCommandWindow();
+                        StatusChanged?.Invoke("WAKE WORD DETECTED · SPEAK YOUR COMMAND");
+                        WakeWordDetected?.Invoke();
+                        continue;
+                    }
+                    if (_wakeMode && !_awaitingCommand) continue;
+                    TextRecognized?.Invoke(text);
+                    if (_wakeMode) ArmCommandWindow();
+                }
+            }
+        }
+        catch (OperationCanceledException) { }
+        catch (Exception ex) { StatusChanged?.Invoke($"VOSK ERROR · {ex.Message}"); }
+    }
+
+    private void ReplaceRecognizer(bool wakeOnly)
+    {
+        var previous = _recognizer;
+        _recognizer = CreateRecognizer(wakeOnly);
+        previous?.Dispose();
+    }
+
+    private bool IsWakePhrase(string text) =>
+        Normalize(text).Contains(Normalize(_wakePhrase ?? ""), StringComparison.Ordinal);
 
     private void ArmCommandWindow()
     {
-        _commandWindowTimer?.Dispose();
-        _commandWindowTimer = new System.Threading.Timer(_ =>
+        _commandWindow?.Cancel();
+        _commandWindow?.Dispose();
+        _commandWindow = new CancellationTokenSource();
+        var token = _commandWindow.Token;
+        _ = Task.Delay(TimeSpan.FromSeconds(12), token).ContinueWith(task =>
         {
-            if (!IsListening || !_wakeMode) return;
-            _awaitingCommand = false;
+            if (task.IsCanceled || !_running || !_wakeMode) return;
+            lock (_recognizerLock)
+            {
+                _awaitingCommand = false;
+                ReplaceRecognizer(wakeOnly: true);
+            }
             StatusChanged?.Invoke($"WAITING FOR WAKE WORD · {_wakePhrase}");
-        }, null, TimeSpan.FromSeconds(12), Timeout.InfiniteTimeSpan);
+        }, CancellationToken.None, TaskContinuationOptions.ExecuteSynchronously, TaskScheduler.Default);
     }
 
-    private void OnRecognizeCompleted(object? sender, RecognizeCompletedEventArgs e)
+    public async Task StopAsync()
     {
-        IsListening = false;
-        if (e.Error is not null) StatusChanged?.Invoke($"SPEECH ERROR · {e.Error.Message}");
+        if (_disposed) return;
+        await _lifecycle.WaitAsync();
+        try
+        {
+            if (!_running && _capture is null) return;
+            _running = false;
+            _commandWindow?.Cancel();
+            _commandWindow?.Dispose();
+            _commandWindow = null;
+            await CleanupCaptureAsync();
+            StatusChanged?.Invoke("MICROPHONE OFF");
+        }
+        finally { _lifecycle.Release(); }
     }
 
-    private void OnAudioStateChanged(object? sender, AudioStateChangedEventArgs e)
+    private async Task CleanupCaptureAsync()
     {
-        if (e.AudioState == AudioState.Silence && IsListening && !_awaitingCommand)
-            StatusChanged?.Invoke(_wakeMode ? $"WAITING FOR WAKE WORD · {_wakePhrase}" : "LISTENING · WAITING FOR SPEECH");
+        if (_capture is not null)
+        {
+            _capture.DataAvailable -= OnDataAvailable;
+            _capture.RecordingStopped -= OnRecordingStopped;
+            try { _capture.StopRecording(); } catch (InvalidOperationException) { }
+            _capture.Dispose();
+            _capture = null;
+        }
+        _audioQueue?.Writer.TryComplete();
+        if (_consumer is not null)
+        {
+            try { await _consumer; } catch (OperationCanceledException) { }
+            _consumer = null;
+        }
+        _audioQueue = null;
+        _recognizer?.Dispose();
+        _recognizer = null;
     }
+
+    private void OnRecordingStopped(object? sender, StoppedEventArgs args)
+    {
+        if (args.Exception is not null) StatusChanged?.Invoke($"AUDIO CAPTURE ERROR · {args.Exception.Message}");
+    }
+
+    private static byte[] ConvertToPcm16Mono(byte[] input, int bytesRecorded, WaveFormat format)
+    {
+        var encoding = format.Encoding;
+        if (format is WaveFormatExtensible extensible && encoding == WaveFormatEncoding.Extensible)
+        {
+            if (extensible.SubFormat == new Guid("00000003-0000-0010-8000-00aa00389b71")) encoding = WaveFormatEncoding.IeeeFloat;
+            else if (extensible.SubFormat == new Guid("00000001-0000-0010-8000-00aa00389b71")) encoding = WaveFormatEncoding.Pcm;
+        }
+        if (encoding is not (WaveFormatEncoding.IeeeFloat or WaveFormatEncoding.Pcm))
+            throw new NotSupportedException($"Unsupported WASAPI format: {format.Encoding}.");
+        if (format.BitsPerSample is not (16 or 32))
+            throw new NotSupportedException($"Unsupported WASAPI sample size: {format.BitsPerSample} bit.");
+
+        var bytesPerSample = format.BitsPerSample / 8;
+        var frames = bytesRecorded / format.BlockAlign;
+        if (frames == 0) return Array.Empty<byte>();
+        var outputFrames = Math.Max(1, frames * TargetSampleRate / format.SampleRate);
+        var output = new byte[outputFrames * 2];
+        for (var i = 0; i < outputFrames; i++)
+        {
+            var sourcePosition = (double)i * format.SampleRate / TargetSampleRate;
+            var firstFrame = Math.Min((int)sourcePosition, frames - 1);
+            var secondFrame = Math.Min(firstFrame + 1, frames - 1);
+            var fraction = sourcePosition - firstFrame;
+            var first = ReadMonoFrame(input, firstFrame, format, bytesPerSample, encoding);
+            var second = ReadMonoFrame(input, secondFrame, format, bytesPerSample, encoding);
+            var sample = (short)Math.Clamp((first + (second - first) * fraction) * short.MaxValue, short.MinValue, short.MaxValue);
+            output[i * 2] = (byte)(sample & 0xff);
+            output[i * 2 + 1] = (byte)((sample >> 8) & 0xff);
+        }
+        return output;
+    }
+
+    private static double ReadMonoFrame(byte[] input, int frame, WaveFormat format, int bytesPerSample, WaveFormatEncoding encoding)
+    {
+        double sum = 0;
+        for (var channel = 0; channel < format.Channels; channel++)
+        {
+            var offset = frame * format.BlockAlign + channel * bytesPerSample;
+            if (encoding == WaveFormatEncoding.IeeeFloat)
+                sum += BitConverter.ToSingle(input, offset);
+            else if (bytesPerSample == 2)
+                sum += BitConverter.ToInt16(input, offset) / 32768d;
+            else
+                sum += BitConverter.ToInt32(input, offset) / 2147483648d;
+        }
+        return sum / format.Channels;
+    }
+
+    private static string ReadText(string json)
+    {
+        using var document = JsonDocument.Parse(json);
+        return document.RootElement.TryGetProperty("text", out var text) ? text.GetString()?.Trim() ?? "" : "";
+    }
+
+    private static string Normalize(string value) => string.Join(' ', value.Trim().ToLowerInvariant().Split(' ', StringSplitOptions.RemoveEmptyEntries));
+
+    private static string ResolveCulture(string requested) =>
+        Models.ContainsKey(requested) ? requested : Models.ContainsKey("ru-RU") ? "ru-RU" : "en-US";
 
     public void Dispose()
     {
         if (_disposed) return;
-        Stop();
-        if (_engine is not null)
-        {
-            _engine.SpeechRecognized -= OnSpeechRecognized;
-            _engine.RecognizeCompleted -= OnRecognizeCompleted;
-            _engine.AudioStateChanged -= OnAudioStateChanged;
-            _engine.Dispose();
-            _engine = null;
-        }
-        _commandWindowTimer?.Dispose();
-        _commandWindowTimer = null;
         _disposed = true;
+        _running = false;
+        _commandWindow?.Cancel();
+        _commandWindow?.Dispose();
+        _commandWindow = null;
+        if (_capture is not null)
+        {
+            _capture.DataAvailable -= OnDataAvailable;
+            _capture.RecordingStopped -= OnRecordingStopped;
+            try { _capture.StopRecording(); } catch { }
+            _capture.Dispose();
+            _capture = null;
+        }
+        _audioQueue?.Writer.TryComplete();
+        var consumer = _consumer;
+        _ = Task.Run(async () =>
+        {
+            if (consumer is not null)
+            {
+                try { await consumer.ConfigureAwait(false); } catch { }
+            }
+            _recognizer?.Dispose();
+            _recognizer = null;
+            _model?.Dispose();
+            _model = null;
+            _loadedModelCulture = null;
+        });
     }
 }
+
