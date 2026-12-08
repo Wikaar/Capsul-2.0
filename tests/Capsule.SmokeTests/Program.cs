@@ -26,7 +26,7 @@ internal static class Program
         CodexAppServerUsesUtf8();
         AgentToolRegistryExecution();
         PersonalVoiceDictionaryNormalization();
-        WakeWordGrammarCreation();
+        WakeWordPhraseValidation();
         FishAudioVoiceIdParsing();
         Console.WriteLine("All Capsule smoke tests passed.");
     }
@@ -210,23 +210,22 @@ internal static class Program
     }
 
 
-    private static void WakeWordGrammarCreation()
+    private static void WakeWordPhraseValidation()
     {
-        var grammar = WindowsSpeechInputService.CreateWakeWordGrammar("en-US", "Jarvis");
-        Assert(grammar.Name == "CapsuleWakeWord",
-            "Wake phrase grammar should have a stable identity for recognition routing.");
+        Assert(WindowsSpeechInputService.ValidateWakePhrase(" Jarvis ") == "Jarvis",
+            "Wake phrase input should be trimmed before creating the Vosk grammar.");
         try
         {
-            WindowsSpeechInputService.CreateWakeWordGrammar("en-US", "   ");
+            WindowsSpeechInputService.ValidateWakePhrase("   ");
             throw new InvalidOperationException("An empty wake phrase must be rejected.");
         }
         catch (ArgumentException) { }
         try
         {
-            WindowsSpeechInputService.CreateWakeWordGrammar("not a culture!", "Jarvis");
-            throw new InvalidOperationException("An invalid wake phrase culture must be rejected.");
+            WindowsSpeechInputService.ValidateWakePhrase(new string('x', 65));
+            throw new InvalidOperationException("A wake phrase longer than 64 characters must be rejected.");
         }
-        catch (CultureNotFoundException) { }
+        catch (ArgumentOutOfRangeException) { }
     }
 
     private static void FishAudioVoiceIdParsing()

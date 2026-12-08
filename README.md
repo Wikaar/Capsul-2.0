@@ -8,7 +8,7 @@ A standalone Windows desktop AI assistant built as a modular .NET 10 application
 
 Capsule запускается с Codex как основным интеллектом и не требует Gemini API. Установите .NET 10 SDK и Codex CLI, запустите приложение и выберите **ПОДКЛЮЧИТЬ CODEX** для входа через ChatGPT. Переключатель **EN** в заголовке меняет язык интерфейса; настройки речи Windows RU/EN управляются отдельно.
 
-Windows Speech для диктовки и локальная фраза пробуждения сохранены. Gemini Live остаётся необязательным режимом; для него нужен отдельный ключ Google.
+Локальный захват микрофона использует NAudio/WASAPI, а распознавание диктовки и wake-фразы — Vosk.
 
 Fish Audio настраивается в **Настройки → Fish Audio**: ключ вводится в поле пароля, шифруется Windows DPAPI для текущей учётной записи Windows и не сохраняется открытым текстом. Там же задаются Voice ID/ссылка, модель, задержка и скорость. Переменные окружения `FISH_AUDIO_*` при необходимости имеют приоритет.
 
@@ -68,10 +68,10 @@ $env:FISH_AUDIO_SPEED = '1.0'        # 0.5–2.0
 After an assistant reply, press **VOICE** to synthesize and play it; press **STOP** to stop playback. The settings file contains only the DPAPI-protected key. The endpoint currently uses non-streaming MP3 synthesis.
 
 ## Offline microphone input
-Press **MIC** to start or stop Windows speech recognition. Recognized text is inserted into the chat composer; review it and press **SEND**. Recognition runs locally through a Windows Speech language pack and does not send microphone audio to a cloud service. The preferred culture defaults to Russian (`ru-RU`); override it before launch with `$env:CAPSULE_SPEECH_CULTURE = 'de-DE'` or another installed recognizer culture. If Windows has no matching speech recognizer installed, Capsule reports the available setup issue rather than silently uploading audio.
+Press **MIC** to start or stop local Vosk dictation. Audio is captured from the default Windows microphone through NAudio/WASAPI, resampled to mono 16 kHz, and recognized on-device. Transcript text is inserted into the composer; review it and press **SEND**. Russian (`ru-RU`) is the default; English (`en-US`) is available through the language selector. The small Vosk model downloads on first use and is stored under `%LOCALAPPDATA%\Capsule\Models`; set `CAPSULE_VOSK_MODEL_PATH` to use a model already installed on disk.
 
-## Codex voice mode
-Press **LIVE** to start a local Windows Speech recognition loop. Capsule sends recognized text to the configured Codex provider, then reads the response aloud with Windows Speech synthesis and listens for the next turn. Press **STOP LIVE** to stop. No Gemini key is required and microphone audio is not streamed to Gemini. Voice mode requires an installed Windows Speech recognizer and voice; Capsule uses the preferred culture when installed and falls back to another installed recognizer otherwise. Install Russian speech components in Windows Settings for Russian voice input/output.
+## Local voice capture and wake word
+Press **WAKE** to start Vosk listening for the configured local wake phrase. After detection, Vosk switches from its wake-word grammar to full dictation for 12 seconds; each recognized command is inserted into the composer. If no command arrives, it returns to wake-word listening. **MIC** starts full dictation directly. Both modes use the selected local Vosk model and require no Windows speech language pack or Gemini API key.
 
 ## Codex browser sign-in
 Capsule integrates the official Codex App Server over its local stdio JSON-RPC transport. Press **CONNECT CODEX** to launch the official ChatGPT OAuth browser flow. Codex owns the callback, token refresh and credential storage; Capsule does not read, export or persist OAuth tokens. Once connected, Codex becomes the primary brain and the selection is remembered in Capsule settings. The Codex CLI must be installed and available on PATH. The current integration runs Codex with read-only sandbox permissions and no automatic approval of write actions. Codex App Server is currently documented as an experimental CLI interface, so protocol compatibility may require updates as the CLI evolves. Codex keeps its own thread during the current Capsule process; Capsule conversation history is also persisted locally.
@@ -79,10 +79,10 @@ Capsule integrates the official Codex App Server over its local stdio JSON-RPC t
 ## Current limitations
 - The desktop chat uses one configured provider at a time. Codex is the default primary brain; other endpoints remain selectable in Settings.
 - OpenAI-compatible chat requests and Fish Audio synthesis are non-streaming. Codex agent text is received from the App Server event stream.
-- Offline Windows dictation and Codex voice mode use the installed Windows Speech recognizer. Voice mode sends recognized text to Codex and uses Windows Speech synthesis for spoken replies.
+- NAudio/WASAPI capture and Vosk provide local microphone dictation and wake-word activation. Codex remains the text assistant; Fish Audio and Windows Speech synthesis provide optional spoken output.
 - Fish Audio remains an optional output-only TTS provider. Capsule voice mode does not require Gemini or a Fish Audio key.
 - Local agent tools include time, app/runtime information, CPU/RAM/GPU telemetry, opening an application/file/URL and gracefully closing a visible app window. App open/close are direct user-intended actions; system inspection still requires confirmation. Arbitrary shell commands, file modification and unrestricted system access are not exposed.
-- Offline wake phrase and dictation run locally through Windows Speech. The RU / EN button switches between installed Windows recognizers. If the preferred culture is missing, Capsule selects an installed recognizer and reports the selection. Automatic per-utterance language detection is not implemented.
+- Wake phrase and dictation run locally through Vosk. RU / EN switches between the small Russian and English models. Automatic per-utterance language detection is not implemented.
 - Windows CPU and physical RAM are monitored. NVIDIA GPU utilization, temperature and VRAM are read through `nvidia-smi` when the NVIDIA driver utility is installed; unsupported GPUs show `--`.
 - CI build, smoke tests and standalone Windows x64 packaging run in GitHub Actions; see the Actions tab for the latest result.
 

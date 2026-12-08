@@ -88,6 +88,9 @@ public partial class MainWindow : Window
     private async void MainWindow_Loaded(object sender, RoutedEventArgs e)
     {
         ApplyResponsiveLayout();
+        try { await _speechInput.InitializeAsync(_activeSpeechCulture); }
+        catch (UnauthorizedAccessException ex) { AddMessage("MICROPHONE ERROR", ex.Message, false, true); }
+        catch (Exception ex) { AddMessage("SPEECH INITIALIZATION", ex.Message, false, true); }
         try
         {
             var saved = await _store.LoadAsync();
@@ -119,11 +122,11 @@ public partial class MainWindow : Window
         _monitorTimer.Start();
     }
 
-    private void SettingsButton_Click(object sender, RoutedEventArgs e)
+    private async void SettingsButton_Click(object sender, RoutedEventArgs e)
     {
         if (_speechInput.IsListening)
         {
-            _speechInput.Stop();
+            await _speechInput.StopAsync();
             MicButton.Content = "MIC  ●";
             WakeButton.Content = "WAKE  ◉";
         }
@@ -221,7 +224,7 @@ public partial class MainWindow : Window
         }
         if (_speechInput.IsListening)
         {
-            _speechInput.Stop();
+            await _speechInput.StopAsync();
             MicButton.Content = "MIC  ●";
         }
 
@@ -407,7 +410,7 @@ public partial class MainWindow : Window
         if (_codexLiveMode)
         {
             _codexLiveMode = false;
-            if (_speechInput.IsListening) _speechInput.Stop();
+            if (_speechInput.IsListening) await _speechInput.StopAsync();
             LiveButton.Content = "LIVE  ◉";
             StatusText.Text = _isRussian ? "ГОТОВ" : "READY";
             NeuralCore.SetState(AssistantState.Standby);
@@ -420,9 +423,9 @@ public partial class MainWindow : Window
         }
         try
         {
-            if (_speechInput.IsListening) _speechInput.Stop();
+            if (_speechInput.IsListening) await _speechInput.StopAsync();
             var culture = GetAvailableSpeechCulture();
-            _speechInput.Start(culture);
+            await _speechInput.StartAsync(culture);
             _codexLiveMode = true;
             LiveButton.Content = "STOP LIVE  ■";
             NeuralCore.SetState(AssistantState.Listening);
@@ -436,7 +439,7 @@ public partial class MainWindow : Window
         }
     }
 
-    private void WakeButton_Click(object sender, RoutedEventArgs e)
+    private async void WakeButton_Click(object sender, RoutedEventArgs e)
     {
         if (!_settings.WakeWordEnabled)
         {
@@ -452,7 +455,7 @@ public partial class MainWindow : Window
         {
             if (_speechInput.IsListening && _speechInput.IsWakeWordMode)
             {
-                _speechInput.Stop();
+                await _speechInput.StopAsync();
                 WakeButton.Content = "WAKE  ◉";
                 MicButton.Content = "MIC  ●";
                 NeuralCore.SetState(AssistantState.Standby);
@@ -460,10 +463,10 @@ public partial class MainWindow : Window
             }
             if (_speechInput.IsListening)
             {
-                _speechInput.Stop();
+                await _speechInput.StopAsync();
                 MicButton.Content = "MIC  ●";
             }
-            _speechInput.StartWakeWord(GetAvailableSpeechCulture(), _settings.WakeWordName);
+            await _speechInput.StartWakeWordAsync(GetAvailableSpeechCulture(), _settings.WakeWordName);
             WakeButton.Content = "STOP WAKE  ■";
             MicButton.Content = "MIC  ●";
             NeuralCore.SetState(AssistantState.Listening);
@@ -475,7 +478,7 @@ public partial class MainWindow : Window
         }
     }
 
-    private void LanguageButton_Click(object sender, RoutedEventArgs e)
+    private async void LanguageButton_Click(object sender, RoutedEventArgs e)
     {
         var primary = _settings.PrimarySpeechCulture;
         var secondary = _settings.SecondarySpeechCulture;
@@ -487,7 +490,7 @@ public partial class MainWindow : Window
         }
         if (_speechInput.IsListening)
         {
-            _speechInput.Stop();
+            await _speechInput.StopAsync();
             WakeButton.Content = "WAKE  ◉";
             MicButton.Content = "MIC  ●";
         }
@@ -507,7 +510,7 @@ public partial class MainWindow : Window
         });
     }
 
-    private void MicButton_Click(object sender, RoutedEventArgs e)
+    private async void MicButton_Click(object sender, RoutedEventArgs e)
     {
         if (_liveVoice?.IsRunning == true)
         {
@@ -518,7 +521,7 @@ public partial class MainWindow : Window
         {
             if (_speechInput.IsListening && !_speechInput.IsWakeWordMode)
             {
-                _speechInput.Stop();
+                await _speechInput.StopAsync();
                 MicButton.Content = "MIC  ●";
                 WakeButton.Content = "WAKE  ◉";
                 NeuralCore.SetState(AssistantState.Standby);
@@ -526,10 +529,10 @@ public partial class MainWindow : Window
             }
             if (_speechInput.IsListening)
             {
-                _speechInput.Stop();
+                await _speechInput.StopAsync();
                 WakeButton.Content = "WAKE  ◉";
             }
-            _speechInput.Start(GetAvailableSpeechCulture());
+            await _speechInput.StartAsync(GetAvailableSpeechCulture());
             MicButton.Content = "STOP MIC  ■";
             WakeButton.Content = "WAKE  ◉";
             NeuralCore.SetState(AssistantState.Listening);
@@ -592,14 +595,14 @@ public partial class MainWindow : Window
                 .FirstOrDefault(v => v.VoiceInfo.Culture.Name.Equals(_activeSpeechCulture, StringComparison.OrdinalIgnoreCase));
             if (voice is not null) _windowsSpeech.SelectVoice(voice.VoiceInfo.Name);
             await Task.Run(() => _windowsSpeech.Speak(_lastAssistantResponse));
-            _speechInput.Start(GetAvailableSpeechCulture());
+            await _speechInput.StartAsync(GetAvailableSpeechCulture());
             NeuralCore.SetState(AssistantState.Listening);
         }
         catch (Exception ex)
         {
             AddMessage("CODEX LIVE ERROR", ex.Message, false, true);
             _codexLiveMode = false;
-            if (_speechInput.IsListening) _speechInput.Stop();
+            if (_speechInput.IsListening) await _speechInput.StopAsync();
             LiveButton.Content = "LIVE  ◉";
         }
     }
@@ -722,6 +725,9 @@ public partial class MainWindow : Window
     private void MainWindow_Closed(object? sender, EventArgs e)
     {
         _monitorTimer.Stop();
+        _speechInput.TextRecognized -= SpeechInput_TextRecognized;
+        _speechInput.StatusChanged -= SpeechInput_StatusChanged;
+        _speechInput.WakeWordDetected -= SpeechInput_WakeWordDetected;
         _speechInput.Dispose();
         (_provider as IDisposable)?.Dispose();
         if (_provider is CodexAppServerProvider codex) _ = codex.DisposeAsync();

@@ -15,7 +15,7 @@
 | Desktop | WPF shell, composition root, chat UI, tool approval prompts and audio playback |
 | Core | Chat, state, speech and tool-call contracts |
 | AI | OpenAI-compatible provider, provider registry and function-call serialization |
-| Voice | Fish Audio TTS, offline Windows Speech recognition, Gemini Live WebSocket and NAudio capture/playback bridge |
+| Voice | Fish Audio TTS, NAudio/WASAPI microphone capture, local Vosk recognition and wake-word activation |
 | Neural | Neural Core animation and assistant-state visualization |
 | Memory | Local JSON conversation persistence, including tool-call history |
 | Agents | Agent tool registry and execution contracts |
@@ -32,7 +32,9 @@
 
 **Text assistant:** UI → OpenAI-compatible provider → response. Function calls are serialized through the provider adapter; the Desktop allow-list and user confirmation gate execute local tools and append tool results to the conversation.
 
-**Offline dictation:** Windows microphone/installed Speech recognizer → composer text → user presses Send → text assistant.
+**Offline dictation:** Windows microphone → NAudio/WASAPI → mono 16 kHz PCM → local Vosk model → composer text → user presses Send → text assistant.
+
+**Wake word:** WASAPI microphone → Vosk grammar constrained to the configured phrase → local activation → full Vosk dictation for the command window. Models are downloaded on first use and cached under `%LOCALAPPDATA%\Capsule\Models`; `CAPSULE_VOSK_MODEL_PATH` can point at an existing model folder.
 
 **Gemini Live:** 16 kHz mono PCM microphone capture → Gemini Live WebSocket → 24 kHz mono PCM playback. Input/output transcripts are appended to local conversation history. Gemini Live function calls pass through the same read-only allow-list and explicit approval prompt.
 
@@ -52,3 +54,4 @@ Neural Core consumes Standby, Listening, Thinking, Speaking and Error states; it
 
 ## Excluded
 ManagedShell, taskbar replacement, Dock/Launchpad behavior and legacy window-management behavior.
+

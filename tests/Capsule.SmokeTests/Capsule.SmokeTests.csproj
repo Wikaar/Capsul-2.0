@@ -16,3 +16,4 @@
     <ProjectReference Include="../../src/Capsule.Infrastructure/Capsule.Infrastructure.csproj" />
   </ItemGroup>
 </Project>
+
