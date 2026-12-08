@@ -59,7 +59,7 @@ public sealed class GeminiLiveSession : IAsyncDisposable
                         functionDeclarations = new object[]
                         {
                             new { name = "get_local_time", description = "Returns the current local date and time on the user's computer.", parameters = new { type = "OBJECT", properties = new { } } },
-                            new { name = "get_system_status", description = "Returns CPU and physical memory usage on the user's computer.", parameters = new { type = "OBJECT", properties = new { } } },
+                            new { name = "get_system_status", description = "Returns CPU, physical RAM and supported GPU utilization, temperature and VRAM telemetry on the user's computer.", parameters = new { type = "OBJECT", properties = new { } } },
                             new { name = "get_app_info", description = "Returns Capsule application version and runtime information.", parameters = new { type = "OBJECT", properties = new { } } }
                         }
                     }
