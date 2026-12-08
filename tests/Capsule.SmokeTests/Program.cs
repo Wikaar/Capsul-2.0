@@ -132,8 +132,9 @@ internal static class Program
                 Name: "get_app_info", ToolCallId: "call-prev")
         };
         var response = await provider.CompleteAsync(new ChatRequest(messages, "system", tools));
-        Assert(response.ToolCalls?.Count == 1, "Provider should parse function tool calls.");
-        Assert(response.ToolCalls!.Single().Name == "get_local_time" && response.ToolCalls.Single().Id == "call-1",
+        var toolCalls = response.ToolCalls ?? throw new InvalidOperationException("Provider should return function tool calls.");
+        Assert(toolCalls.Count == 1, "Provider should parse function tool calls.");
+        Assert(toolCalls.Single().Name == "get_local_time" && toolCalls.Single().Id == "call-1",
             "Provider should preserve tool call name and ID.");
         Assert(sentBody is not null && sentBody.Contains("tools") &&
             sentBody.Contains("tool_call_id") &&
