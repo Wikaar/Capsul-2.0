@@ -28,6 +28,7 @@ public partial class MainWindow : Window
     private readonly DispatcherTimer _monitorTimer = new() { Interval = TimeSpan.FromSeconds(3) };
     private bool _monitorCaptureInProgress;
     private readonly WindowsSpeechInputService _speechInput = new();
+    private GeminiLiveVoiceBridge? _liveVoice;
 
     public MainWindow()
     {
@@ -128,6 +129,74 @@ public partial class MainWindow : Window
             AddMessage("SYSTEM ERROR", ex.Message, false, true);
             SetBusy(false, AssistantState.Error, "PROVIDER ERROR");
         }
+    }
+
+
+    private async void LiveButton_Click(object sender, RoutedEventArgs e)
+    {
+        if (_liveVoice?.IsRunning == true)
+        {
+            LiveButton.IsEnabled = false;
+            try { await _liveVoice.StopAsync(); }
+            catch (Exception ex) { AddMessage("GEMINI LIVE ERROR", ex.Message, false, true); }
+            finally
+            {
+                await _liveVoice.DisposeAsync();
+                _liveVoice = null;
+                LiveButton.Content = "LIVE  ◉";
+                LiveButton.IsEnabled = true;
+                NeuralCore.SetState(AssistantState.Standby);
+            }
+            return;
+        }
+
+        var apiKey = Environment.GetEnvironmentVariable("GEMINI_API_KEY");
+        var model = Environment.GetEnvironmentVariable("GEMINI_LIVE_MODEL") ?? "models/gemini-4-live";
+        if (string.IsNullOrWhiteSpace(apiKey))
+        {
+            AddMessage("GEMINI LIVE", "Set GEMINI_API_KEY in the environment and restart Capsule.", false, true);
+            return;
+        }
+
+        LiveButton.IsEnabled = false;
+        var bridge = new GeminiLiveVoiceBridge();
+        _liveVoice = bridge;
+        bridge.InputTranscriptReceived += text => Dispatcher.InvokeAsync(() =>
+        {
+            AddMessage("YOU · LIVE", text, true);
+            _history.Add(new ChatMessage("user", text, DateTimeOffset.UtcNow));
+            _ = _store.SaveAsync(_history.TakeLast(40));
+        });
+        bridge.OutputTranscriptReceived += text => Dispatcher.InvokeAsync(() =>
+        {
+            AddMessage("CAPSULE · LIVE", text, false);
+            _lastAssistantResponse = text;
+            _history.Add(new ChatMessage("assistant", text, DateTimeOffset.UtcNow));
+            _ = _store.SaveAsync(_history.TakeLast(40));
+        });
+        bridge.StatusChanged += status => Dispatcher.InvokeAsync(() =>
+        {
+            StatusText.Text = status;
+            LiveButton.Content = bridge.IsRunning ? "STOP LIVE  ■" : "LIVE  ◉";
+        });
+        bridge.ErrorReceived += error => Dispatcher.InvokeAsync(() =>
+            AddMessage("GEMINI LIVE ERROR", error, false, true));
+        bridge.TurnCompleted += () => Dispatcher.InvokeAsync(() => NeuralCore.SetState(AssistantState.Standby));
+        try
+        {
+            await bridge.StartAsync(apiKey, model);
+            LiveButton.Content = "STOP LIVE  ■";
+            NeuralCore.SetState(AssistantState.Listening);
+            StatusText.Text = "GEMINI LIVE · LISTENING";
+        }
+        catch (Exception ex)
+        {
+            AddMessage("GEMINI LIVE ERROR", ex.Message, false, true);
+            await bridge.DisposeAsync();
+            _liveVoice = null;
+            LiveButton.Content = "LIVE  ◉";
+        }
+        finally { LiveButton.IsEnabled = true; }
     }
 
     private void MicButton_Click(object sender, RoutedEventArgs e)
@@ -264,6 +333,7 @@ public partial class MainWindow : Window
     {
         _monitorTimer.Stop();
         _speechInput.Dispose();
+        if (_liveVoice is not null) _ = _liveVoice.DisposeAsync();
         try { _audioOutput?.Stop(); } catch { }
         DisposeAudio();
     }
