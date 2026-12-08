@@ -1,0 +1,12 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+    <RootNamespace>Capsule.SmokeTests</RootNamespace>
+    <AssemblyName>Capsule.SmokeTests</AssemblyName>
+  </PropertyGroup>
+  <ItemGroup>
+    <ProjectReference Include="../../src/Capsule.Core/Capsule.Core.csproj" />
+    <ProjectReference Include="../../src/Capsule.AI/Capsule.AI.csproj" />
+    <ProjectReference Include="../../src/Capsule.Memory/Capsule.Memory.csproj" />
+  </ItemGroup>
+</Project>
