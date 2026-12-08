@@ -25,7 +25,7 @@ A standalone Windows desktop AI assistant built as a modular .NET 10 application
 - Windows 10/11 x64
 
 ## Run locally
-Install the .NET 10 SDK on Windows 10/11. For Codex browser sign-in, install Node.js LTS and the Codex CLI (`npm install -g @openai/codex`). Start Capsule, press **CONNECT CODEX**, and complete the ChatGPT sign-in in your browser. Alternatively, start Ollama and pull a model, or configure another OpenAI-compatible endpoint.
+Install the .NET 10 SDK on Windows 10/11. For Codex browser sign-in, install the Codex CLI using the [official Windows installer](https://chatgpt.com/codex/install.ps1) (or `npm install -g @openai/codex`). Start Capsule, press **CONNECT CODEX**, and complete the ChatGPT sign-in in your browser. Alternatively, start Ollama and pull a model, or configure another OpenAI-compatible endpoint.
 
 Set environment variables in PowerShell:
 ```powershell
@@ -69,7 +69,7 @@ $env:GEMINI_LIVE_MODEL = 'models/gemini-4-live'
 Press **LIVE** to connect and stream microphone audio to Gemini Live; Gemini's spoken response plays through the default Windows output device and transcripts appear in the conversation. Press **STOP LIVE** to disconnect. This mode sends microphone audio to Google's Gemini service. Use headphones to reduce speaker-to-microphone echo. The API key is read from the process environment and is not written to Capsule settings. The current desktop implementation uses a standard API key for local testing; Google's documentation recommends ephemeral tokens for production client-to-server deployments.
 
 ## Codex browser sign-in
-Capsule integrates the official Codex App Server over its local stdio JSON-RPC transport. Press **CONNECT CODEX** to launch the official ChatGPT OAuth browser flow. Codex owns the callback, token refresh and credential storage; Capsule does not read, export or persist OAuth tokens. Once connected, Codex becomes the primary brain and the selection is remembered in Capsule settings. The Codex CLI must be installed and available on PATH. The current integration runs Codex with read-only sandbox permissions and no automatic approval of write actions. Codex keeps its own thread during the current Capsule process; Capsule conversation history is also persisted locally.
+Capsule integrates the official Codex App Server over its local stdio JSON-RPC transport. Press **CONNECT CODEX** to launch the official ChatGPT OAuth browser flow. Codex owns the callback, token refresh and credential storage; Capsule does not read, export or persist OAuth tokens. Once connected, Codex becomes the primary brain and the selection is remembered in Capsule settings. The Codex CLI must be installed and available on PATH. The current integration runs Codex with read-only sandbox permissions and no automatic approval of write actions. Codex App Server is currently documented as an experimental CLI interface, so protocol compatibility may require updates as the CLI evolves. Codex keeps its own thread during the current Capsule process; Capsule conversation history is also persisted locally.
 
 ## Current limitations
 - The desktop chat uses one configured provider at a time. CONNECT CODEX switches the primary provider to Codex; other endpoints remain selectable in Settings.
@@ -80,4 +80,4 @@ Capsule integrates the official Codex App Server over its local stdio JSON-RPC t
 - Windows CPU and physical RAM are monitored. NVIDIA GPU utilization, temperature and VRAM are read through `nvidia-smi` when the NVIDIA driver utility is installed; unsupported GPUs show `--`.
 - CI build, smoke tests and standalone Windows x64 packaging run in GitHub Actions; see the Actions tab for the latest result.
 
-See `docs/ARCHITECTURE.md`, `docs/MIGRATION.md` and `docs/PROVIDER_SETUP.md` for design and implementation notes.
+See `docs/ARCHITECTURE.md`, `docs/MIGRATION.md`, `docs/PROVIDER_SETUP.md` and `docs/CODEX_SETUP.md` for design and implementation notes.
