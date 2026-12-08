@@ -526,6 +526,9 @@ public partial class MainWindow : Window
                 ? $"{snapshot.GpuMemoryUsedBytes.Value / 1024d / 1024d / 1024d:0.0}/{snapshot.GpuMemoryTotalBytes.Value / 1024d / 1024d / 1024d:0.0} GB"
                 : "--";
             SystemStats.Text = $"CPU {cpu}  /  RAM {memory}  /  GPU {gpu}  /  VRAM {vram}";
+            SystemStats.ToolTip = snapshot.GpuTemperatureCelsius.HasValue
+                ? $"NVIDIA GPU temperature: {snapshot.GpuTemperatureCelsius.Value:0} °C"
+                : "GPU temperature unavailable (nvidia-smi not detected).";
         }
         catch (Exception ex)
         {
