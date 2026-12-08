@@ -155,7 +155,7 @@ public partial class MainWindow : Window
 
     private void SpeechInput_TextRecognized(string text)
     {
-        Dispatcher.BeginInvoke(() =>
+        Dispatcher.InvokeAsync(() =>
         {
             if (string.IsNullOrWhiteSpace(text)) return;
             var existing = MessageInput.Text.TrimEnd();
