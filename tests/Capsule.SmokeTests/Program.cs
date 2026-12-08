@@ -121,7 +121,7 @@ internal static class Program
         };
         var response = await provider.CompleteAsync(new ChatRequest(messages, "system", tools));
         Assert(response.ToolCalls?.Count == 1, "Provider should parse function tool calls.");
-        Assert(response.ToolCalls[0].Name == "get_local_time" && response.ToolCalls[0].Id == "call-1",
+        Assert(response.ToolCalls!.Single().Name == "get_local_time" && response.ToolCalls.Single().Id == "call-1",
             "Provider should preserve tool call name and ID.");
         Assert(sentBody is not null && sentBody.Contains("tools") &&
             sentBody.Contains("tool_call_id") &&
@@ -197,7 +197,7 @@ internal static class Program
         catch (ArgumentException) { }
         try
         {
-            WindowsSpeechInputService.CreateWakeWordGrammar("not-a-culture", "Jarvis");
+            WindowsSpeechInputService.CreateWakeWordGrammar("not a culture!", "Jarvis");
             throw new InvalidOperationException("An invalid wake phrase culture must be rejected.");
         }
         catch (CultureNotFoundException) { }
