@@ -59,7 +59,7 @@ public partial class MainWindow : Window
         _speechInput.WakeWordDetected += SpeechInput_WakeWordDetected;
 
         _settings = CapsuleSettingsStore.Load();
-        _activeSpeechCulture = _settings.PrimarySpeechCulture;
+        _activeSpeechCulture = Environment.GetEnvironmentVariable("CAPSULE_SPEECH_CULTURE") ?? _settings.PrimarySpeechCulture;
         LanguageButton.Content = _activeSpeechCulture.StartsWith("ru", StringComparison.OrdinalIgnoreCase) ? "RU  /  EN" : "EN  /  RU";
         foreach (var entry in _settings.VoiceDictionary) _voiceDictionary.Set(entry.Key, entry.Value);
         var name = Environment.GetEnvironmentVariable("CAPSULE_AI_PROVIDER") ?? _settings.ProviderName;
@@ -113,6 +113,12 @@ public partial class MainWindow : Window
 
     private void SettingsButton_Click(object sender, RoutedEventArgs e)
     {
+        if (_speechInput.IsListening)
+        {
+            _speechInput.Stop();
+            MicButton.Content = "MIC  ●";
+            WakeButton.Content = "WAKE  ◉";
+        }
         var dialog = new SettingsWindow(_settings) { Owner = this };
         if (dialog.ShowDialog() != true || dialog.Result is null) return;
 
@@ -501,7 +507,7 @@ public partial class MainWindow : Window
                 NeuralCore.SetState(AssistantState.Standby);
                 return;
             }
-            _speechInput.StartWakeWord(_settings.PrimarySpeechCulture, _settings.WakeWordName);
+            _speechInput.StartWakeWord(_activeSpeechCulture, _settings.WakeWordName);
             WakeButton.Content = "STOP WAKE  ■";
             MicButton.Content = "MIC  ●";
             NeuralCore.SetState(AssistantState.Listening);
@@ -562,8 +568,7 @@ public partial class MainWindow : Window
                 NeuralCore.SetState(AssistantState.Standby);
                 return;
             }
-            var culture = Environment.GetEnvironmentVariable("CAPSULE_SPEECH_CULTURE") ?? _activeSpeechCulture;
-            _speechInput.Start(culture);
+            _speechInput.Start(_activeSpeechCulture);
             MicButton.Content = "STOP MIC  ■";
             WakeButton.Content = "WAKE  ◉";
             NeuralCore.SetState(AssistantState.Listening);
