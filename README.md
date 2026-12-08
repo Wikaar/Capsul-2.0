@@ -7,6 +7,7 @@ A standalone Windows desktop AI assistant built as a modular .NET 10 application
 ## Implemented foundation
 - WPF desktop shell with a procedural Neural Core (520 particles, neural filaments, flow ribbons and orbital arcs).
 - OpenAI-compatible chat adapter for Ollama and hosted providers.
+- Official Codex App Server integration as the primary hosted agent, using ChatGPT browser OAuth sign-in (no OpenAI API key).
 - Local JSON conversation persistence.
 - Fish Audio TTS synthesis wired to desktop MP3 playback (requires environment credentials).
 - In-app provider settings persisted locally, including an agent-tools enable/disable switch; secrets remain in environment variables.
@@ -24,7 +25,7 @@ A standalone Windows desktop AI assistant built as a modular .NET 10 application
 - Windows 10/11 x64
 
 ## Run locally
-Install the .NET 10 SDK on Windows 10/11. Start Ollama and pull a model, or configure another OpenAI-compatible endpoint.
+Install the .NET 10 SDK on Windows 10/11. For Codex browser sign-in, install Node.js LTS and the Codex CLI (`npm install -g @openai/codex`). Start Capsule, press **CONNECT CODEX**, and complete the ChatGPT sign-in in your browser. Alternatively, start Ollama and pull a model, or configure another OpenAI-compatible endpoint.
 
 Set environment variables in PowerShell:
 ```powershell
@@ -67,9 +68,12 @@ $env:GEMINI_LIVE_MODEL = 'models/gemini-4-live'
 
 Press **LIVE** to connect and stream microphone audio to Gemini Live; Gemini's spoken response plays through the default Windows output device and transcripts appear in the conversation. Press **STOP LIVE** to disconnect. This mode sends microphone audio to Google's Gemini service. Use headphones to reduce speaker-to-microphone echo. The API key is read from the process environment and is not written to Capsule settings. The current desktop implementation uses a standard API key for local testing; Google's documentation recommends ephemeral tokens for production client-to-server deployments.
 
+## Codex browser sign-in
+Capsule integrates the official Codex App Server over its local stdio JSON-RPC transport. Press **CONNECT CODEX** to launch the official ChatGPT OAuth browser flow. Codex owns the callback, token refresh and credential storage; Capsule does not read, export or persist OAuth tokens. Once connected, Codex becomes the primary brain and the selection is remembered in Capsule settings. The Codex CLI must be installed and available on PATH. The current integration runs Codex with read-only sandbox permissions and no automatic approval of write actions. Codex keeps its own thread during the current Capsule process; Capsule conversation history is also persisted locally.
+
 ## Current limitations
-- The desktop chat currently uses one configured OpenAI-compatible provider at a time; switch it in Settings.
-- Chat requests and Fish Audio synthesis are non-streaming.
+- The desktop chat uses one configured provider at a time. CONNECT CODEX switches the primary provider to Codex; other endpoints remain selectable in Settings.
+- OpenAI-compatible chat requests and Fish Audio synthesis are non-streaming. Codex agent text is received from the App Server event stream.
 - Offline Windows dictation and Gemini Live duplex audio are available as separate modes; Gemini Live requires an internet connection and a Google API key.
 - Fish Audio remains output-only TTS. Gemini Live supports realtime duplex audio, but Fish Audio does not yet support streaming synthesis.
 - Agent tools are limited to local time, app/runtime information and CPU/RAM/GPU telemetry. Every tool call requires explicit confirmation; arbitrary shell commands, file modification and unrestricted system access are not exposed.
