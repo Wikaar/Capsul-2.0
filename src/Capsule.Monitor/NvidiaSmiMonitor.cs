@@ -22,7 +22,7 @@ public static class NvidiaSmiMonitor
                     UseShellExecute = false,
                     CreateNoWindow = true,
                     RedirectStandardOutput = true,
-                    RedirectStandardError = true
+                    RedirectStandardError = false
                 }
             };
             foreach (var argument in new[]
@@ -36,7 +36,12 @@ public static class NvidiaSmiMonitor
             using var timeout = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
             timeout.CancelAfter(TimeSpan.FromSeconds(3));
             var outputTask = process.StandardOutput.ReadToEndAsync(timeout.Token);
-            await process.WaitForExitAsync(timeout.Token);
+            try { await process.WaitForExitAsync(timeout.Token); }
+            catch (OperationCanceledException)
+            {
+                try { process.Kill(entireProcessTree: true); } catch { }
+                throw;
+            }
             var output = await outputTask;
             if (process.ExitCode != 0) return (null, null, null, null);
 
@@ -77,4 +82,5 @@ public static class NvidiaSmiMonitor
             Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.System), "nvidia-smi.exe")
         };
         return candidates.FirstOrDefault(File.Exists);
-    }}
+    }
+}
