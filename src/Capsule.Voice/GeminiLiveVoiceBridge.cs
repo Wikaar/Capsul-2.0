@@ -10,6 +10,7 @@ public sealed class GeminiLiveVoiceBridge : IAsyncDisposable
     private readonly WaveOutEvent _speaker = new();
     private readonly BufferedWaveProvider _playback;
     private bool _disposed;
+    private bool _isOutputting;
 
     public event Action<string>? InputTranscriptReceived;
     public event Action<string>? OutputTranscriptReceived;
@@ -39,7 +40,8 @@ public sealed class GeminiLiveVoiceBridge : IAsyncDisposable
         _session.AudioReceived += audio =>
         {
             _playback.AddSamples(audio, 0, audio.Length);
-            StatusChanged?.Invoke("GEMINI LIVE · SPEAKING");
+            if (!_isOutputting) StatusChanged?.Invoke("GEMINI LIVE · SPEAKING");
+            _isOutputting = true;
         };
         _session.ErrorReceived += error => ErrorReceived?.Invoke(error);
         _session.ConnectionClosed += reason =>
@@ -52,6 +54,7 @@ public sealed class GeminiLiveVoiceBridge : IAsyncDisposable
         _session.TurnCompleted += () =>
         {
             TurnCompleted?.Invoke();
+            _isOutputting = false;
             if (IsRunning) StatusChanged?.Invoke("GEMINI LIVE · LISTENING");
         };
         _session.ToolCallReceived += call => ToolCallReceived?.Invoke(call);
