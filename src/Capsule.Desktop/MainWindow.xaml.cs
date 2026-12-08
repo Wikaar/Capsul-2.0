@@ -225,7 +225,7 @@ public partial class MainWindow : Window
 
     private async Task<object> ExecuteApprovedLocalToolAsync(ChatToolCall call)
     {
-        var allowed = call.Name is "get_local_time" or "get_system_status" or "get_app_info";
+        var allowed = _settings.EnableAgentTools && call.Name is "get_local_time" or "get_system_status" or "get_app_info";
         var approval = allowed
             ? MessageBox.Show(this,
                 $"The assistant requests the read-only local tool '{call.Name}'.\n\nArguments: {call.ArgumentsJson}\n\nAllow this action?",
