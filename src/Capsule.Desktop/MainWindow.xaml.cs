@@ -218,7 +218,7 @@ public partial class MainWindow : Window
         if (prompt.Length == 0 || !SendButton.IsEnabled) return;
         if (_liveVoice?.IsRunning == true)
         {
-            AddMessage("SYSTEM", "Stop Gemini Live before sending a separate text request.", false, true);
+            AddMessage("SYSTEM", "Stop LIVE before sending a separate text request.", false, true);
             return;
         }
         if (_speechInput.IsListening)
@@ -447,17 +447,19 @@ public partial class MainWindow : Window
 
     private async void WakeButton_Click(object sender, RoutedEventArgs e)
     {
+        if (_liveVoice?.IsRunning == true)
+        {
+            AddMessage("WAKE WORD", _isRussian ? "Сначала остановите голосовой режим LIVE." : "Stop LIVE before enabling local wake-word listening.", false, true);
+            return;
+        }
+
         // Pressing WAKE is the user's explicit opt-in to local listening.
         if (!_settings.WakeWordEnabled)
         {
             _settings = _settings with { WakeWordEnabled = true };
             CapsuleSettingsStore.Save(_settings);
         }
-                if (_liveVoice?.IsRunning == true)
-        {
-            AddMessage("WAKE WORD", "Stop Gemini Live before enabling local wake-word listening.", false, true);
-            return;
-        }
+
         try
         {
             if (_speechInput.IsListening && _speechInput.IsWakeWordMode)
@@ -521,7 +523,7 @@ public partial class MainWindow : Window
     {
         if (_liveVoice?.IsRunning == true)
         {
-            AddMessage("MICROPHONE", "Stop Gemini Live before switching to offline dictation.", false, true);
+            AddMessage("MICROPHONE", "Stop LIVE before switching to offline dictation.", false, true);
             return;
         }
         try
