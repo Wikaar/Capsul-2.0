@@ -4,49 +4,46 @@ A standalone Windows desktop AI assistant built as a modular .NET 10 application
 
 > Capsule 2.0 is a clean, independent application. The legacy `Capsul-Dock` repository remains untouched and is used only as a reference for selected capabilities.
 
-## Goals
+## Implemented foundation
+- WPF desktop shell with a procedural Neural Core (520 particles, neural filaments, flow ribbons and orbital arcs).
+- OpenAI-compatible chat adapter for Ollama and hosted providers.
+- Local JSON conversation persistence.
+- Fish Audio TTS provider adapter.
+- Provider registry and assistant orchestration contracts.
+- Agent tool registry contracts and system telemetry abstraction.
+- Windows GitHub Actions build workflow.
 
-- A visual Neural Core with clear assistant states and audio-reactive animation.
-- Pluggable AI providers and tool/agent orchestration.
-- Low-latency voice input and output, including Fish Audio integration.
-- Local-first settings and memory, with explicit controls over external services.
-- System telemetry and diagnostics.
-- A maintainable modular architecture with a polished desktop experience.
-
-## Technology baseline
-
-- .NET 10
+## Technology
+- .NET 10 / C#
 - WPF desktop shell
-- C# with nullable reference types and implicit usings
 - Windows 10/11 x64
 
-## Repository layout
+## Run locally
+Install the .NET 10 SDK on Windows 10/11. Start Ollama and pull a model, or configure another OpenAI-compatible endpoint.
 
-```text
-src/
-  Capsule.Desktop/       WPF application and composition root
-  Capsule.Core/          Shared contracts and domain primitives
-  Capsule.AI/             Provider routing and model integration
-  Capsule.Voice/          Speech recognition and text-to-speech
-  Capsule.Neural/         Neural Core state and visualization contracts
-  Capsule.Memory/         Conversation and local memory abstractions
-  Capsule.Agents/         Agent runtime and tool orchestration
-  Capsule.Monitor/        System telemetry
-  Capsule.Infrastructure/ Persistence, configuration and platform adapters
-docs/
-  ARCHITECTURE.md
-  DESIGN_SYSTEM.md
-  MIGRATION.md
-```
-
-## Build
-
-Open `Capsule.sln` in Visual Studio 2026 or build from a Windows machine with the .NET 10 SDK:
-
+Set environment variables in PowerShell:
 ```powershell
-dotnet restore .\Capsule.sln
-dotnet build .\Capsule.sln -c Debug
+$env:CAPSULE_AI_BASE_URL = 'http://localhost:11434/v1'
+$env:CAPSULE_AI_MODEL = 'qwen2.5:7b'
+$env:CAPSULE_AI_PROVIDER = 'Ollama'
+# For hosted OpenAI-compatible services only:
+# $env:CAPSULE_AI_API_KEY = 'your-api-key'
+dotnet restore .\Capsule.slnx
+dotnet build .\Capsule.slnx -c Release
 dotnet run --project .\src\Capsule.Desktop\Capsule.Desktop.csproj
 ```
 
-The initial scaffold establishes boundaries and contracts. Provider credentials and machine-specific settings must be configured locally and must never be committed.
+## Local data
+Conversation history is stored under `%LOCALAPPDATA%\Wikaar\Capsule\conversations.json`. Provider credentials are read from process environment variables and are not committed. Hosted providers receive the conversation content sent to them; local Ollama can keep inference on-device.
+
+## Fish Audio
+`Capsule.Voice.FishAudioProvider` implements Fish Audio `/v1/tts` MP3 synthesis. Configure it with an API key and voice reference ID in application code. It is not yet wired to desktop playback controls.
+
+## Current limitations
+- The desktop chat currently uses one configured provider per process.
+- Chat requests are non-streaming at this stage.
+- Fish Audio synthesis is implemented, but voice playback and microphone capture are not yet integrated in the shell.
+- Gemini Live streaming and tool execution are not yet connected to the desktop UI.
+- CI build has been added; see the Actions tab for the latest result.
+
+See `docs/ARCHITECTURE.md`, `docs/MIGRATION.md` and `docs/PROVIDER_SETUP.md` for design and implementation notes.
