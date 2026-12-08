@@ -314,11 +314,12 @@ public partial class MainWindow : Window
     private async Task<object> ExecuteApprovedLocalToolAsync(ChatToolCall call)
     {
         var allowed = _settings.EnableAgentTools && call.Name is "get_local_time" or "get_system_status" or "get_app_info" or "open_application" or "close_application";
-        var approval = allowed
-            ? MessageBox.Show(this,
+        var requiresApproval = call.Name is not ("open_application" or "close_application");
+        var approval = !allowed ? MessageBoxResult.No :
+            !requiresApproval ? MessageBoxResult.Yes :
+            MessageBox.Show(this,
                 $"The assistant requests the local tool '{call.Name}'.\n\nArguments: {call.ArgumentsJson}\n\nAllow this action?",
-                "Capsule — Tool permission", MessageBoxButton.YesNo, MessageBoxImage.Question)
-            : MessageBoxResult.No;
+                "Capsule — Tool permission", MessageBoxButton.YesNo, MessageBoxImage.Question);
 
         if (!allowed || approval != MessageBoxResult.Yes)
         {
@@ -343,11 +344,12 @@ public partial class MainWindow : Window
     private async Task HandleLiveToolCallAsync(GeminiLiveVoiceBridge bridge, GeminiLiveToolCall call)
     {
         var allowed = _settings.EnableAgentTools && call.Name is "get_local_time" or "get_system_status" or "get_app_info" or "open_application" or "close_application";
-        var approval = allowed
-            ? MessageBox.Show(this,
+        var requiresApproval = call.Name is not ("open_application" or "close_application");
+        var approval = !allowed ? MessageBoxResult.No :
+            !requiresApproval ? MessageBoxResult.Yes :
+            MessageBox.Show(this,
                 $"Gemini wants to run the local tool '{call.Name}'.\n\nArguments: {call.ArgumentsJson}\n\nAllow this action?",
-                "Capsule — Tool permission", MessageBoxButton.YesNo, MessageBoxImage.Question)
-            : MessageBoxResult.No;
+                "Capsule — Tool permission", MessageBoxButton.YesNo, MessageBoxImage.Question);
 
         object result;
         if (!allowed || approval != MessageBoxResult.Yes)
