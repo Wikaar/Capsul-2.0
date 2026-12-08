@@ -51,6 +51,12 @@ public sealed class GeminiLiveVoiceBridge : IAsyncDisposable
             try { _speaker.Stop(); } catch { }
             StatusChanged?.Invoke("GEMINI LIVE · CONNECTION CLOSED");
         };
+        _session.ResponseInterrupted += () =>
+        {
+            _playback.ClearBuffer();
+            _isOutputting = false;
+            if (IsRunning) StatusChanged?.Invoke("GEMINI LIVE · LISTENING");
+        };
         _session.TurnCompleted += () =>
         {
             TurnCompleted?.Invoke();
