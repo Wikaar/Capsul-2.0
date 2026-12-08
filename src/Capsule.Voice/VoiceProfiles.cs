@@ -35,6 +35,8 @@ public sealed class PersonalVoiceDictionary
 
     public IReadOnlyDictionary<string, string> Entries => _entries;
 
+    public void Clear() => _entries.Clear();
+
     public void Set(string spokenForm, string canonicalName)
     {
         ArgumentException.ThrowIfNullOrWhiteSpace(spokenForm);
