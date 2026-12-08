@@ -5,11 +5,12 @@ namespace Capsule.Agents;
 
 /// <summary>
 /// Windows app control using shell execution and graceful top-level window closure.
-/// Resolves common Start Menu shortcuts so natural names such as "Discord" work
-/// even when the executable directory is not on PATH.
+/// Resolves common Start Menu shortcuts and conversational references.
 /// </summary>
 public sealed class WindowsApplicationControl
 {
+    private string? _lastOpenedTarget;
+
     public Task<string> OpenAsync(string target, CancellationToken cancellationToken = default)
     {
         cancellationToken.ThrowIfCancellationRequested();
@@ -23,6 +24,7 @@ public sealed class WindowsApplicationControl
             FileName = resolved,
             UseShellExecute = true
         });
+        _lastOpenedTarget = value;
         return Task.FromResult(JsonSerializer.Serialize(new
         {
             status = process is null ? "requested" : "started",
@@ -39,6 +41,10 @@ public sealed class WindowsApplicationControl
         var query = Path.GetFileNameWithoutExtension(processOrWindowName.Trim());
         if (query.Length > 128) throw new ArgumentOutOfRangeException(nameof(processOrWindowName));
 
+        if (IsRecentReference(query) && !string.IsNullOrWhiteSpace(_lastOpenedTarget))
+            query = Path.GetFileNameWithoutExtension(_lastOpenedTarget);
+
+        var processNames = ResolveProcessNames(query);
         var matches = new List<object>();
         foreach (var process in Process.GetProcesses())
         {
@@ -47,11 +53,10 @@ public sealed class WindowsApplicationControl
             {
                 var processName = process.ProcessName;
                 var windowTitle = process.MainWindowTitle;
-                if (!processName.Contains(query, StringComparison.OrdinalIgnoreCase) &&
-                    !windowTitle.Contains(query, StringComparison.OrdinalIgnoreCase))
-                    continue;
-
-                if (process.MainWindowHandle == IntPtr.Zero)
+                var matched = processNames.Any(name =>
+                    processName.Contains(name, StringComparison.OrdinalIgnoreCase) ||
+                    windowTitle.Contains(name, StringComparison.OrdinalIgnoreCase));
+                if (!matched || process.MainWindowHandle == IntPtr.Zero)
                     continue;
 
                 var pid = process.Id;
@@ -75,6 +80,23 @@ public sealed class WindowsApplicationControl
             query,
             matches
         }));
+    }
+
+    private static bool IsRecentReference(string value) =>
+        value.Equals("it", StringComparison.OrdinalIgnoreCase) ||
+        value.Equals("this", StringComparison.OrdinalIgnoreCase) ||
+        value.Equals("that", StringComparison.OrdinalIgnoreCase) ||
+        value.Equals("это", StringComparison.OrdinalIgnoreCase) ||
+        value.Equals("то", StringComparison.OrdinalIgnoreCase) ||
+        value.Equals("его", StringComparison.OrdinalIgnoreCase) ||
+        value.Equals("её", StringComparison.OrdinalIgnoreCase);
+
+    private static string[] ResolveProcessNames(string query)
+    {
+        if (query.Equals("browser", StringComparison.OrdinalIgnoreCase) ||
+            query.Equals("браузер", StringComparison.OrdinalIgnoreCase))
+            return new[] { "chrome", "msedge", "firefox", "brave", "opera", "vivaldi" };
+        return new[] { query };
     }
 
     private static string? ResolveStartMenuShortcut(string appName)
