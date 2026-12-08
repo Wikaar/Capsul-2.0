@@ -21,6 +21,7 @@ internal static class Program
         CodexProviderIdentity();
         AgentToolRegistryExecution();
         PersonalVoiceDictionaryNormalization();
+        WakeWordGrammarCreation();
         FishAudioVoiceIdParsing();
         Console.WriteLine("All Capsule smoke tests passed.");
     }
@@ -179,6 +180,26 @@ internal static class Program
         Assert(dictionary.Remove("вандерер"), "Personal voice dictionary should remove an alias.");
         Assert(dictionary.Normalize("Вандерер") == "Вандерер",
             "Removed aliases should no longer be normalized.");
+    }
+
+
+    private static void WakeWordGrammarCreation()
+    {
+        var grammar = WindowsSpeechInputService.CreateWakeWordGrammar("en-US", "Jarvis");
+        Assert(grammar.Name == "CapsuleWakeWord",
+            "Wake phrase grammar should have a stable identity for recognition routing.");
+        try
+        {
+            WindowsSpeechInputService.CreateWakeWordGrammar("en-US", "   ");
+            throw new InvalidOperationException("An empty wake phrase must be rejected.");
+        }
+        catch (ArgumentException) { }
+        try
+        {
+            WindowsSpeechInputService.CreateWakeWordGrammar("not-a-culture", "Jarvis");
+            throw new InvalidOperationException("An invalid wake phrase culture must be rejected.");
+        }
+        catch (CultureNotFoundException) { }
     }
 
     private static void FishAudioVoiceIdParsing()
