@@ -44,6 +44,7 @@ public partial class MainWindow : Window
     private readonly DispatcherTimer _monitorTimer = new() { Interval = TimeSpan.FromSeconds(3) };
     private bool _monitorCaptureInProgress;
     private readonly WindowsSpeechInputService _speechInput = new();
+    private string _activeSpeechCulture = "ru-RU";
     private GeminiLiveVoiceBridge? _liveVoice;
 
     public MainWindow()
@@ -55,8 +56,10 @@ public partial class MainWindow : Window
         _monitorTimer.Tick += MonitorTimer_Tick;
         _speechInput.TextRecognized += SpeechInput_TextRecognized;
         _speechInput.StatusChanged += SpeechInput_StatusChanged;
+        _speechInput.WakeWordDetected += SpeechInput_WakeWordDetected;
 
         _settings = CapsuleSettingsStore.Load();
+        _activeSpeechCulture = _settings.PrimarySpeechCulture;
         foreach (var entry in _settings.VoiceDictionary) _voiceDictionary.Set(entry.Key, entry.Value);
         var name = Environment.GetEnvironmentVariable("CAPSULE_AI_PROVIDER") ?? _settings.ProviderName;
         var useCodex = name.Equals("Codex", StringComparison.OrdinalIgnoreCase);
@@ -413,6 +416,7 @@ public partial class MainWindow : Window
         {
             _speechInput.Stop();
             MicButton.Content = "MIC  ●";
+            WakeButton.Content = "WAKE  ◉";
         }
 
         LiveButton.IsEnabled = false;
@@ -472,6 +476,72 @@ public partial class MainWindow : Window
         finally { LiveButton.IsEnabled = true; }
     }
 
+    private void WakeButton_Click(object sender, RoutedEventArgs e)
+    {
+        if (!_settings.WakeWordEnabled)
+        {
+            AddMessage("WAKE WORD", "Enable local wake-word listening in Settings first.", false, true);
+            return;
+        }
+        if (_liveVoice?.IsRunning == true)
+        {
+            AddMessage("WAKE WORD", "Stop Gemini Live before enabling local wake-word listening.", false, true);
+            return;
+        }
+        try
+        {
+            if (_speechInput.IsListening)
+            {
+                _speechInput.Stop();
+                WakeButton.Content = "WAKE  ◉";
+                MicButton.Content = "MIC  ●";
+                NeuralCore.SetState(AssistantState.Standby);
+                return;
+            }
+            _speechInput.StartWakeWord(_settings.PrimarySpeechCulture, _settings.WakeWordName);
+            WakeButton.Content = "STOP WAKE  ■";
+            MicButton.Content = "MIC  ●";
+            NeuralCore.SetState(AssistantState.Listening);
+        }
+        catch (Exception ex)
+        {
+            AddMessage("WAKE WORD ERROR", ex.Message, false, true);
+            StatusText.Text = "WAKE WORD ERROR";
+        }
+    }
+
+    private void LanguageButton_Click(object sender, RoutedEventArgs e)
+    {
+        var primary = _settings.PrimarySpeechCulture;
+        var secondary = _settings.SecondarySpeechCulture;
+        var next = _activeSpeechCulture.Equals(primary, StringComparison.OrdinalIgnoreCase) ? secondary : primary;
+        if (!_speechInput.AvailableCultures.Contains(next, StringComparer.OrdinalIgnoreCase))
+        {
+            AddMessage("SPEECH LANGUAGE", $"Windows recognizer '{next}' is not installed. Available: {string.Join(", ", _speechInput.AvailableCultures)}", false, true);
+            return;
+        }
+        if (_speechInput.IsListening)
+        {
+            _speechInput.Stop();
+            WakeButton.Content = "WAKE  ◉";
+            MicButton.Content = "MIC  ●";
+        }
+        _activeSpeechCulture = next;
+        LanguageButton.Content = next.StartsWith("ru", StringComparison.OrdinalIgnoreCase) ? "RU  /  EN" : "EN  /  RU";
+        StatusText.Text = $"SPEECH LANGUAGE · {next}";
+        AddMessage("SPEECH LANGUAGE", $"Offline dictation language: {next}. Press MIC to start dictation or WAKE to listen for '{_settings.WakeWordName}'.", false);
+    }
+
+    private void SpeechInput_WakeWordDetected()
+    {
+        Dispatcher.InvokeAsync(() =>
+        {
+            WakeButton.Content = "WAKE ACTIVE  ●";
+            NeuralCore.SetState(AssistantState.Listening);
+            AddMessage("CAPSULE", $"Wake phrase '{_settings.WakeWordName}' detected. Speak your command.", false);
+        });
+    }
+
     private void MicButton_Click(object sender, RoutedEventArgs e)
     {
         if (_liveVoice?.IsRunning == true)
@@ -485,12 +555,14 @@ public partial class MainWindow : Window
             {
                 _speechInput.Stop();
                 MicButton.Content = "MIC  ●";
+                WakeButton.Content = "WAKE  ◉";
                 NeuralCore.SetState(AssistantState.Standby);
                 return;
             }
-            var culture = Environment.GetEnvironmentVariable("CAPSULE_SPEECH_CULTURE") ?? _settings.PrimarySpeechCulture;
+            var culture = Environment.GetEnvironmentVariable("CAPSULE_SPEECH_CULTURE") ?? _activeSpeechCulture;
             _speechInput.Start(culture);
             MicButton.Content = "STOP MIC  ■";
+            WakeButton.Content = "WAKE  ◉";
             NeuralCore.SetState(AssistantState.Listening);
         }
         catch (Exception ex)
@@ -518,9 +590,14 @@ public partial class MainWindow : Window
         Dispatcher.InvokeAsync(() =>
         {
             StatusText.Text = status;
+            if (_speechInput.IsWakeWordMode)
+                WakeButton.Content = _speechInput.IsAwaitingCommand ? "SPEAK NOW  ●" : "STOP WAKE  ■";
             if (status.StartsWith("MICROPHONE OFF", StringComparison.OrdinalIgnoreCase) ||
                 status.StartsWith("SPEECH ERROR", StringComparison.OrdinalIgnoreCase))
+            {
                 MicButton.Content = "MIC  ●";
+                WakeButton.Content = "WAKE  ◉";
+            }
         });
     }
 
