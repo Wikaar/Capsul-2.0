@@ -1,5 +1,6 @@
 using System.Text.Json;
 using System.Threading.Channels;
+using NAudio.CoreAudioApi;
 using NAudio.Wave;
 using Vosk;
 
