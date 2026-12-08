@@ -54,7 +54,7 @@ public sealed class PersonalVoiceDictionary
         var result = NormalizeWhitespace(transcript);
         foreach (var pair in _entries.OrderByDescending(x => x.Key.Length))
         {
-            var pattern = $@"(?<![\\p{{L}}\\p{{N}}]){Regex.Escape(pair.Key)}(?![\\p{{L}}\\p{{N}}])";
+            var pattern = $@"(?<![\p{{L}}\p{{N}}]){Regex.Escape(pair.Key)}(?![\p{{L}}\p{{N}}])";
             result = Regex.Replace(result, pattern, _ => pair.Value,
                 RegexOptions.IgnoreCase | RegexOptions.CultureInvariant);
         }
@@ -63,5 +63,5 @@ public sealed class PersonalVoiceDictionary
     }
 
     private static string NormalizeWhitespace(string value) =>
-        Regex.Replace(value.Trim().Normalize(NormalizationForm.FormKC), @"\\s+", " ");
+        Regex.Replace(value.Trim().Normalize(NormalizationForm.FormKC), @"\s+", " ");
 }
