@@ -60,6 +60,7 @@ public partial class MainWindow : Window
 
         _settings = CapsuleSettingsStore.Load();
         _activeSpeechCulture = _settings.PrimarySpeechCulture;
+        LanguageButton.Content = _activeSpeechCulture.StartsWith("ru", StringComparison.OrdinalIgnoreCase) ? "RU  /  EN" : "EN  /  RU";
         foreach (var entry in _settings.VoiceDictionary) _voiceDictionary.Set(entry.Key, entry.Value);
         var name = Environment.GetEnvironmentVariable("CAPSULE_AI_PROVIDER") ?? _settings.ProviderName;
         var useCodex = name.Equals("Codex", StringComparison.OrdinalIgnoreCase);
@@ -116,6 +117,8 @@ public partial class MainWindow : Window
         if (dialog.ShowDialog() != true || dialog.Result is null) return;
 
         _settings = dialog.Result;
+        _activeSpeechCulture = _settings.PrimarySpeechCulture;
+        LanguageButton.Content = _activeSpeechCulture.StartsWith("ru", StringComparison.OrdinalIgnoreCase) ? "RU  /  EN" : "EN  /  RU";
         _voiceDictionary.Clear();
         foreach (var entry in _settings.VoiceDictionary) _voiceDictionary.Set(entry.Key, entry.Value);
         CapsuleSettingsStore.Save(_settings);
