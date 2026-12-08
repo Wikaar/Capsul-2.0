@@ -458,7 +458,7 @@ public partial class MainWindow : Window
         StatusText.Text = "GENERATING SPEECH";
         try
         {
-            var voice = new FishAudioProvider(apiKey, voiceId);
+            using var voice = new FishAudioProvider(apiKey, voiceId);
             var bytes = await voice.SynthesizeAsync(text);
             StopPlayback();
             _audioReader = new Mp3FileReader(new MemoryStream(bytes));
