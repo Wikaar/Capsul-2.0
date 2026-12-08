@@ -256,6 +256,10 @@ public partial class MainWindow : Window
             cpuPercent = snapshot.CpuPercent,
             memoryUsedBytes = snapshot.MemoryUsedBytes,
             memoryTotalBytes = snapshot.MemoryTotalBytes,
+            gpuPercent = snapshot.GpuPercent,
+            gpuTemperatureCelsius = snapshot.GpuTemperatureCelsius,
+            gpuMemoryUsedBytes = snapshot.GpuMemoryUsedBytes,
+            gpuMemoryTotalBytes = snapshot.GpuMemoryTotalBytes,
             capturedAt = snapshot.CapturedAt
         };
     }
@@ -494,7 +498,11 @@ public partial class MainWindow : Window
             var memory = snapshot.MemoryUsedBytes.HasValue && snapshot.MemoryTotalBytes is > 0
                 ? $"{snapshot.MemoryUsedBytes.Value / 1024d / 1024d / 1024d:0.0}/{snapshot.MemoryTotalBytes.Value / 1024d / 1024d / 1024d:0.0} GB"
                 : "--";
-            SystemStats.Text = $"CPU {cpu}  /  RAM {memory}";
+            var gpu = snapshot.GpuPercent.HasValue ? $"{snapshot.GpuPercent.Value:0}%" : "--";
+            var vram = snapshot.GpuMemoryUsedBytes.HasValue && snapshot.GpuMemoryTotalBytes is > 0
+                ? $"{snapshot.GpuMemoryUsedBytes.Value / 1024d / 1024d / 1024d:0.0}/{snapshot.GpuMemoryTotalBytes.Value / 1024d / 1024d / 1024d:0.0} GB"
+                : "--";
+            SystemStats.Text = $"CPU {cpu}  /  RAM {memory}  /  GPU {gpu}  /  VRAM {vram}";
         }
         catch (Exception ex)
         {
