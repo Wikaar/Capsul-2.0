@@ -316,6 +316,12 @@ public partial class MainWindow : Window
         {
             StatusText.Text = status;
             LiveButton.Content = bridge.IsRunning ? "STOP LIVE  ■" : "LIVE  ◉";
+            if (!bridge.IsRunning && status.Contains("CONNECTION CLOSED", StringComparison.OrdinalIgnoreCase))
+            {
+                if (ReferenceEquals(_liveVoice, bridge)) _liveVoice = null;
+                _ = bridge.DisposeAsync();
+                NeuralCore.SetState(AssistantState.Error);
+            }
         });
         bridge.ErrorReceived += error => Dispatcher.InvokeAsync(() =>
             AddMessage("GEMINI LIVE ERROR", error, false, true));
