@@ -93,6 +93,7 @@ internal sealed class SettingsWindow : Window
         {
             Content = "Enable wake word (will activate after local wake-word engine is installed)",
             IsChecked = current.WakeWordEnabled,
+            IsEnabled = false,
             Margin = new Thickness(0, 8, 0, 12),
             Foreground = System.Windows.Media.Brushes.White
         };
@@ -107,6 +108,7 @@ internal sealed class SettingsWindow : Window
         {
             Content = "Auto-detect Russian / English (requires a multilingual recognizer; current Windows dictation still uses one culture per session)",
             IsChecked = current.AutoDetectSpeechLanguage,
+            IsEnabled = false,
             Margin = new Thickness(0, 8, 0, 12),
             Foreground = System.Windows.Media.Brushes.White
         };
