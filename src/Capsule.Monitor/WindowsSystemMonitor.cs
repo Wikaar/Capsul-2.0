@@ -48,7 +48,9 @@ public sealed class WindowsSystemMonitor : ISystemMonitor
             var total = memory.TotalPhysical;
             var available = memory.AvailablePhysical;
             var used = total >= available ? total - available : 0;
-            return new SystemSnapshot(DateTimeOffset.UtcNow, cpu, (double)used, (double)total);
+            var gpu = await NvidiaSmiMonitor.CaptureAsync(cancellationToken);
+            return new SystemSnapshot(DateTimeOffset.UtcNow, cpu, (double)used, (double)total,
+                gpu.Utilization, gpu.TemperatureCelsius, gpu.MemoryUsedBytes, gpu.MemoryTotalBytes);
         }
         finally
         {
