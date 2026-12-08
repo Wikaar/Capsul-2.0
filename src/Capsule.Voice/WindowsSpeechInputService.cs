@@ -210,7 +210,7 @@ public sealed class WindowsSpeechInputService : IDisposable
     {
         try
         {
-            await foreach (var pcm in reader.ReadAllAsync(cancellationToken))
+            await foreach (var pcm in reader.ReadAllAsync(cancellationToken).ConfigureAwait(false))
             {
                 if (!_running || _recognizer is null) continue;
                 lock (_recognizerLock)
