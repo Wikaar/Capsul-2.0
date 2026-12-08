@@ -1,0 +1,19 @@
+# Build output
+**/bin/
+**/obj/
+.vs/
+.idea/
+*.user
+*.suo
+
+# Local secrets
+appsettings.Local.json
+.env
+.env.*
+secrets.json
+*.pfx
+*.p12
+
+# Logs
+*.log
+logs/
