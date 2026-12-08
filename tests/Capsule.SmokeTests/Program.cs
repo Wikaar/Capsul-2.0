@@ -6,6 +6,7 @@ using Capsule.Agents;
 using Capsule.Core;
 using Capsule.Memory;
 using Capsule.Voice;
+using Capsule.Monitor;
 
 internal static class Program
 {
@@ -15,6 +16,7 @@ internal static class Program
         await ProviderSuccess();
         await ProviderError();
         await ProviderToolCalling();
+        await WindowsSystemMonitorCapture();
         ProviderRegistryLookup();
         AgentToolRegistryExecution();
         FishAudioVoiceIdParsing();
@@ -121,6 +123,14 @@ internal static class Program
             sentBody.Contains("tool_call_id") &&
             sentBody.Contains("tool_calls"),
             "Provider should serialize tool definitions and tool result history.");
+    }
+
+    private static async Task WindowsSystemMonitorCapture()
+    {
+        var monitor = new WindowsSystemMonitor();
+        var snapshot = await monitor.CaptureAsync();
+        Assert(snapshot.MemoryTotalBytes is > 0 && snapshot.MemoryUsedBytes is >= 0,
+            "Windows monitor should report physical memory values.");
     }
 
     private static void ProviderRegistryLookup()
