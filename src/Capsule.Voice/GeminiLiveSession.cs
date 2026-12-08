@@ -16,6 +16,7 @@ public sealed class GeminiLiveSession : IAsyncDisposable
     private Task? _receiveTask;
     private readonly TaskCompletionSource _setup = new(TaskCreationOptions.RunContinuationsAsynchronously);
     private bool _disposed;
+    private bool _intentionalClose;
 
     public event Action<string>? InputTranscriptReceived;
     public event Action<string>? OutputTranscriptReceived;
@@ -125,7 +126,7 @@ public sealed class GeminiLiveSession : IAsyncDisposable
                             ? $"Gemini Live closed the connection ({result.CloseStatus})."
                             : result.CloseStatusDescription;
                         _setup.TrySetException(new WebSocketException(reason));
-                        ConnectionClosed?.Invoke(reason);
+                        if (!_intentionalClose) ConnectionClosed?.Invoke(reason);
                         return;
                     }
                     message.Write(buffer, 0, result.Count);
@@ -190,13 +191,17 @@ public sealed class GeminiLiveSession : IAsyncDisposable
         catch (Exception ex)
         {
             _setup.TrySetException(ex);
-            ErrorReceived?.Invoke(ex.Message);
-            ConnectionClosed?.Invoke(ex.Message);
+            if (!_intentionalClose)
+            {
+                ErrorReceived?.Invoke(ex.Message);
+                ConnectionClosed?.Invoke(ex.Message);
+            }
         }
     }
 
     public async Task DisconnectAsync()
     {
+        _intentionalClose = true;
         if (_socket.State == WebSocketState.Open)
         {
             try
