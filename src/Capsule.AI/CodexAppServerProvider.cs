@@ -18,6 +18,7 @@ public sealed class CodexAppServerProvider : IChatProvider, IAsyncDisposable
     private Process? _process;
     private StreamWriter? _stdin;
     private Task? _stdoutTask;
+    private Task<string>? _stderrTask;
     private int _nextId;
     private string? _threadId;
     private string? _activeTurnId;
@@ -43,7 +44,8 @@ public sealed class CodexAppServerProvider : IChatProvider, IAsyncDisposable
             var start = CreateStartInfo();
             _process = Process.Start(start) ?? throw new InvalidOperationException("Could not start Codex App Server. Install the Codex CLI first.");
             _stdin = _process.StandardInput;
-            _stdoutTask = ReadOutputAsync(_process, cancellationToken);
+            _stdoutTask = ReadOutputAsync(_process, CancellationToken.None);
+            _stderrTask = _process.StandardError.ReadToEndAsync();
 
             var initialized = await SendRequestAsync("initialize", new
             {
@@ -193,7 +195,7 @@ public sealed class CodexAppServerProvider : IChatProvider, IAsyncDisposable
                 try { message = JsonNode.Parse(line)?.AsObject() ?? new JsonObject(); }
                 catch { continue; }
 
-                if (message["id"] is JsonNode idNode && idNode.TryGetValue<int>(out var id) && _pending.TryGetValue(id, out var pending))
+                if (message["id"] is JsonNode idNode && _pending.TryGetValue(idNode.GetValue<int>(), out var pending))
                 {
                     if (message["error"] is JsonNode error)
                         pending.TrySetException(new InvalidOperationException(error["message"]?.GetValue<string>() ?? error.ToJsonString()));
