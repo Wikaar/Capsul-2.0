@@ -1,6 +1,6 @@
 <Project Sdk="Microsoft.NET.Sdk">
   <PropertyGroup>
-    <TargetFramework>net10.0-windows</TargetFramework>
+    <TargetFramework>net10.0-windows10.0.19041.0</TargetFramework>
     <EnableWindowsTargeting>true</EnableWindowsTargeting>
     <OutputType>Exe</OutputType>
     <RootNamespace>Capsule.SmokeTests</RootNamespace>
@@ -16,3 +16,4 @@
     <ProjectReference Include="../../src/Capsule.Infrastructure/Capsule.Infrastructure.csproj" />
   </ItemGroup>
 </Project>
+
