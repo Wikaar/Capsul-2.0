@@ -39,7 +39,7 @@ This document records the implementation scope for the next Capsule milestone. I
 
 - Added `WindowsApplicationControl` with shell-based launch of an app/file/URL and graceful close requests for matching visible windows.
 - Registered `open_application` and `close_application` as agent tools. The assistant can request these through its tool-calling interface when local agent tools are enabled.
-- Added Settings fields for a custom wake-word display name, wake-word enabled preference, primary and secondary speech cultures, auto-detection preference, and alias dictionary.
+- Added Settings fields for a custom wake-word display name, primary and secondary speech cultures, auto-detection preference, and alias dictionary. Wake-word activation and automatic language detection controls are visibly disabled until their runtime engines are integrated.
 - Connected the alias dictionary to the offline Windows transcription callback.
 - Added a smoke test for Russian spoken aliases mapping to canonical English Discord/server names.
 
@@ -47,4 +47,4 @@ This document records the implementation scope for the next Capsule milestone. I
 
 - Wake-word settings are profile/preferences only; there is still no acoustic wake-word detector, training workflow or always-on microphone loop.
 - The current Windows speech input still instantiates one installed recognizer per session. Secondary culture and auto-detect are stored but not yet used to orchestrate recognizers; true mixed-language transcription is not guaranteed.
-- Application launch and graceful window close are implemented as agent tools, but should be validated against installed applications and Windows packaging on the user's PC.
+- Application launch and graceful window close are implemented as agent tools. Start Menu shortcut lookup and conversational references ("close it"/"закрой это") are supported; browser aliases cover common Windows browsers. Validate against installed applications and Windows packaging on the user's PC.
