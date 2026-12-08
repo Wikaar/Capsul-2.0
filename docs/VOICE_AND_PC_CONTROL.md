@@ -31,7 +31,7 @@ CI verifies compilation, smoke tests, standalone publishing and artifact upload.
 
 ## Known limitations
 
-- Wake phrase recognition is a constrained SAPI grammar, not a neural wake-word model. Recognition quality depends on the installed Windows speech recognizer, microphone and selected culture.
+- Wake phrase recognition uses a Vosk grammar constrained to the configured phrase. Recognition quality depends on the selected Vosk model and microphone.
 - Wake phrase and command recognition use the primary culture in wake mode. After wake, commands are dictated with the same recognizer culture. Use the RU / EN button to change the offline recognizer culture before starting wake mode.
 - The offline dictation service loads one local Vosk model per session. It does not perform automatic language identification or guarantee Russian-English code-switching in one utterance.
 - Gemini Live is cloud-based and requires a Google API key and internet access. Offline dictation and wake phrase recognition do not require a cloud connection.
