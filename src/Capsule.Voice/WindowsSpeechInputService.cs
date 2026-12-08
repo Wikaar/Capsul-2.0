@@ -1,6 +1,5 @@
 using System.Text.Json;
 using System.Threading.Channels;
-using NAudio.CoreAudioApi;
 using NAudio.Wave;
 using Vosk;
 
@@ -88,7 +87,7 @@ public sealed class WindowsSpeechInputService : IDisposable
             });
             _consumer = ConsumeAudioAsync(_audioQueue.Reader, cancellationToken);
 
-            _capture = new WasapiCapture(MMDeviceEnumerator.DefaultAudioEndpoint(DataFlow.Capture, Role.Communications));
+            _capture = new WasapiCapture();
             _capture.DataAvailable += OnDataAvailable;
             _capture.RecordingStopped += OnRecordingStopped;
             try
