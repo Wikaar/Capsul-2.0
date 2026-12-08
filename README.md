@@ -13,7 +13,8 @@ A standalone Windows desktop AI assistant built as a modular .NET 10 application
 - Provider registry and assistant orchestration contracts.
 - Agent tool registry contracts and permission-ready execution foundation.
 - Live Windows CPU and physical RAM telemetry in the Neural Core footer.
-- Offline microphone speech-to-text through the installed Windows Speech recognizer.
+- Offline microphone dictation through the installed Windows Speech recognizer.
+- Gemini Live bidirectional voice session over WebSocket with 16 kHz microphone input, 24 kHz audio playback and live transcription.
 - Windows GitHub Actions build workflow.
 
 ## Technology
@@ -52,11 +53,21 @@ Restart Capsule. After an assistant reply, press **VOICE** to synthesize and pla
 ## Offline microphone input
 Press **MIC** to start or stop Windows speech recognition. Recognized text is inserted into the chat composer; review it and press **SEND**. Recognition runs locally through a Windows Speech language pack and does not send microphone audio to a cloud service. The preferred culture defaults to Russian (`ru-RU`); override it before launch with `$env:CAPSULE_SPEECH_CULTURE = 'de-DE'` or another installed recognizer culture. If Windows has no matching speech recognizer installed, Capsule reports the available setup issue rather than silently uploading audio.
 
+## Gemini Live voice mode
+Set these variables before launching Capsule:
+
+```powershell
+$env:GEMINI_API_KEY = 'your-gemini-api-key'
+$env:GEMINI_LIVE_MODEL = 'models/gemini-4-live'
+```
+
+Press **LIVE** to connect and stream microphone audio to Gemini Live; Gemini's spoken response plays through the default Windows output device and transcripts appear in the conversation. Press **STOP LIVE** to disconnect. This mode sends microphone audio to Google's Gemini service. Use headphones to reduce speaker-to-microphone echo. The API key is read from the process environment and is not written to Capsule settings. The current desktop implementation uses a standard API key for local testing; Google's documentation recommends ephemeral tokens for production client-to-server deployments.
+
 ## Current limitations
 - The desktop chat currently uses one configured OpenAI-compatible provider at a time; switch it in Settings.
 - Chat requests and Fish Audio synthesis are non-streaming.
-- Microphone input currently uses Windows offline dictation; Gemini Live bidirectional audio is not yet integrated.
-- Fish Audio is output-only TTS; interruption/barge-in and streaming synthesis are not yet implemented.
+- Offline Windows dictation and Gemini Live duplex audio are available as separate modes; Gemini Live requires an internet connection and a Google API key.
+- Fish Audio remains output-only TTS. Gemini Live supports realtime duplex audio, but Fish Audio does not yet support streaming synthesis.
 - Agent tool contracts exist, but safe built-in tools, model tool-calling loops and per-action permission prompts are not yet connected to the desktop UI.
 - Windows CPU and physical RAM are monitored; GPU telemetry is not yet implemented.
 - CI build, smoke tests and standalone Windows x64 packaging run in GitHub Actions; see the Actions tab for the latest result.
