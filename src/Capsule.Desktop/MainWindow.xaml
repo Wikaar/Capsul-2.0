@@ -67,6 +67,7 @@
           <DockPanel Grid.Row="1" LastChildFill="False" Margin="0,6,0,0">
             <TextBlock x:Name="ProviderHint" Text="Provider: Ollama (local default)" Foreground="#627B91" FontSize="10" VerticalAlignment="Center"/>
             <StackPanel DockPanel.Dock="Right" Orientation="Horizontal">
+              <Button x:Name="MicButton" Content="MIC  ●" Click="MicButton_Click" MinWidth="82" ToolTip="Start or stop offline Windows speech recognition"/>
               <Button x:Name="SpeakButton" Content="VOICE  ▶" Click="SpeakButton_Click" MinWidth="96" ToolTip="Synthesize and play the latest assistant response with Fish Audio"/>
               <Button x:Name="SendButton" Content="SEND  →" Click="SendButton_Click" MinWidth="110"/>
             </StackPanel>
