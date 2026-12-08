@@ -31,6 +31,7 @@ public sealed class GeminiLiveSession : IAsyncDisposable
 
     public async Task ConnectAsync(string apiKey, string model = "models/gemini-4-live",
         string systemInstruction = "You are Capsule, a helpful desktop AI assistant. Reply in the user's language.",
+        bool enableTools = true,
         CancellationToken cancellationToken = default)
     {
         ObjectDisposedException.ThrowIf(_disposed, this);
@@ -51,7 +52,7 @@ public sealed class GeminiLiveSession : IAsyncDisposable
                 inputAudioTranscription = new { },
                 outputAudioTranscription = new { },
                 sessionResumption = new { },
-                tools = new[]
+                tools = enableTools ? new[]
                 {
                     new
                     {
@@ -62,7 +63,7 @@ public sealed class GeminiLiveSession : IAsyncDisposable
                             new { name = "get_app_info", description = "Returns Capsule application version and runtime information.", parameters = new { type = "OBJECT", properties = new { } } }
                         }
                     }
-                }
+                } : null
             }
         };
         await SendJsonAsync(setup, cancellationToken);
