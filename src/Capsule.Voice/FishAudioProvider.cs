@@ -5,7 +5,7 @@ using System.Text.Json;
 namespace Capsule.Voice;
 
 /// <summary>Fish Audio TTS adapter. Uses the documented /v1/tts endpoint and returns MP3 bytes.</summary>
-public sealed class FishAudioProvider : Capsule.Core.ITextToSpeechProvider
+public sealed class FishAudioProvider : Capsule.Core.ITextToSpeechProvider, IDisposable
 {
     private readonly HttpClient _http;
     private readonly string _apiKey;
@@ -13,6 +13,7 @@ public sealed class FishAudioProvider : Capsule.Core.ITextToSpeechProvider
     private readonly string _model;
     private readonly string _latency;
     private readonly double _speed;
+    private readonly bool _ownsHttpClient;
 
     public string Name => "Fish Audio";
 
@@ -24,6 +25,7 @@ public sealed class FishAudioProvider : Capsule.Core.ITextToSpeechProvider
         _model = string.IsNullOrWhiteSpace(model) ? "s2.1-pro-free" : model;
         _latency = latency is "normal" or "low" ? latency : "balanced";
         _speed = Math.Clamp(speed, 0.5, 2.0);
+        _ownsHttpClient = httpClient is null;
         _http = httpClient ?? new HttpClient { Timeout = TimeSpan.FromSeconds(30) };
     }
 
@@ -57,6 +59,11 @@ public sealed class FishAudioProvider : Capsule.Core.ITextToSpeechProvider
         var audio = await response.Content.ReadAsByteArrayAsync(timeout.Token);
         if (audio.Length < 200) throw new InvalidDataException("Fish Audio returned an empty audio payload.");
         return audio;
+    }
+
+    public void Dispose()
+    {
+        if (_ownsHttpClient) _http.Dispose();
     }
 
     public static string ExtractVoiceId(string input)
