@@ -139,8 +139,8 @@ public sealed class WindowsSpeechInputService : IDisposable
             try
             {
                 Interlocked.Exchange(ref _captureStartedAt, Environment.TickCount64);
-            Interlocked.Exchange(ref _audioSignalState, 0);
-            _capture.StartRecording();
+                Interlocked.Exchange(ref _audioSignalState, 0);
+                _capture.StartRecording();
                 _running = true;
                 StatusChanged?.Invoke(_wakeMode
                     ? $"WAKE WORD ACTIVE · {_wakePhrase} · VOSK {_cultureName}"
