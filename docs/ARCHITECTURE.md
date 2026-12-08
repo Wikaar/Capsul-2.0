@@ -34,9 +34,9 @@
 
 **Offline dictation:** Windows microphone → NAudio/WASAPI → mono 16 kHz PCM → local Vosk model → composer text → user presses Send → text assistant.
 
-**Wake word:** WASAPI microphone → Vosk grammar constrained to the configured phrase → local activation → full Vosk dictation for the command window. Models are downloaded during startup initialization or first voice use and cached under `%LOCALAPPDATA%\Capsule\Models`; `CAPSULE_VOSK_MODEL_PATH` can point at an existing model folder.
+**Wake word:** WASAPI microphone → continuous local Vosk recognition → partial transcript phrase match → command capture. Keeping the recognizer unrestricted preserves speech spoken immediately after the wake phrase. Models are downloaded on first use and cached under `%LOCALAPPDATA%\Capsule\Models`; `CAPSULE_VOSK_MODEL_PATH` can point at an existing model folder.
 
-**Codex LIVE:** Windows microphone → NAudio/WASAPI → local Vosk recognition → Codex text response → Fish Audio synthesis → MP3 playback through NAudio. Microphone audio remains local; Gemini is not required.
+**Codex LIVE:** Windows microphone → NAudio/WASAPI → local Vosk recognition → Codex text response → Fish Audio synthesis → measured MP3 playback through NAudio. Audio peak data drives the Neural Core pulse while speech plays. The assistant persona is a concise digital butler; microphone audio remains local.
 
 **Fish Audio:** latest assistant response → Fish Audio HTTP synthesis → MP3 playback through NAudio. This is non-streaming output-only TTS.
 
@@ -47,6 +47,7 @@ Neural Core consumes Standby, Listening, Thinking, Speaking and Error states; it
 ## Current limitations
 - Text chat and Fish Audio synthesis are non-streaming.
 - Fish Audio provides speech output; microphone input is handled separately by local Vosk recognition.
+- Vosk partial recognition may produce transcription mistakes; the WAKE status shows the text it currently hears so input selection and phrase pronunciation can be diagnosed.
 - NVIDIA metrics require the NVIDIA driver utility; other GPUs display unavailable values.
 - Only read-only local agent tools are exposed. Arbitrary command execution, file mutation and unrestricted system access are deliberately excluded.
 - End-to-end audio device and cloud credential testing must be performed on the target Windows PC; CI validates compile, smoke tests and packaging.
