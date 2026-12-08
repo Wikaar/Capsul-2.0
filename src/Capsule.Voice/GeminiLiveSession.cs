@@ -99,7 +99,7 @@ public sealed class GeminiLiveSession : IAsyncDisposable
                 WebSocketReceiveResult result;
                 do
                 {
-                    result = await _socket.ReceiveAsync(buffer, cancellationToken);
+                    result = await _socket.ReceiveAsync(new ArraySegment<byte>(buffer), cancellationToken);
                     if (result.MessageType == WebSocketMessageType.Close) return;
                     message.Write(buffer, 0, result.Count);
                 } while (!result.EndOfMessage);
