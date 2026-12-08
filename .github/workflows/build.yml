@@ -18,6 +18,8 @@ jobs:
         run: dotnet restore .\\Capsule.slnx
       - name: Build
         run: dotnet build .\\Capsule.slnx --configuration Release --no-restore
+      - name: Smoke tests
+        run: dotnet run --project .\\tests\\Capsule.SmokeTests\\Capsule.SmokeTests.csproj --configuration Release
       - name: Publish standalone Windows x64
         run: dotnet publish .\\src\\Capsule.Desktop\\Capsule.Desktop.csproj --configuration Release --runtime win-x64 --self-contained true -p:PublishSingleFile=true -p:IncludeNativeLibrariesForSelfExtract=true -o .\\artifacts\\Capsule-win-x64
       - name: Upload standalone application
