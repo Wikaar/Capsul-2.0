@@ -37,22 +37,13 @@ $env:FISH_AUDIO_SPEED = '1.0'        # 0.5–2.0
 
 After an assistant reply, use **VOICE** to synthesize and play the response. Press **STOP** to end playback. The settings file stores only the encrypted credential; it is not committed to source control. This path is non-streaming MP3 TTS.
 
-## Offline Windows microphone dictation
+## Offline microphone dictation
 
-Press **MIC** to start/stop local Windows Speech recognition. Recognized text is inserted into the composer; review it and press **SEND**. It requires a Windows Speech language pack. The default recognizer culture is `ru-RU`; set `CAPSULE_SPEECH_CULTURE` to another installed culture such as `de-DE` if needed.
+Press **MIC** to start/stop local Vosk speech recognition. NAudio/WASAPI captures the selected Windows input device and Vosk recognizes audio on-device. Russian (`ru-RU`) is the default model; use the RU/EN speech button to switch to English (`en-US`). The selected model downloads on first use and is cached in `%LOCALAPPDATA%\Capsule\Models`; no Windows Speech language pack is needed. In the chat composer, Enter sends and Shift+Enter inserts a line break.
 
-## Gemini Live duplex voice
+## Codex LIVE voice
 
-Set the Google API key and, optionally, the model before launch:
-
-```powershell
-$env:GEMINI_API_KEY = 'your-gemini-api-key'
-$env:GEMINI_LIVE_MODEL = 'models/gemini-4-live'
-```
-
-Press **LIVE** to stream 16 kHz mono PCM microphone audio to Gemini Live and play 24 kHz mono PCM responses. User and assistant transcripts are saved to conversation history. The last conversation turns are included as session context. Read-only local tools are declared to Gemini Live and require a confirmation prompt before execution. Press **STOP LIVE** to disconnect.
-
-Gemini Live sends microphone audio to Google's service. Use headphones to reduce acoustic echo. The desktop currently uses a standard API key for local development; Google recommends ephemeral tokens for production client-to-server deployments. See the [Gemini Live WebSocket guide](https://ai.google.dev/gemini-api/docs/live-api/get-started-websocket) for protocol and authentication details.
+Press **LIVE** to start a Codex voice conversation. Vosk recognizes microphone input locally, Codex generates each reply, and Fish Audio synthesizes the spoken response. Configure the Fish Audio key and Voice ID in Settings before starting. This mode does not require Gemini and keeps speech recognition on-device.
 
 ## Telemetry
 
