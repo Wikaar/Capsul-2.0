@@ -87,13 +87,13 @@ internal sealed class SettingsWindow : Window
         root.Children.Add(_agentTools);
 
         root.Children.Add(Heading("VOICE · WAKE WORD"));
-        root.Children.Add(Label("Wake word name (profile only; acoustic detector is not connected yet)"));
+        root.Children.Add(Label("Wake phrase (recognized locally by the installed Windows speech engine)"));
         _wakeWord = AddInput(root, current.WakeWordName);
         _wakeWordEnabled = new CheckBox
         {
-            Content = "Enable wake word (will activate after local wake-word engine is installed)",
+            Content = "Allow local wake-word listening (start it manually with the WAKE button)",
             IsChecked = current.WakeWordEnabled,
-            IsEnabled = false,
+            IsEnabled = true,
             Margin = new Thickness(0, 8, 0, 12),
             Foreground = System.Windows.Media.Brushes.White
         };
@@ -106,8 +106,8 @@ internal sealed class SettingsWindow : Window
         _secondaryCulture = AddInput(root, current.SecondarySpeechCulture);
         _autoDetect = new CheckBox
         {
-            Content = "Auto-detect Russian / English (requires a multilingual recognizer; current Windows dictation still uses one culture per session)",
-            IsChecked = current.AutoDetectSpeechLanguage,
+            Content = "Automatic Russian / English detection (not supported by the installed Windows recognizer; use the RU / EN button)",
+            IsChecked = false,
             IsEnabled = false,
             Margin = new Thickness(0, 8, 0, 12),
             Foreground = System.Windows.Media.Brushes.White
@@ -129,7 +129,7 @@ internal sealed class SettingsWindow : Window
         root.Children.Add(_dictionary);
         root.Children.Add(new TextBlock
         {
-            Text = "API credentials remain in environment variables and are not saved here. Wake-word and auto-language switches store preferences only until their runtime engines are integrated.",
+            Text = "Wake phrase detection runs locally through a Windows speech grammar. The microphone remains active while WAKE mode is on; after the phrase is detected, Capsule listens for a command for 12 seconds. RU / EN switches between installed speech recognizers. API credentials remain in environment variables.",
             TextWrapping = TextWrapping.Wrap, Opacity = 0.7, Margin = new Thickness(0, 12, 0, 12)
         });
 
