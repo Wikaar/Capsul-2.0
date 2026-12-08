@@ -1,4 +1,5 @@
 using System.IO;
+using System.Reflection;
 using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Input;
@@ -132,6 +133,64 @@ public partial class MainWindow : Window
     }
 
 
+
+    private async Task HandleLiveToolCallAsync(GeminiLiveVoiceBridge bridge, GeminiLiveToolCall call)
+    {
+        var allowed = call.Name is "get_local_time" or "get_system_status" or "get_app_info";
+        var approval = allowed
+            ? MessageBox.Show(this,
+                $"Gemini wants to run the read-only local tool '{call.Name}'.\n\nArguments: {call.ArgumentsJson}\n\nAllow this action?",
+                "Capsule — Tool permission", MessageBoxButton.YesNo, MessageBoxImage.Question)
+            : MessageBoxResult.No;
+
+        object result;
+        if (!allowed || approval != MessageBoxResult.Yes)
+        {
+            result = new { status = "denied", reason = "The user did not approve this tool or it is not allow-listed." };
+            AddMessage("AGENT", $"Tool denied: {call.Name}", false, true);
+        }
+        else
+        {
+            try
+            {
+                result = call.Name switch
+                {
+                    "get_local_time" => new { localTime = DateTimeOffset.Now.ToString("O"), timeZone = TimeZoneInfo.Local.Id },
+                    "get_app_info" => new
+                    {
+                        name = "Capsule",
+                        version = Assembly.GetExecutingAssembly().GetName().Version?.ToString() ?? "unknown",
+                        runtime = Environment.Version.ToString(),
+                        os = Environment.OSVersion.ToString()
+                    },
+                    "get_system_status" => await GetSystemStatusForAgentAsync(),
+                    _ => new { error = "Tool is not allow-listed." }
+                };
+                AddMessage("AGENT", $"Approved and executed: {call.Name}", false);
+            }
+            catch (Exception ex)
+            {
+                result = new { error = ex.Message };
+                AddMessage("AGENT ERROR", ex.Message, false, true);
+            }
+        }
+
+        try { await bridge.SendToolResponseAsync(call, result); }
+        catch (Exception ex) { AddMessage("AGENT ERROR", $"Could not return tool result: {ex.Message}", false, true); }
+    }
+
+    private async Task<object> GetSystemStatusForAgentAsync()
+    {
+        var snapshot = await _systemMonitor.CaptureAsync();
+        return new
+        {
+            cpuPercent = snapshot.CpuPercent,
+            memoryUsedBytes = snapshot.MemoryUsedBytes,
+            memoryTotalBytes = snapshot.MemoryTotalBytes,
+            capturedAt = snapshot.CapturedAt
+        };
+    }
+
     private async void LiveButton_Click(object sender, RoutedEventArgs e)
     {
         if (_liveVoice?.IsRunning == true)
@@ -188,6 +247,7 @@ public partial class MainWindow : Window
         bridge.ErrorReceived += error => Dispatcher.InvokeAsync(() =>
             AddMessage("GEMINI LIVE ERROR", error, false, true));
         bridge.TurnCompleted += () => Dispatcher.InvokeAsync(() => NeuralCore.SetState(AssistantState.Standby));
+        bridge.ToolCallReceived += call => Dispatcher.InvokeAsync(() => _ = HandleLiveToolCallAsync(bridge, call));
         try
         {
             await bridge.StartAsync(apiKey, model);
