@@ -3,6 +3,8 @@ using System.Windows.Input;
 using System.Windows.Media;
 using Capsule.AI;
 using Capsule.Core;
+using Capsule.Memory;
+using Capsule.Infrastructure;
 
 namespace Capsule.Desktop;
 
@@ -10,10 +12,12 @@ public partial class MainWindow : Window
 {
     private readonly List<ChatMessage> _history = new();
     private readonly IChatProvider _provider;
+    private readonly ConversationStore _store = new(UserDataPaths.Conversations);
 
     public MainWindow()
     {
         InitializeComponent();
+        Loaded += MainWindow_Loaded;
         var url = Environment.GetEnvironmentVariable("CAPSULE_AI_BASE_URL") ?? "http://localhost:11434/v1";
         var model = Environment.GetEnvironmentVariable("CAPSULE_AI_MODEL") ?? "qwen2.5:7b";
         var key = Environment.GetEnvironmentVariable("CAPSULE_AI_API_KEY") ?? "";
@@ -24,6 +28,18 @@ public partial class MainWindow : Window
         StatusDot.Fill = new SolidColorBrush(Color.FromRgb(66, 217, 150));
         NeuralCore.SetState(AssistantState.Standby);
         AddMessage("CAPSULE", $"Core initialized. Provider: {name}. Endpoint: {url}. Model: {model}.", false);
+    }
+
+    private async void MainWindow_Loaded(object sender, RoutedEventArgs e)
+    {
+        try
+        {
+            var saved = await _store.LoadAsync();
+            _history.Clear();
+            _history.AddRange(saved.TakeLast(40));
+            foreach (var item in _history) AddMessage(item.Role == "user" ? "YOU" : "CAPSULE", item.Content, item.Role == "user");
+        }
+        catch (Exception ex) { AddMessage("MEMORY", ex.Message, false, true); }
     }
 
     private async void SendButton_Click(object sender, RoutedEventArgs e) => await SendAsync();
@@ -44,12 +60,14 @@ public partial class MainWindow : Window
         MessageInput.Clear();
         AddMessage("YOU", text, true);
         _history.Add(new ChatMessage("user", text, DateTimeOffset.UtcNow));
+        await _store.SaveAsync(_history.TakeLast(40));
         SetBusy(true, AssistantState.Thinking, "THINKING");
         try
         {
             var response = await _provider.CompleteAsync(new ChatRequest(_history,
                 "You are Capsule, a helpful desktop AI assistant. Be clear, practical, and reply in the user's language."));
             _history.Add(new ChatMessage("assistant", response.Text, DateTimeOffset.UtcNow));
+            await _store.SaveAsync(_history.TakeLast(40));
             AddMessage("CAPSULE", response.Text, false);
             SetBusy(false, AssistantState.Standby, "READY");
         }
