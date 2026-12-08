@@ -1,0 +1,20 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <OutputType>WinExe</OutputType>
+    <TargetFramework>net10.0-windows</TargetFramework>
+    <UseWPF>true</UseWPF>
+    <EnableWindowsTargeting>true</EnableWindowsTargeting>
+    <RootNamespace>Capsule.Desktop</RootNamespace>
+    <AssemblyName>Capsule</AssemblyName>
+  </PropertyGroup>
+  <ItemGroup>
+    <ProjectReference Include="../Capsule.Core/Capsule.Core.csproj" />
+    <ProjectReference Include="../Capsule.AI/Capsule.AI.csproj" />
+    <ProjectReference Include="../Capsule.Voice/Capsule.Voice.csproj" />
+    <ProjectReference Include="../Capsule.Neural/Capsule.Neural.csproj" />
+    <ProjectReference Include="../Capsule.Memory/Capsule.Memory.csproj" />
+    <ProjectReference Include="../Capsule.Agents/Capsule.Agents.csproj" />
+    <ProjectReference Include="../Capsule.Monitor/Capsule.Monitor.csproj" />
+    <ProjectReference Include="../Capsule.Infrastructure/Capsule.Infrastructure.csproj" />
+  </ItemGroup>
+</Project>
