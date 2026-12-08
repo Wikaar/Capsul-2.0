@@ -1,0 +1,6 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <RootNamespace>Capsule.Agents</RootNamespace>
+    <AssemblyName>Capsule.Agents</AssemblyName>
+  </PropertyGroup>
+</Project>
