@@ -8,6 +8,9 @@
     <AssemblyName>Capsule</AssemblyName>
   </PropertyGroup>
   <ItemGroup>
+    <PackageReference Include="NAudio" Version="2.2.1" />
+  </ItemGroup>
+  <ItemGroup>
     <ProjectReference Include="../Capsule.Core/Capsule.Core.csproj" />
     <ProjectReference Include="../Capsule.AI/Capsule.AI.csproj" />
     <ProjectReference Include="../Capsule.Voice/Capsule.Voice.csproj" />
