@@ -78,13 +78,13 @@ public partial class MainWindow : Window
             foreach (var item in _history)
                 AddMessage(item.Role == "user" ? "YOU" : "CAPSULE", item.Content, item.Role == "user");
             _lastAssistantResponse = _history.LastOrDefault(x => x.Role == "assistant")?.Content;
-            await RefreshSystemStatsAsync();
-            _monitorTimer.Start();
         }
         catch (Exception ex)
         {
             AddMessage("MEMORY", $"Could not load conversation history: {ex.Message}", false, true);
         }
+        await RefreshSystemStatsAsync();
+        _monitorTimer.Start();
     }
 
     private void SettingsButton_Click(object sender, RoutedEventArgs e)
