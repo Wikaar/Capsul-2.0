@@ -413,7 +413,13 @@ public partial class MainWindow : Window
 
     private void SpeechInput_StatusChanged(string status)
     {
-        Dispatcher.BeginInvoke(() => StatusText.Text = status);
+        Dispatcher.InvokeAsync(() =>
+        {
+            StatusText.Text = status;
+            if (status.StartsWith("MICROPHONE OFF", StringComparison.OrdinalIgnoreCase) ||
+                status.StartsWith("SPEECH ERROR", StringComparison.OrdinalIgnoreCase))
+                MicButton.Content = "MIC  ●";
+        });
     }
 
     private async void SpeakButton_Click(object sender, RoutedEventArgs e)
