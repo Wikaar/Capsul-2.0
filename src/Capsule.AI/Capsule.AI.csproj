@@ -1,0 +1,6 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <RootNamespace>Capsule.AI</RootNamespace>
+    <AssemblyName>Capsule.AI</AssemblyName>
+  </PropertyGroup>
+</Project>
