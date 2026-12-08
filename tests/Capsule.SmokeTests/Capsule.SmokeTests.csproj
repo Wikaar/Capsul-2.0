@@ -13,5 +13,6 @@
     <ProjectReference Include="../../src/Capsule.Agents/Capsule.Agents.csproj" />
     <ProjectReference Include="../../src/Capsule.Voice/Capsule.Voice.csproj" />
     <ProjectReference Include="../../src/Capsule.Monitor/Capsule.Monitor.csproj" />
+    <ProjectReference Include="../../src/Capsule.Infrastructure/Capsule.Infrastructure.csproj" />
   </ItemGroup>
 </Project>

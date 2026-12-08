@@ -2,8 +2,8 @@
         xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
         xmlns:neural="clr-namespace:Capsule.Neural;assembly=Capsule.Neural"
-        Title="Capsule 2.0" Height="820" Width="1280" MinHeight="680" MinWidth="980"
-        WindowStartupLocation="CenterScreen" Background="#080B14" Foreground="#EAF6FF">
+        Title="Capsule 2.0" Height="820" Width="1280" MinHeight="620" MinWidth="640" SizeChanged="Window_SizeChanged"
+        WindowStartupLocation="CenterScreen" Background="#080B14" Foreground="#EAF6FF" FontFamily="Segoe UI">
   <Window.Resources>
     <Style TargetType="Button">
       <Setter Property="Background" Value="#14263A"/><Setter Property="Foreground" Value="#DDF7FF"/>
@@ -23,40 +23,42 @@
         <TextBlock Text="CAPSULE" FontSize="23" FontWeight="SemiBold" Foreground="#42D9FF" />
         <TextBlock Text="AUTONOMOUS INTELLIGENCE SYSTEM  /  2.0.0" FontSize="10" Foreground="#71869D" Margin="1,3,0,0"/>
       </StackPanel>
-      <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" VerticalAlignment="Center">
+      <WrapPanel DockPanel.Dock="Right" HorizontalAlignment="Right" VerticalAlignment="Center">
+        <Button x:Name="UiLanguageButton" Content="RU" Click="UiLanguageButton_Click" Padding="10,6" FontSize="10" ToolTip="Change interface language / Язык интерфейса"/>
         <Button x:Name="ConnectCodexButton" Content="CONNECT CODEX" Click="ConnectCodexButton_Click" Padding="10,6" FontSize="10" ToolTip="Sign in to Codex with your ChatGPT account in the browser"/>
-        <Button Content="SETTINGS" Click="SettingsButton_Click" Padding="10,6" FontSize="10"/>
+            <Button x:Name="SettingsButton" Content="SETTINGS" Click="SettingsButton_Click" Padding="10,6" FontSize="10"/>
         <Ellipse x:Name="StatusDot" Width="8" Height="8" Fill="#E8B35C" Margin="8,0,8,0"/>
         <TextBlock x:Name="StatusText" Text="INITIALIZING" Foreground="#91A6BA" FontSize="11" VerticalAlignment="Center"/>
-      </StackPanel>
+      </WrapPanel>
     </DockPanel>
-    <Grid Grid.Row="1">
+    <Grid x:Name="WorkspaceGrid" Grid.Row="1">
+      <Grid.RowDefinitions><RowDefinition Height="*"/></Grid.RowDefinitions>
       <Grid.ColumnDefinitions><ColumnDefinition Width="2.1*"/><ColumnDefinition Width="1.25*"/></Grid.ColumnDefinitions>
-      <Border Grid.Column="0" Background="#0B1421" BorderBrush="#1D3045" BorderThickness="1" CornerRadius="18" Margin="0,0,12,0">
+      <Border x:Name="NeuralPanel" Grid.Column="0" Background="#0B1421" BorderBrush="#1D3045" BorderThickness="1" CornerRadius="18" Margin="0,0,12,0">
         <Grid>
           <Grid.RowDefinitions><RowDefinition Height="Auto"/><RowDefinition Height="*"/><RowDefinition Height="Auto"/></Grid.RowDefinitions>
           <StackPanel Margin="22,18,22,0">
-            <TextBlock Text="NEURAL CORE" FontSize="12" Foreground="#9BB4C8"/>
-            <TextBlock Text="Live neural visualization" FontSize="11" Foreground="#526B82" Margin="0,5,0,0"/>
+            <TextBlock x:Name="NeuralTitle" Text="NEURAL CORE" FontSize="12" Foreground="#9BB4C8"/>
+            <TextBlock x:Name="NeuralSubtitle" Text="Live neural visualization" FontSize="11" Foreground="#526B82" Margin="0,5,0,0"/>
           </StackPanel>
           <neural:NeuralCoreControl x:Name="NeuralCore" Grid.Row="1" Margin="10"/>
           <StackPanel Grid.Row="2" Orientation="Horizontal" HorizontalAlignment="Center" Margin="0,0,0,20">
-            <TextBlock Text="●" Foreground="#42D9FF" Margin="5,0"/><TextBlock Text="STANDBY" FontSize="10" Foreground="#91A6BA" Margin="0,0,14,0"/>
-            <TextBlock Text="520 PARTICLES" FontSize="10" Foreground="#526B82" Margin="0,0,14,0"/>
+          <TextBlock Text="●" Foreground="#42D9FF" Margin="5,0"/><TextBlock x:Name="StandbyLabel" Text="STANDBY" FontSize="10" Foreground="#91A6BA" Margin="0,0,14,0"/>
+            <TextBlock x:Name="ParticleCount" Text="520 PARTICLES" FontSize="10" Foreground="#526B82" Margin="0,0,14,0"/>
             <TextBlock x:Name="SystemStats" Text="CPU --  /  RAM --" FontSize="10" Foreground="#71869D"/>
           </StackPanel>
         </Grid>
       </Border>
-      <Grid Grid.Column="1">
+      <Grid x:Name="ChatPanel" Grid.Column="1">
         <Grid.RowDefinitions><RowDefinition Height="Auto"/><RowDefinition Height="*"/><RowDefinition Height="Auto"/></Grid.RowDefinitions>
         <StackPanel Margin="8,4,8,14">
-          <TextBlock Text="CONVERSATION" FontSize="12" Foreground="#9BB4C8"/>
-          <TextBlock Text="Local-first assistant interface" FontSize="11" Foreground="#526B82" Margin="0,5,0,0"/>
+          <TextBlock x:Name="ConversationTitle" Text="CONVERSATION" FontSize="12" Foreground="#9BB4C8"/>
+          <TextBlock x:Name="ConversationSubtitle" Text="Local-first assistant interface" FontSize="11" Foreground="#526B82" Margin="0,5,0,0"/>
         </StackPanel>
         <Border Grid.Row="1" Background="#0B1421" BorderBrush="#1D3045" BorderThickness="1" CornerRadius="16" Padding="16">
           <ScrollViewer x:Name="ChatScroll" VerticalScrollBarVisibility="Auto">
             <StackPanel x:Name="ChatMessages">
-              <TextBlock Text="Capsule is online. Configure an OpenAI-compatible endpoint to begin, or use local Ollama at http://localhost:11434/v1." TextWrapping="Wrap" Foreground="#91A6BA" Margin="0,0,0,12"/>
+              <TextBlock x:Name="WelcomeText" Text="Capsule is online. Connect Codex or configure a local provider to begin." TextWrapping="Wrap" Foreground="#91A6BA" Margin="0,0,0,12"/>
             </StackPanel>
           </ScrollViewer>
         </Border>
@@ -67,20 +69,20 @@
                    ToolTip="Enter sends, Shift+Enter adds a line"/>
           <DockPanel Grid.Row="1" LastChildFill="False" Margin="0,6,0,0">
             <TextBlock x:Name="ProviderHint" Text="Provider: Ollama (local default)" Foreground="#627B91" FontSize="10" VerticalAlignment="Center"/>
-            <StackPanel DockPanel.Dock="Right" Orientation="Horizontal">
+            <WrapPanel DockPanel.Dock="Right" HorizontalAlignment="Right">
               <Button x:Name="LiveButton" Content="LIVE  ◉" Click="LiveButton_Click" MinWidth="82" ToolTip="Start or stop bidirectional Gemini Live voice mode"/>
               <Button x:Name="WakeButton" Content="WAKE  ◉" Click="WakeButton_Click" MinWidth="82" ToolTip="Listen locally for the configured wake phrase, then capture a command"/>
               <Button x:Name="LanguageButton" Content="RU  /  EN" Click="LanguageButton_Click" MinWidth="72" ToolTip="Switch offline dictation between the configured primary and secondary Windows speech languages"/>
               <Button x:Name="MicButton" Content="MIC  ●" Click="MicButton_Click" MinWidth="82" ToolTip="Start or stop offline Windows speech recognition"/>
               <Button x:Name="SpeakButton" Content="VOICE  ▶" Click="SpeakButton_Click" MinWidth="96" ToolTip="Synthesize and play the latest assistant response with Fish Audio"/>
               <Button x:Name="SendButton" Content="SEND  →" Click="SendButton_Click" MinWidth="110"/>
-            </StackPanel>
+            </WrapPanel>
           </DockPanel>
         </Grid>
       </Grid>
     </Grid>
     <DockPanel Grid.Row="2" Margin="4,16,4,0">
-      <TextBlock Text="LOCAL-FIRST  •  MODULAR  •  PROVIDER-NEUTRAL" FontSize="10" Foreground="#526B82"/>
+      <TextBlock x:Name="FooterTagline" Text="LOCAL-FIRST  •  MODULAR  •  PROVIDER-NEUTRAL" FontSize="10" Foreground="#526B82"/>
       <TextBlock DockPanel.Dock="Right" Text="WIKAAR / CAPSULE" FontSize="10" Foreground="#526B82"/>
     </DockPanel>
   </Grid>
