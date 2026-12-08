@@ -30,13 +30,17 @@ public sealed class GeminiLiveVoiceBridge : IAsyncDisposable
         };
         _playback = new BufferedWaveProvider(new WaveFormat(24000, 16, 1))
         {
-            BufferDuration = TimeSpan.FromSeconds(8),
+            BufferDuration = TimeSpan.FromSeconds(30),
             DiscardOnBufferOverflow = true
         };
         _speaker.Init(_playback);
         _session.InputTranscriptReceived += text => InputTranscriptReceived?.Invoke(text);
         _session.OutputTranscriptReceived += text => OutputTranscriptReceived?.Invoke(text);
-        _session.AudioReceived += audio => _playback.AddSamples(audio, 0, audio.Length);
+        _session.AudioReceived += audio =>
+        {
+            _playback.AddSamples(audio, 0, audio.Length);
+            StatusChanged?.Invoke("GEMINI LIVE · SPEAKING");
+        };
         _session.ErrorReceived += error => ErrorReceived?.Invoke(error);
         _session.ConnectionClosed += reason =>
         {
@@ -45,7 +49,11 @@ public sealed class GeminiLiveVoiceBridge : IAsyncDisposable
             try { _speaker.Stop(); } catch { }
             StatusChanged?.Invoke("GEMINI LIVE · CONNECTION CLOSED");
         };
-        _session.TurnCompleted += () => TurnCompleted?.Invoke();
+        _session.TurnCompleted += () =>
+        {
+            TurnCompleted?.Invoke();
+            if (IsRunning) StatusChanged?.Invoke("GEMINI LIVE · LISTENING");
+        };
         _session.ToolCallReceived += call => ToolCallReceived?.Invoke(call);
         _microphone.DataAvailable += Microphone_DataAvailable;
         _microphone.RecordingStopped += (_, e) =>
