@@ -12,10 +12,12 @@ A standalone Windows desktop AI assistant built as a modular .NET 10 application
 - Fish Audio TTS synthesis wired to desktop MP3 playback (requires environment credentials).
 - In-app provider settings persisted locally, including an agent-tools enable/disable switch; secrets remain in environment variables.
 - Provider registry and assistant orchestration contracts.
-- OpenAI-compatible function calling with a safe local tool allow-list and per-call approval prompts.
-- Gemini Live function calling for read-only local tools with the same approval gate.
+- OpenAI-compatible function calling with a constrained local tool allow-list.
+- Windows app launch and graceful visible-window close tools, available to OpenAI-compatible/Codex and Gemini Live tool calling.
+- Gemini Live function calling for local tools; system inspection retains an approval prompt.
 - Live Windows CPU and physical RAM telemetry in the Neural Core footer.
-- Offline microphone dictation through the installed Windows Speech recognizer.
+- Offline microphone dictation through the installed Windows Speech recognizer, with a manual RU / EN culture switch.
+- Local grammar-based wake phrase listening with a configurable phrase, 12-second command capture window and manual start/stop.
 - Gemini Live bidirectional voice session over WebSocket with 16 kHz microphone input, 24 kHz audio playback and live transcription.
 - Windows GitHub Actions build workflow.
 
@@ -76,7 +78,8 @@ Capsule integrates the official Codex App Server over its local stdio JSON-RPC t
 - OpenAI-compatible chat requests and Fish Audio synthesis are non-streaming. Codex agent text is received from the App Server event stream.
 - Offline Windows dictation and Gemini Live duplex audio are available as separate modes; Gemini Live requires an internet connection and a Google API key.
 - Fish Audio remains output-only TTS. Gemini Live supports realtime duplex audio, but Fish Audio does not yet support streaming synthesis.
-- Agent tools are limited to local time, app/runtime information and CPU/RAM/GPU telemetry. Every tool call requires explicit confirmation; arbitrary shell commands, file modification and unrestricted system access are not exposed.
+- Local agent tools include time, app/runtime information, CPU/RAM/GPU telemetry, opening an application/file/URL and gracefully closing a visible app window. App open/close are direct user-intended actions; system inspection still requires confirmation. Arbitrary shell commands, file modification and unrestricted system access are not exposed.
+- Offline wake phrase and dictation run locally through Windows Speech. The RU / EN button switches between installed Windows recognizers. Automatic per-utterance language detection and guaranteed Russian-English code-switching in one offline utterance are not implemented; Gemini Live is the cloud duplex alternative and sends microphone audio to Google.
 - Windows CPU and physical RAM are monitored. NVIDIA GPU utilization, temperature and VRAM are read through `nvidia-smi` when the NVIDIA driver utility is installed; unsupported GPUs show `--`.
 - CI build, smoke tests and standalone Windows x64 packaging run in GitHub Actions; see the Actions tab for the latest result.
 

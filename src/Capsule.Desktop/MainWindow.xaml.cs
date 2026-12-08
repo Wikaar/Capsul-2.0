@@ -24,11 +24,15 @@ public partial class MainWindow : Window
     {
         new ChatToolDefinition("get_local_time", "Returns the current local date and time.", "{\"type\":\"object\",\"properties\":{},\"additionalProperties\":false}"),
         new ChatToolDefinition("get_system_status", "Returns CPU, physical RAM and supported GPU utilization, temperature and VRAM telemetry on this computer.", "{\"type\":\"object\",\"properties\":{},\"additionalProperties\":false}"),
-        new ChatToolDefinition("get_app_info", "Returns Capsule version and runtime information.", "{\"type\":\"object\",\"properties\":{},\"additionalProperties\":false}")
+        new ChatToolDefinition("get_app_info", "Returns Capsule version and runtime information.", "{\"type\":\"object\",\"properties\":{},\"additionalProperties\":false}"),
+        new ChatToolDefinition("open_application", "Opens a Windows application, file, or URL using the Windows shell.", "{\"type\":\"object\",\"properties\":{\"target\":{\"type\":\"string\"}},\"required\":[\"target\"],\"additionalProperties\":false}"),
+        new ChatToolDefinition("close_application", "Requests graceful closure of matching visible Windows application windows.", "{\"type\":\"object\",\"properties\":{\"name\":{\"type\":\"string\"}},\"required\":[\"name\"],\"additionalProperties\":false}")
     };
 
     private readonly List<ChatMessage> _history = new();
     private readonly AgentToolRegistry _agentTools = new();
+    private readonly WindowsApplicationControl _applicationControl = new();
+    private readonly PersonalVoiceDictionary _voiceDictionary = new();
     private IChatProvider _provider;
     private CapsuleSettings _settings;
     private readonly ConversationStore _store = new(UserDataPaths.Conversations);
@@ -40,6 +44,7 @@ public partial class MainWindow : Window
     private readonly DispatcherTimer _monitorTimer = new() { Interval = TimeSpan.FromSeconds(3) };
     private bool _monitorCaptureInProgress;
     private readonly WindowsSpeechInputService _speechInput = new();
+    private string _activeSpeechCulture = "ru-RU";
     private GeminiLiveVoiceBridge? _liveVoice;
 
     public MainWindow()
@@ -51,14 +56,18 @@ public partial class MainWindow : Window
         _monitorTimer.Tick += MonitorTimer_Tick;
         _speechInput.TextRecognized += SpeechInput_TextRecognized;
         _speechInput.StatusChanged += SpeechInput_StatusChanged;
+        _speechInput.WakeWordDetected += SpeechInput_WakeWordDetected;
 
         _settings = CapsuleSettingsStore.Load();
+        _activeSpeechCulture = Environment.GetEnvironmentVariable("CAPSULE_SPEECH_CULTURE") ?? _settings.PrimarySpeechCulture;
+        LanguageButton.Content = _activeSpeechCulture.StartsWith("ru", StringComparison.OrdinalIgnoreCase) ? "RU  /  EN" : "EN  /  RU";
+        foreach (var entry in _settings.VoiceDictionary) _voiceDictionary.Set(entry.Key, entry.Value);
         var name = Environment.GetEnvironmentVariable("CAPSULE_AI_PROVIDER") ?? _settings.ProviderName;
         var useCodex = name.Equals("Codex", StringComparison.OrdinalIgnoreCase);
         var url = useCodex ? "http://127.0.0.1" : Environment.GetEnvironmentVariable("CAPSULE_AI_BASE_URL") ?? _settings.BaseUrl;
         var model = useCodex ? "Codex App Server" : Environment.GetEnvironmentVariable("CAPSULE_AI_MODEL") ?? _settings.Model;
         var key = Environment.GetEnvironmentVariable("CAPSULE_AI_API_KEY") ?? "";
-        _settings = new CapsuleSettings(name, url, model) { EnableAgentTools = _settings.EnableAgentTools };
+        _settings = _settings with { ProviderName = name, BaseUrl = url, Model = model };
         _provider = useCodex ? new CodexAppServerProvider() : new OpenAiCompatibleProvider(name, url, model, key);
         ProviderHint.Text = useCodex ? "Provider: OpenAI Codex  •  ChatGPT sign-in" : $"Provider: {name}  •  {model}";
         StatusText.Text = useCodex ? "CODEX / SIGN-IN REQUIRED" : "READY  /  LOCAL PROVIDER";
@@ -104,10 +113,20 @@ public partial class MainWindow : Window
 
     private void SettingsButton_Click(object sender, RoutedEventArgs e)
     {
+        if (_speechInput.IsListening)
+        {
+            _speechInput.Stop();
+            MicButton.Content = "MIC  ●";
+            WakeButton.Content = "WAKE  ◉";
+        }
         var dialog = new SettingsWindow(_settings) { Owner = this };
         if (dialog.ShowDialog() != true || dialog.Result is null) return;
 
         _settings = dialog.Result;
+        _activeSpeechCulture = _settings.PrimarySpeechCulture;
+        LanguageButton.Content = _activeSpeechCulture.StartsWith("ru", StringComparison.OrdinalIgnoreCase) ? "RU  /  EN" : "EN  /  RU";
+        _voiceDictionary.Clear();
+        foreach (var entry in _settings.VoiceDictionary) _voiceDictionary.Set(entry.Key, entry.Value);
         CapsuleSettingsStore.Save(_settings);
         var key = Environment.GetEnvironmentVariable("CAPSULE_AI_API_KEY") ?? "";
         if (_settings.ProviderName.Equals("Codex", StringComparison.OrdinalIgnoreCase))
@@ -147,9 +166,11 @@ public partial class MainWindow : Window
                 (previous as IDisposable)?.Dispose();
                 if (previous is CodexAppServerProvider previousCodex) await previousCodex.DisposeAsync();
             }
-            _settings = new CapsuleSettings("Codex", "http://127.0.0.1", "Codex App Server")
+            _settings = _settings with
             {
-                EnableAgentTools = _settings.EnableAgentTools
+                ProviderName = "Codex",
+                BaseUrl = "http://127.0.0.1",
+                Model = "Codex App Server"
             };
             CapsuleSettingsStore.Save(_settings);
             ProviderHint.Text = "Provider: OpenAI Codex  •  ChatGPT sign-in";
@@ -204,7 +225,7 @@ public partial class MainWindow : Window
             for (var round = 0; round < 4; round++)
             {
                 response = await _provider.CompleteAsync(new ChatRequest(_history.TakeLast(40).ToArray(),
-                    "You are Capsule, a helpful desktop AI assistant. Be clear, practical, and reply in the user's language. You may use the provided read-only local tools when useful. Never claim a tool ran unless its result is returned.",
+                    "You are Capsule, a bilingual Russian/English desktop assistant. Reply in the user's language, understand mixed-language names, and use local tools to open or gracefully close applications when asked. Never claim an action ran unless its result is returned.",
                     _settings.EnableAgentTools ? LocalAgentTools : null));
 
                 if (response.ToolCalls is not { Count: > 0 })
@@ -246,6 +267,8 @@ public partial class MainWindow : Window
         _agentTools.Register(new AgentTool("get_local_time", "Returns the current local date and time.", AgentLocalTimeAsync));
         _agentTools.Register(new AgentTool("get_system_status", "Returns CPU, RAM and supported GPU telemetry.", AgentSystemStatusAsync));
         _agentTools.Register(new AgentTool("get_app_info", "Returns Capsule version and runtime information.", AgentAppInfoAsync));
+        _agentTools.Register(new AgentTool("open_application", "Open a Windows app, file, or URL through the Windows shell.", AgentOpenApplicationAsync));
+        _agentTools.Register(new AgentTool("close_application", "Gracefully request closure of visible app windows by process/window name.", AgentCloseApplicationAsync));
     }
 
     private Task<string> AgentLocalTimeAsync(string arguments, CancellationToken cancellationToken)
@@ -286,14 +309,29 @@ public partial class MainWindow : Window
         }));
     }
 
+    private Task<string> AgentOpenApplicationAsync(string arguments, CancellationToken cancellationToken)
+    {
+        using var document = JsonDocument.Parse(arguments);
+        var target = document.RootElement.GetProperty("target").GetString();
+        return _applicationControl.OpenAsync(target ?? string.Empty, cancellationToken);
+    }
+
+    private Task<string> AgentCloseApplicationAsync(string arguments, CancellationToken cancellationToken)
+    {
+        using var document = JsonDocument.Parse(arguments);
+        var name = document.RootElement.GetProperty("name").GetString();
+        return _applicationControl.CloseAsync(name ?? string.Empty, cancellationToken);
+    }
+
     private async Task<object> ExecuteApprovedLocalToolAsync(ChatToolCall call)
     {
-        var allowed = _settings.EnableAgentTools && call.Name is "get_local_time" or "get_system_status" or "get_app_info";
-        var approval = allowed
-            ? MessageBox.Show(this,
-                $"The assistant requests the read-only local tool '{call.Name}'.\n\nArguments: {call.ArgumentsJson}\n\nAllow this action?",
-                "Capsule — Tool permission", MessageBoxButton.YesNo, MessageBoxImage.Question)
-            : MessageBoxResult.No;
+        var allowed = _settings.EnableAgentTools && call.Name is "get_local_time" or "get_system_status" or "get_app_info" or "open_application" or "close_application";
+        var requiresApproval = call.Name is not ("open_application" or "close_application");
+        var approval = !allowed ? MessageBoxResult.No :
+            !requiresApproval ? MessageBoxResult.Yes :
+            MessageBox.Show(this,
+                $"The assistant requests the local tool '{call.Name}'.\n\nArguments: {call.ArgumentsJson}\n\nAllow this action?",
+                "Capsule — Tool permission", MessageBoxButton.YesNo, MessageBoxImage.Question);
 
         if (!allowed || approval != MessageBoxResult.Yes)
         {
@@ -317,12 +355,13 @@ public partial class MainWindow : Window
 
     private async Task HandleLiveToolCallAsync(GeminiLiveVoiceBridge bridge, GeminiLiveToolCall call)
     {
-        var allowed = _settings.EnableAgentTools && call.Name is "get_local_time" or "get_system_status" or "get_app_info";
-        var approval = allowed
-            ? MessageBox.Show(this,
-                $"Gemini wants to run the read-only local tool '{call.Name}'.\n\nArguments: {call.ArgumentsJson}\n\nAllow this action?",
-                "Capsule — Tool permission", MessageBoxButton.YesNo, MessageBoxImage.Question)
-            : MessageBoxResult.No;
+        var allowed = _settings.EnableAgentTools && call.Name is "get_local_time" or "get_system_status" or "get_app_info" or "open_application" or "close_application";
+        var requiresApproval = call.Name is not ("open_application" or "close_application");
+        var approval = !allowed ? MessageBoxResult.No :
+            !requiresApproval ? MessageBoxResult.Yes :
+            MessageBox.Show(this,
+                $"Gemini wants to run the local tool '{call.Name}'.\n\nArguments: {call.ArgumentsJson}\n\nAllow this action?",
+                "Capsule — Tool permission", MessageBoxButton.YesNo, MessageBoxImage.Question);
 
         object result;
         if (!allowed || approval != MessageBoxResult.Yes)
@@ -386,6 +425,7 @@ public partial class MainWindow : Window
         {
             _speechInput.Stop();
             MicButton.Content = "MIC  ●";
+            WakeButton.Content = "WAKE  ◉";
         }
 
         LiveButton.IsEnabled = false;
@@ -428,7 +468,7 @@ public partial class MainWindow : Window
             var recentContext = string.Join("\n", _history.TakeLast(12)
                 .Where(item => item.Role is "user" or "assistant")
                 .Select(item => $"{item.Role}: {item.Content}"));
-            var systemInstruction = "You are Capsule, a helpful desktop AI assistant. Be clear, practical, and reply in the user's language. You may use the approved read-only local tools when useful. " +
+            var systemInstruction = "You are Capsule, a bilingual Russian/English desktop AI assistant. Understand mixed Russian-English utterances and preserve exact English names of apps, games, Discord servers and projects. Reply in the user's language. You may use approved local tools to inspect system status and open or gracefully close application windows. " +
                 (string.IsNullOrWhiteSpace(recentContext) ? "" : "Recent conversation context:\n" + recentContext);
             await bridge.StartAsync(apiKey, model, systemInstruction, _settings.EnableAgentTools);
             LiveButton.Content = "STOP LIVE  ■";
@@ -445,6 +485,77 @@ public partial class MainWindow : Window
         finally { LiveButton.IsEnabled = true; }
     }
 
+    private void WakeButton_Click(object sender, RoutedEventArgs e)
+    {
+        if (!_settings.WakeWordEnabled)
+        {
+            AddMessage("WAKE WORD", "Enable local wake-word listening in Settings first.", false, true);
+            return;
+        }
+        if (_liveVoice?.IsRunning == true)
+        {
+            AddMessage("WAKE WORD", "Stop Gemini Live before enabling local wake-word listening.", false, true);
+            return;
+        }
+        try
+        {
+            if (_speechInput.IsListening && _speechInput.IsWakeWordMode)
+            {
+                _speechInput.Stop();
+                WakeButton.Content = "WAKE  ◉";
+                MicButton.Content = "MIC  ●";
+                NeuralCore.SetState(AssistantState.Standby);
+                return;
+            }
+            if (_speechInput.IsListening)
+            {
+                _speechInput.Stop();
+                MicButton.Content = "MIC  ●";
+            }
+            _speechInput.StartWakeWord(_activeSpeechCulture, _settings.WakeWordName);
+            WakeButton.Content = "STOP WAKE  ■";
+            MicButton.Content = "MIC  ●";
+            NeuralCore.SetState(AssistantState.Listening);
+        }
+        catch (Exception ex)
+        {
+            AddMessage("WAKE WORD ERROR", ex.Message, false, true);
+            StatusText.Text = "WAKE WORD ERROR";
+        }
+    }
+
+    private void LanguageButton_Click(object sender, RoutedEventArgs e)
+    {
+        var primary = _settings.PrimarySpeechCulture;
+        var secondary = _settings.SecondarySpeechCulture;
+        var next = _activeSpeechCulture.Equals(primary, StringComparison.OrdinalIgnoreCase) ? secondary : primary;
+        if (!_speechInput.AvailableCultures.Contains(next, StringComparer.OrdinalIgnoreCase))
+        {
+            AddMessage("SPEECH LANGUAGE", $"Windows recognizer '{next}' is not installed. Available: {string.Join(", ", _speechInput.AvailableCultures)}", false, true);
+            return;
+        }
+        if (_speechInput.IsListening)
+        {
+            _speechInput.Stop();
+            WakeButton.Content = "WAKE  ◉";
+            MicButton.Content = "MIC  ●";
+        }
+        _activeSpeechCulture = next;
+        LanguageButton.Content = next.StartsWith("ru", StringComparison.OrdinalIgnoreCase) ? "RU  /  EN" : "EN  /  RU";
+        StatusText.Text = $"SPEECH LANGUAGE · {next}";
+        AddMessage("SPEECH LANGUAGE", $"Offline dictation language: {next}. Press MIC to start dictation or WAKE to listen for '{_settings.WakeWordName}'.", false);
+    }
+
+    private void SpeechInput_WakeWordDetected()
+    {
+        Dispatcher.InvokeAsync(() =>
+        {
+            WakeButton.Content = "WAKE ACTIVE  ●";
+            NeuralCore.SetState(AssistantState.Listening);
+            AddMessage("CAPSULE", $"Wake phrase '{_settings.WakeWordName}' detected. Speak your command.", false);
+        });
+    }
+
     private void MicButton_Click(object sender, RoutedEventArgs e)
     {
         if (_liveVoice?.IsRunning == true)
@@ -454,16 +565,22 @@ public partial class MainWindow : Window
         }
         try
         {
-            if (_speechInput.IsListening)
+            if (_speechInput.IsListening && !_speechInput.IsWakeWordMode)
             {
                 _speechInput.Stop();
                 MicButton.Content = "MIC  ●";
+                WakeButton.Content = "WAKE  ◉";
                 NeuralCore.SetState(AssistantState.Standby);
                 return;
             }
-            var culture = Environment.GetEnvironmentVariable("CAPSULE_SPEECH_CULTURE") ?? "ru-RU";
-            _speechInput.Start(culture);
+            if (_speechInput.IsListening)
+            {
+                _speechInput.Stop();
+                WakeButton.Content = "WAKE  ◉";
+            }
+            _speechInput.Start(_activeSpeechCulture);
             MicButton.Content = "STOP MIC  ■";
+            WakeButton.Content = "WAKE  ◉";
             NeuralCore.SetState(AssistantState.Listening);
         }
         catch (Exception ex)
@@ -478,8 +595,9 @@ public partial class MainWindow : Window
         Dispatcher.InvokeAsync(() =>
         {
             if (string.IsNullOrWhiteSpace(text)) return;
+            var normalized = _voiceDictionary.Normalize(text);
             var existing = MessageInput.Text.TrimEnd();
-            MessageInput.Text = string.IsNullOrWhiteSpace(existing) ? text : existing + " " + text;
+            MessageInput.Text = string.IsNullOrWhiteSpace(existing) ? normalized : existing + " " + normalized;
             MessageInput.CaretIndex = MessageInput.Text.Length;
             MessageInput.ScrollToEnd();
         });
@@ -490,9 +608,14 @@ public partial class MainWindow : Window
         Dispatcher.InvokeAsync(() =>
         {
             StatusText.Text = status;
+            if (_speechInput.IsWakeWordMode)
+                WakeButton.Content = _speechInput.IsAwaitingCommand ? "SPEAK NOW  ●" : "STOP WAKE  ■";
             if (status.StartsWith("MICROPHONE OFF", StringComparison.OrdinalIgnoreCase) ||
                 status.StartsWith("SPEECH ERROR", StringComparison.OrdinalIgnoreCase))
+            {
                 MicButton.Content = "MIC  ●";
+                WakeButton.Content = "WAKE  ◉";
+            }
         });
     }
 

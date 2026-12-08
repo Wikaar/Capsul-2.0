@@ -1,3 +1,4 @@
+using System.Globalization;
 using System.Net;
 using System.Net.Http;
 using System.Text;
@@ -20,6 +21,8 @@ internal static class Program
         ProviderRegistryLookup();
         CodexProviderIdentity();
         AgentToolRegistryExecution();
+        PersonalVoiceDictionaryNormalization();
+        WakeWordGrammarCreation();
         FishAudioVoiceIdParsing();
         Console.WriteLine("All Capsule smoke tests passed.");
     }
@@ -118,7 +121,7 @@ internal static class Program
         };
         var response = await provider.CompleteAsync(new ChatRequest(messages, "system", tools));
         Assert(response.ToolCalls?.Count == 1, "Provider should parse function tool calls.");
-        Assert(response.ToolCalls[0].Name == "get_local_time" && response.ToolCalls[0].Id == "call-1",
+        Assert(response.ToolCalls!.Single().Name == "get_local_time" && response.ToolCalls.Single().Id == "call-1",
             "Provider should preserve tool call name and ID.");
         Assert(sentBody is not null && sentBody.Contains("tools") &&
             sentBody.Contains("tool_call_id") &&
@@ -164,6 +167,40 @@ internal static class Program
             throw new InvalidOperationException("Unknown agent tools must be rejected.");
         }
         catch (KeyNotFoundException) { }
+    }
+
+
+    private static void PersonalVoiceDictionaryNormalization()
+    {
+        var dictionary = new PersonalVoiceDictionary();
+        dictionary.Set("вандерер", "Wanderer");
+        dictionary.Set("дискорд", "Discord");
+        var normalized = dictionary.Normalize("Открой в Дискорд сервер Вандерер");
+        Assert(normalized == "Открой в Discord сервер Wanderer",
+            "Personal voice dictionary should normalize spoken aliases while preserving the command.");
+        Assert(dictionary.Remove("вандерер"), "Personal voice dictionary should remove an alias.");
+        Assert(dictionary.Normalize("Вандерер") == "Вандерер",
+            "Removed aliases should no longer be normalized.");
+    }
+
+
+    private static void WakeWordGrammarCreation()
+    {
+        var grammar = WindowsSpeechInputService.CreateWakeWordGrammar("en-US", "Jarvis");
+        Assert(grammar.Name == "CapsuleWakeWord",
+            "Wake phrase grammar should have a stable identity for recognition routing.");
+        try
+        {
+            WindowsSpeechInputService.CreateWakeWordGrammar("en-US", "   ");
+            throw new InvalidOperationException("An empty wake phrase must be rejected.");
+        }
+        catch (ArgumentException) { }
+        try
+        {
+            WindowsSpeechInputService.CreateWakeWordGrammar("not a culture!", "Jarvis");
+            throw new InvalidOperationException("An invalid wake phrase culture must be rejected.");
+        }
+        catch (CultureNotFoundException) { }
     }
 
     private static void FishAudioVoiceIdParsing()

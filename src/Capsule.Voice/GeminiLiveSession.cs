@@ -60,7 +60,9 @@ public sealed class GeminiLiveSession : IAsyncDisposable
                         {
                             new { name = "get_local_time", description = "Returns the current local date and time on the user's computer.", parameters = new { type = "OBJECT", properties = new { } } },
                             new { name = "get_system_status", description = "Returns CPU, physical RAM and supported GPU utilization, temperature and VRAM telemetry on the user's computer.", parameters = new { type = "OBJECT", properties = new { } } },
-                            new { name = "get_app_info", description = "Returns Capsule application version and runtime information.", parameters = new { type = "OBJECT", properties = new { } } }
+                            new { name = "get_app_info", description = "Returns Capsule application version and runtime information.", parameters = new { type = "OBJECT", properties = new { } } },
+                            new { name = "open_application", description = "Open a Windows application, file, or URL using the Windows shell.", parameters = new { type = "OBJECT", properties = new { target = new { type = "STRING", description = "Application name, file path, or URL to open." } }, required = new[] { "target" } } },
+                            new { name = "close_application", description = "Request graceful closure of visible Windows application windows by process or window name.", parameters = new { type = "OBJECT", properties = new { name = new { type = "STRING", description = "Application/process/window name to close." } }, required = new[] { "name" } } }
                         }
                     }
                 } : null
