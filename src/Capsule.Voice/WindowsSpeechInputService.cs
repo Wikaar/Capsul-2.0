@@ -39,17 +39,6 @@ public sealed class WindowsSpeechInputService : IDisposable
         ObjectDisposedException.ThrowIf(_disposed, this);
         if (_initialized) return;
 
-        try
-        {
-            var access = await SpeechRecognizer.RequestAccessAsync();
-            if (access != SpeechRecognizerAccessStatus.Allowed)
-                throw new UnauthorizedAccessException("Windows denied microphone access to speech recognition. Allow microphone access in Windows Privacy settings.");
-        }
-        catch (UnauthorizedAccessException)
-        {
-            throw;
-        }
-
         var supported = AvailableCultures;
         if (supported.Count == 0)
             throw new InvalidOperationException("Windows Speech Recognition has no supported grammar languages installed.");
@@ -58,6 +47,7 @@ public sealed class WindowsSpeechInputService : IDisposable
         _initialized = true;
         if (!IsRussianLanguageAvailable)
             StatusChanged?.Invoke($"RUSSIAN SPEECH LANGUAGE UNAVAILABLE · AVAILABLE: {string.Join(", ", supported)}");
+        await Task.CompletedTask;
     }
 
     public Task StartAsync(string? cultureName = null) => StartCoreAsync(cultureName, null);
