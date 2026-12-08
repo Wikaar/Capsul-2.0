@@ -18,6 +18,7 @@ internal static class Program
         await ProviderToolCalling();
         await WindowsSystemMonitorCapture();
         ProviderRegistryLookup();
+        CodexProviderIdentity();
         AgentToolRegistryExecution();
         FishAudioVoiceIdParsing();
         Console.WriteLine("All Capsule smoke tests passed.");
@@ -142,7 +143,7 @@ internal static class Program
             "Provider registry lookup should be case-insensitive.");
     }
 
-    private static void AgentToolRegistryExecution()
+    private static void CodexProviderIdentity()\n    {\n        var provider = new CodexAppServerProvider();\n        Assert(provider.Name.Contains("Codex", StringComparison.Ordinal),\n            "Codex App Server provider should identify itself as the Codex brain.");\n        provider.DisposeAsync().AsTask().GetAwaiter().GetResult();\n    }\n\n    private static void AgentToolRegistryExecution()
     {
         var registry = new AgentToolRegistry();
         registry.Register(new AgentTool("echo", "Returns its input", (input, _) => Task.FromResult(input)));
