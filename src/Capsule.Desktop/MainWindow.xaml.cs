@@ -343,6 +343,10 @@ public partial class MainWindow : Window
         {
             StatusText.Text = status;
             LiveButton.Content = bridge.IsRunning ? "STOP LIVE  ■" : "LIVE  ◉";
+            if (status.Contains("SPEAKING", StringComparison.OrdinalIgnoreCase))
+                NeuralCore.SetState(AssistantState.Speaking);
+            else if (status.Contains("LISTENING", StringComparison.OrdinalIgnoreCase))
+                NeuralCore.SetState(AssistantState.Listening);
             if (!bridge.IsRunning && LiveButton.IsEnabled && status.Contains("CONNECTION CLOSED", StringComparison.OrdinalIgnoreCase))
             {
                 if (ReferenceEquals(_liveVoice, bridge)) _liveVoice = null;
