@@ -24,11 +24,14 @@ public partial class MainWindow : Window
     {
         new ChatToolDefinition("get_local_time", "Returns the current local date and time.", "{\"type\":\"object\",\"properties\":{},\"additionalProperties\":false}"),
         new ChatToolDefinition("get_system_status", "Returns CPU, physical RAM and supported GPU utilization, temperature and VRAM telemetry on this computer.", "{\"type\":\"object\",\"properties\":{},\"additionalProperties\":false}"),
-        new ChatToolDefinition("get_app_info", "Returns Capsule version and runtime information.", "{\"type\":\"object\",\"properties\":{},\"additionalProperties\":false}")
+        new ChatToolDefinition("get_app_info", "Returns Capsule version and runtime information.", "{\"type\":\"object\",\"properties\":{},\"additionalProperties\":false}"),
+        new ChatToolDefinition("open_application", "Opens a Windows application, file, or URL using the Windows shell.", "{\"type\":\"object\",\"properties\":{\"target\":{\"type\":\"string\"}},\"required\":[\"target\"],\"additionalProperties\":false}"),
+        new ChatToolDefinition("close_application", "Requests graceful closure of matching visible Windows application windows.", "{\"type\":\"object\",\"properties\":{\"name\":{\"type\":\"string\"}},\"required\":[\"name\"],\"additionalProperties\":false}")
     };
 
     private readonly List<ChatMessage> _history = new();
     private readonly AgentToolRegistry _agentTools = new();
+    private readonly WindowsApplicationControl _applicationControl = new();
     private IChatProvider _provider;
     private CapsuleSettings _settings;
     private readonly ConversationStore _store = new(UserDataPaths.Conversations);
@@ -204,7 +207,7 @@ public partial class MainWindow : Window
             for (var round = 0; round < 4; round++)
             {
                 response = await _provider.CompleteAsync(new ChatRequest(_history.TakeLast(40).ToArray(),
-                    "You are Capsule, a helpful desktop AI assistant. Be clear, practical, and reply in the user's language. You may use the provided read-only local tools when useful. Never claim a tool ran unless its result is returned.",
+                    "You are Capsule, a bilingual Russian/English desktop assistant. Reply in the user's language, understand mixed-language names, and use local tools to open or gracefully close applications when asked. Never claim an action ran unless its result is returned.",
                     _settings.EnableAgentTools ? LocalAgentTools : null));
 
                 if (response.ToolCalls is not { Count: > 0 })
@@ -246,6 +249,8 @@ public partial class MainWindow : Window
         _agentTools.Register(new AgentTool("get_local_time", "Returns the current local date and time.", AgentLocalTimeAsync));
         _agentTools.Register(new AgentTool("get_system_status", "Returns CPU, RAM and supported GPU telemetry.", AgentSystemStatusAsync));
         _agentTools.Register(new AgentTool("get_app_info", "Returns Capsule version and runtime information.", AgentAppInfoAsync));
+        _agentTools.Register(new AgentTool("open_application", "Open a Windows app, file, or URL through the Windows shell.", AgentOpenApplicationAsync));
+        _agentTools.Register(new AgentTool("close_application", "Gracefully request closure of visible app windows by process/window name.", AgentCloseApplicationAsync));
     }
 
     private Task<string> AgentLocalTimeAsync(string arguments, CancellationToken cancellationToken)
@@ -286,12 +291,26 @@ public partial class MainWindow : Window
         }));
     }
 
+    private Task<string> AgentOpenApplicationAsync(string arguments, CancellationToken cancellationToken)
+    {
+        using var document = JsonDocument.Parse(arguments);
+        var target = document.RootElement.GetProperty("target").GetString();
+        return _applicationControl.OpenAsync(target ?? string.Empty, cancellationToken);
+    }
+
+    private Task<string> AgentCloseApplicationAsync(string arguments, CancellationToken cancellationToken)
+    {
+        using var document = JsonDocument.Parse(arguments);
+        var name = document.RootElement.GetProperty("name").GetString();
+        return _applicationControl.CloseAsync(name ?? string.Empty, cancellationToken);
+    }
+
     private async Task<object> ExecuteApprovedLocalToolAsync(ChatToolCall call)
     {
-        var allowed = _settings.EnableAgentTools && call.Name is "get_local_time" or "get_system_status" or "get_app_info";
+        var allowed = _settings.EnableAgentTools && call.Name is "get_local_time" or "get_system_status" or "get_app_info" or "open_application" or "close_application";
         var approval = allowed
             ? MessageBox.Show(this,
-                $"The assistant requests the read-only local tool '{call.Name}'.\n\nArguments: {call.ArgumentsJson}\n\nAllow this action?",
+                $"The assistant requests the local tool '{call.Name}'.\n\nArguments: {call.ArgumentsJson}\n\nAllow this action?",
                 "Capsule — Tool permission", MessageBoxButton.YesNo, MessageBoxImage.Question)
             : MessageBoxResult.No;
 
@@ -317,10 +336,10 @@ public partial class MainWindow : Window
 
     private async Task HandleLiveToolCallAsync(GeminiLiveVoiceBridge bridge, GeminiLiveToolCall call)
     {
-        var allowed = _settings.EnableAgentTools && call.Name is "get_local_time" or "get_system_status" or "get_app_info";
+        var allowed = _settings.EnableAgentTools && call.Name is "get_local_time" or "get_system_status" or "get_app_info" or "open_application" or "close_application";
         var approval = allowed
             ? MessageBox.Show(this,
-                $"Gemini wants to run the read-only local tool '{call.Name}'.\n\nArguments: {call.ArgumentsJson}\n\nAllow this action?",
+                $"Gemini wants to run the local tool '{call.Name}'.\n\nArguments: {call.ArgumentsJson}\n\nAllow this action?",
                 "Capsule — Tool permission", MessageBoxButton.YesNo, MessageBoxImage.Question)
             : MessageBoxResult.No;
 
