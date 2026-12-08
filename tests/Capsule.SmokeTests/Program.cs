@@ -51,7 +51,7 @@ internal static class Program
             new HttpResponseMessage(HttpStatusCode.OK)
             {
                 Content = new StringContent(
-                    "{\\"choices\\":[{\\"message\\":{\\"content\\":\\"Capsule online\\"}}]}",
+                    """{"choices":[{"message":{"content":"Capsule online"}}]}""",
                     Encoding.UTF8, "application/json")
             }));
         var provider = new OpenAiCompatibleProvider("Test", "https://example.test/v1", "test-model", httpClient: client);
