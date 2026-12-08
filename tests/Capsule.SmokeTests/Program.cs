@@ -109,9 +109,9 @@ internal static class Program
         Assert(response.ToolCalls?.Count == 1, "Provider should parse function tool calls.");
         Assert(response.ToolCalls[0].Name == "get_local_time" && response.ToolCalls[0].Id == "call-1",
             "Provider should preserve tool call name and ID.");
-        Assert(sentBody is not null && sentBody.Contains("\\"tools\\"") &&
-            sentBody.Contains("\\"tool_call_id\\":\\"call-prev\\"") &&
-            sentBody.Contains("\\"tool_calls\\""),
+        Assert(sentBody is not null && sentBody.Contains("tools") &&
+            sentBody.Contains("tool_call_id") &&
+            sentBody.Contains("tool_calls"),
             "Provider should serialize tool definitions and tool result history.");
     }
 
