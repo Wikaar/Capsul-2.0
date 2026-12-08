@@ -9,6 +9,8 @@ using Capsule.Core;
 using Capsule.Memory;
 using Capsule.Infrastructure;
 using Capsule.Voice;
+using Capsule.Monitor;
+using System.Windows.Threading;
 
 namespace Capsule.Desktop;
 
@@ -22,12 +24,16 @@ public partial class MainWindow : Window
     private Mp3FileReader? _audioReader;
     private string? _lastAssistantResponse;
     private bool _isSpeaking;
+    private readonly WindowsSystemMonitor _systemMonitor = new();
+    private readonly DispatcherTimer _monitorTimer = new() { Interval = TimeSpan.FromSeconds(3) };
+    private bool _monitorCaptureInProgress;
 
     public MainWindow()
     {
         InitializeComponent();
         Loaded += MainWindow_Loaded;
         Closed += MainWindow_Closed;
+        _monitorTimer.Tick += MonitorTimer_Tick;
 
         _settings = CapsuleSettingsStore.Load();
         var url = Environment.GetEnvironmentVariable("CAPSULE_AI_BASE_URL") ?? _settings.BaseUrl;
@@ -55,6 +61,8 @@ public partial class MainWindow : Window
             foreach (var item in _history)
                 AddMessage(item.Role == "user" ? "YOU" : "CAPSULE", item.Content, item.Role == "user");
             _lastAssistantResponse = _history.LastOrDefault(x => x.Role == "assistant")?.Content;
+            await RefreshSystemStatsAsync();
+            _monitorTimer.Start();
         }
         catch (Exception ex)
         {
@@ -211,8 +219,38 @@ public partial class MainWindow : Window
 
     private void MainWindow_Closed(object? sender, EventArgs e)
     {
+        _monitorTimer.Stop();
         try { _audioOutput?.Stop(); } catch { }
         DisposeAudio();
+    }
+
+    private async void MonitorTimer_Tick(object? sender, EventArgs e)
+    {
+        await RefreshSystemStatsAsync();
+    }
+
+    private async Task RefreshSystemStatsAsync()
+    {
+        if (_monitorCaptureInProgress) return;
+        _monitorCaptureInProgress = true;
+        try
+        {
+            var snapshot = await _systemMonitor.CaptureAsync();
+            var cpu = snapshot.CpuPercent.HasValue ? $"{snapshot.CpuPercent.Value:0}%" : "--";
+            var memory = snapshot.MemoryUsedBytes.HasValue && snapshot.MemoryTotalBytes is > 0
+                ? $"{snapshot.MemoryUsedBytes.Value / 1024d / 1024d / 1024d:0.0}/{snapshot.MemoryTotalBytes.Value / 1024d / 1024d / 1024d:0.0} GB"
+                : "--";
+            SystemStats.Text = $"CPU {cpu}  /  RAM {memory}";
+        }
+        catch (Exception ex)
+        {
+            SystemStats.Text = "SYSTEM MONITOR UNAVAILABLE";
+            SystemStats.ToolTip = ex.Message;
+        }
+        finally
+        {
+            _monitorCaptureInProgress = false;
+        }
     }
 
     private void SetBusy(bool busy, AssistantState state, string status)
