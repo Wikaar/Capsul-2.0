@@ -70,15 +70,8 @@ After an assistant reply, press **VOICE** to synthesize and play it; press **STO
 ## Offline microphone input
 Press **MIC** to start or stop Windows speech recognition. Recognized text is inserted into the chat composer; review it and press **SEND**. Recognition runs locally through a Windows Speech language pack and does not send microphone audio to a cloud service. The preferred culture defaults to Russian (`ru-RU`); override it before launch with `$env:CAPSULE_SPEECH_CULTURE = 'de-DE'` or another installed recognizer culture. If Windows has no matching speech recognizer installed, Capsule reports the available setup issue rather than silently uploading audio.
 
-## Gemini Live voice mode
-Set these variables before launching Capsule:
-
-```powershell
-$env:GEMINI_API_KEY = 'your-gemini-api-key'
-$env:GEMINI_LIVE_MODEL = 'models/gemini-4-live'
-```
-
-Press **LIVE** to connect and stream microphone audio to Gemini Live; Gemini's spoken response plays through the default Windows output device and transcripts appear in the conversation. Press **STOP LIVE** to disconnect. This mode sends microphone audio to Google's Gemini service. Use headphones to reduce speaker-to-microphone echo. The API key is read from the process environment and is not written to Capsule settings. The current desktop implementation uses a standard API key for local testing; Google's documentation recommends ephemeral tokens for production client-to-server deployments.
+## Codex voice mode
+Press **LIVE** to start a local Windows Speech recognition loop. Capsule sends recognized text to the configured Codex provider, then reads the response aloud with Windows Speech synthesis and listens for the next turn. Press **STOP LIVE** to stop. No Gemini key is required and microphone audio is not streamed to Gemini. Voice mode requires an installed Windows Speech recognizer and voice; Capsule uses the preferred culture when installed and falls back to another installed recognizer otherwise. Install Russian speech components in Windows Settings for Russian voice input/output.
 
 ## Codex browser sign-in
 Capsule integrates the official Codex App Server over its local stdio JSON-RPC transport. Press **CONNECT CODEX** to launch the official ChatGPT OAuth browser flow. Codex owns the callback, token refresh and credential storage; Capsule does not read, export or persist OAuth tokens. Once connected, Codex becomes the primary brain and the selection is remembered in Capsule settings. The Codex CLI must be installed and available on PATH. The current integration runs Codex with read-only sandbox permissions and no automatic approval of write actions. Codex App Server is currently documented as an experimental CLI interface, so protocol compatibility may require updates as the CLI evolves. Codex keeps its own thread during the current Capsule process; Capsule conversation history is also persisted locally.
@@ -86,11 +79,13 @@ Capsule integrates the official Codex App Server over its local stdio JSON-RPC t
 ## Current limitations
 - The desktop chat uses one configured provider at a time. Codex is the default primary brain; other endpoints remain selectable in Settings.
 - OpenAI-compatible chat requests and Fish Audio synthesis are non-streaming. Codex agent text is received from the App Server event stream.
-- Offline Windows dictation and Gemini Live duplex audio are available as separate modes; Gemini Live is optional and requires an internet connection and a Google API key.
-- Fish Audio remains output-only TTS. Gemini Live supports realtime duplex audio, but Fish Audio does not yet support streaming synthesis.
+- Offline Windows dictation and Codex voice mode use the installed Windows Speech recognizer. Voice mode sends recognized text to Codex and uses Windows Speech synthesis for spoken replies.
+- Fish Audio remains an optional output-only TTS provider. Capsule voice mode does not require Gemini or a Fish Audio key.
 - Local agent tools include time, app/runtime information, CPU/RAM/GPU telemetry, opening an application/file/URL and gracefully closing a visible app window. App open/close are direct user-intended actions; system inspection still requires confirmation. Arbitrary shell commands, file modification and unrestricted system access are not exposed.
-- Offline wake phrase and dictation run locally through Windows Speech. The RU / EN button switches between installed Windows recognizers. Automatic per-utterance language detection and guaranteed Russian-English code-switching in one offline utterance are not implemented; Gemini Live is the cloud duplex alternative and sends microphone audio to Google.
+- Offline wake phrase and dictation run locally through Windows Speech. The RU / EN button switches between installed Windows recognizers. If the preferred culture is missing, Capsule selects an installed recognizer and reports the selection. Automatic per-utterance language detection is not implemented.
 - Windows CPU and physical RAM are monitored. NVIDIA GPU utilization, temperature and VRAM are read through `nvidia-smi` when the NVIDIA driver utility is installed; unsupported GPUs show `--`.
 - CI build, smoke tests and standalone Windows x64 packaging run in GitHub Actions; see the Actions tab for the latest result.
 
 See `docs/ARCHITECTURE.md`, `docs/MIGRATION.md`, `docs/PROVIDER_SETUP.md` and `docs/CODEX_SETUP.md` for design and implementation notes.
+
+
