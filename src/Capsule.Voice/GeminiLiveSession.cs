@@ -21,6 +21,7 @@ public sealed class GeminiLiveSession : IAsyncDisposable
     public event Action<string>? OutputTranscriptReceived;
     public event Action<byte[]>? AudioReceived;
     public event Action<string>? ErrorReceived;
+    public event Action<string>? ConnectionClosed;
     public event Action? TurnCompleted;
     public event Action<GeminiLiveToolCall>? ToolCallReceived;
 
@@ -118,7 +119,15 @@ public sealed class GeminiLiveSession : IAsyncDisposable
                 do
                 {
                     result = await _socket.ReceiveAsync(new ArraySegment<byte>(buffer), cancellationToken);
-                    if (result.MessageType == WebSocketMessageType.Close) return;
+                    if (result.MessageType == WebSocketMessageType.Close)
+                    {
+                        var reason = string.IsNullOrWhiteSpace(result.CloseStatusDescription)
+                            ? $"Gemini Live closed the connection ({result.CloseStatus})."
+                            : result.CloseStatusDescription;
+                        _setup.TrySetException(new WebSocketException(reason));
+                        ConnectionClosed?.Invoke(reason);
+                        return;
+                    }
                     message.Write(buffer, 0, result.Count);
                 } while (!result.EndOfMessage);
 
@@ -182,6 +191,7 @@ public sealed class GeminiLiveSession : IAsyncDisposable
         {
             _setup.TrySetException(ex);
             ErrorReceived?.Invoke(ex.Message);
+            ConnectionClosed?.Invoke(ex.Message);
         }
     }
 
