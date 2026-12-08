@@ -2,10 +2,12 @@ using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Input;
 using System.Windows.Media;
+using NAudio.Wave;
 using Capsule.AI;
 using Capsule.Core;
 using Capsule.Memory;
 using Capsule.Infrastructure;
+using Capsule.Voice;
 
 namespace Capsule.Desktop;
 
@@ -14,11 +16,17 @@ public partial class MainWindow : Window
     private readonly List<ChatMessage> _history = new();
     private readonly IChatProvider _provider;
     private readonly ConversationStore _store = new(UserDataPaths.Conversations);
+    private WaveOutEvent? _audioOutput;
+    private Mp3FileReader? _audioReader;
+    private string? _lastAssistantResponse;
+    private bool _isSpeaking;
 
     public MainWindow()
     {
         InitializeComponent();
         Loaded += MainWindow_Loaded;
+        Closed += MainWindow_Closed;
+
         var url = Environment.GetEnvironmentVariable("CAPSULE_AI_BASE_URL") ?? "http://localhost:11434/v1";
         var model = Environment.GetEnvironmentVariable("CAPSULE_AI_MODEL") ?? "qwen2.5:7b";
         var key = Environment.GetEnvironmentVariable("CAPSULE_AI_API_KEY") ?? "";
@@ -28,6 +36,8 @@ public partial class MainWindow : Window
         StatusText.Text = "READY  /  LOCAL PROVIDER";
         StatusDot.Fill = new SolidColorBrush(Color.FromRgb(66, 217, 150));
         NeuralCore.SetState(AssistantState.Standby);
+        SpeakButton.IsEnabled = !string.IsNullOrWhiteSpace(Environment.GetEnvironmentVariable("FISH_AUDIO_API_KEY"))
+            && !string.IsNullOrWhiteSpace(Environment.GetEnvironmentVariable("FISH_AUDIO_VOICE_ID"));
         AddMessage("CAPSULE", $"Core initialized. Provider: {name}. Endpoint: {url}. Model: {model}.", false);
     }
 
@@ -38,9 +48,14 @@ public partial class MainWindow : Window
             var saved = await _store.LoadAsync();
             _history.Clear();
             _history.AddRange(saved.TakeLast(40));
-            foreach (var item in _history) AddMessage(item.Role == "user" ? "YOU" : "CAPSULE", item.Content, item.Role == "user");
+            foreach (var item in _history)
+                AddMessage(item.Role == "user" ? "YOU" : "CAPSULE", item.Content, item.Role == "user");
+            _lastAssistantResponse = _history.LastOrDefault(x => x.Role == "assistant")?.Content;
         }
-        catch (Exception ex) { AddMessage("MEMORY", ex.Message, false, true); }
+        catch (Exception ex)
+        {
+            AddMessage("MEMORY", $"Could not load conversation history: {ex.Message}", false, true);
+        }
     }
 
     private async void SendButton_Click(object sender, RoutedEventArgs e) => await SendAsync();
@@ -56,17 +71,23 @@ public partial class MainWindow : Window
 
     private async Task SendAsync()
     {
-        var text = MessageInput.Text.Trim();
-        if (text.Length == 0 || SendButton.IsEnabled == false) return;
+        var prompt = MessageInput.Text.Trim();
+        if (prompt.Length == 0 || !SendButton.IsEnabled) return;
+
         MessageInput.Clear();
-        AddMessage("YOU", text, true);
-        _history.Add(new ChatMessage("user", text, DateTimeOffset.UtcNow));
-        await _store.SaveAsync(_history.TakeLast(40));
+        AddMessage("YOU", prompt, true);
+        _history.Add(new ChatMessage("user", prompt, DateTimeOffset.UtcNow));
         SetBusy(true, AssistantState.Thinking, "THINKING");
+
         try
         {
-            var response = await _provider.CompleteAsync(new ChatRequest(_history,
+            await _store.SaveAsync(_history.TakeLast(40));
+            var response = await _provider.CompleteAsync(new ChatRequest(_history.TakeLast(40).ToArray(),
                 "You are Capsule, a helpful desktop AI assistant. Be clear, practical, and reply in the user's language."));
+            if (string.IsNullOrWhiteSpace(response.Text))
+                throw new InvalidDataException("The AI provider returned an empty response.");
+
+            _lastAssistantResponse = response.Text;
             _history.Add(new ChatMessage("assistant", response.Text, DateTimeOffset.UtcNow));
             await _store.SaveAsync(_history.TakeLast(40));
             AddMessage("CAPSULE", response.Text, false);
@@ -77,6 +98,94 @@ public partial class MainWindow : Window
             AddMessage("SYSTEM ERROR", ex.Message, false, true);
             SetBusy(false, AssistantState.Error, "PROVIDER ERROR");
         }
+    }
+
+    private async void SpeakButton_Click(object sender, RoutedEventArgs e)
+    {
+        if (_isSpeaking)
+        {
+            StopPlayback();
+            return;
+        }
+
+        var text = _lastAssistantResponse;
+        var apiKey = Environment.GetEnvironmentVariable("FISH_AUDIO_API_KEY");
+        var voiceId = Environment.GetEnvironmentVariable("FISH_AUDIO_VOICE_ID");
+        if (string.IsNullOrWhiteSpace(text))
+        {
+            AddMessage("VOICE", "There is no assistant response to read yet.", false, true);
+            return;
+        }
+        if (string.IsNullOrWhiteSpace(apiKey) || string.IsNullOrWhiteSpace(voiceId))
+        {
+            AddMessage("VOICE", "Configure FISH_AUDIO_API_KEY and FISH_AUDIO_VOICE_ID in the environment, then restart Capsule.", false, true);
+            return;
+        }
+
+        SpeakButton.IsEnabled = false;
+        StatusText.Text = "GENERATING SPEECH";
+        try
+        {
+            var voice = new FishAudioProvider(apiKey, voiceId);
+            var bytes = await voice.SynthesizeAsync(text);
+            StopPlayback();
+            _audioReader = new Mp3FileReader(new MemoryStream(bytes));
+            _audioOutput = new WaveOutEvent();
+            _audioOutput.PlaybackStopped += AudioOutput_PlaybackStopped;
+            _audioOutput.Init(_audioReader);
+            _isSpeaking = true;
+            SpeakButton.Content = "STOP  ■";
+            SpeakButton.IsEnabled = true;
+            StatusText.Text = "SPEAKING";
+            NeuralCore.SetState(AssistantState.Speaking);
+            _audioOutput.Play();
+        }
+        catch (Exception ex)
+        {
+            StopPlayback();
+            SpeakButton.IsEnabled = true;
+            SpeakButton.Content = "VOICE  ▶";
+            StatusText.Text = "VOICE ERROR";
+            NeuralCore.SetState(AssistantState.Error);
+            AddMessage("VOICE ERROR", ex.Message, false, true);
+        }
+    }
+
+    private void AudioOutput_PlaybackStopped(object? sender, StoppedEventArgs e)
+    {
+        Dispatcher.Invoke(() =>
+        {
+            _isSpeaking = false;
+            SpeakButton.Content = "VOICE  ▶";
+            SpeakButton.IsEnabled = true;
+            StatusText.Text = "READY";
+            NeuralCore.SetState(AssistantState.Standby);
+            if (e.Exception is not null)
+                AddMessage("VOICE ERROR", e.Exception.Message, false, true);
+            DisposeAudio();
+        });
+    }
+
+    private void StopPlayback()
+    {
+        _isSpeaking = false;
+        try { _audioOutput?.Stop(); }
+        catch { DisposeAudio(); }
+        SpeakButton.Content = "VOICE  ▶";
+    }
+
+    private void DisposeAudio()
+    {
+        _audioOutput?.Dispose();
+        _audioOutput = null;
+        _audioReader?.Dispose();
+        _audioReader = null;
+    }
+
+    private void MainWindow_Closed(object? sender, EventArgs e)
+    {
+        try { _audioOutput?.Stop(); } catch { }
+        DisposeAudio();
     }
 
     private void SetBusy(bool busy, AssistantState state, string status)
