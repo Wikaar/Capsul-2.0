@@ -15,10 +15,18 @@ using Capsule.Core;
 
 namespace Capsule.AI;
 
+public enum GeminiCliModelTier
+{
+    Flash,
+    Pro
+}
+
 public sealed record GeminiCliOptions
 {
     public string ExecutableName { get; init; } = "gemini";
-    public string ModelId { get; init; } = "gemini-2.5-flash";
+    public string FlashModelId { get; init; } = "gemini-2.5-flash";
+    public string ProModelId { get; init; } = "gemini-2.5-pro";
+    public GeminiCliModelTier DefaultTier { get; init; } = GeminiCliModelTier.Flash;
     public string WorkingDirectory { get; init; } = Path.Combine(
         Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),
         "Wikaar", "Capsule", "GeminiCliSession");
@@ -69,20 +77,23 @@ public sealed class GeminiCliProvider : IChatProvider, IDisposable
         var prompt = string.IsNullOrWhiteSpace(_currentSessionId)
             ? BuildConversationPrompt(request)
             : BuildLatestUserPrompt(request);
-        var result = await SendMessageAsync(prompt, cancellationToken).ConfigureAwait(false);
+        var result = await SendMessageAsync(prompt, _options.DefaultTier, cancellationToken: cancellationToken).ConfigureAwait(false);
         return new ChatResponse(result.Text, Name, result.ModelId);
     }
 
     public async Task<GeminiCompletionResult> SendMessageAsync(
         string userPrompt,
+        GeminiCliModelTier? tier = null,
+        string? overrideModelId = null,
         CancellationToken cancellationToken = default)
     {
         ArgumentException.ThrowIfNullOrWhiteSpace(userPrompt);
+        var modelId = ResolveModelId(tier ?? _options.DefaultTier, overrideModelId);
         var builder = new StringBuilder();
         var inputTokens = 0;
         var outputTokens = 0;
 
-        await foreach (var chunk in StreamResponseAsync(userPrompt, cancellationToken).ConfigureAwait(false))
+        await foreach (var chunk in StreamResponseAsync(userPrompt, tier, overrideModelId, cancellationToken).ConfigureAwait(false))
         {
             if (!string.IsNullOrEmpty(chunk.TextDelta)) builder.Append(chunk.TextDelta);
             if (chunk.InputTokens.HasValue) inputTokens = chunk.InputTokens.Value;
@@ -90,15 +101,18 @@ public sealed class GeminiCliProvider : IChatProvider, IDisposable
         }
 
         return new GeminiCompletionResult(
-            builder.ToString().Trim(), _currentSessionId, _options.ModelId, inputTokens, outputTokens);
+            builder.ToString().Trim(), _currentSessionId, modelId, inputTokens, outputTokens);
     }
 
     public async IAsyncEnumerable<GeminiStreamChunk> StreamResponseAsync(
         string userPrompt,
+        GeminiCliModelTier? tier = null,
+        string? overrideModelId = null,
         [EnumeratorCancellation] CancellationToken cancellationToken = default)
     {
         ThrowIfDisposed();
         ArgumentException.ThrowIfNullOrWhiteSpace(userPrompt);
+        var modelId = ResolveModelId(tier ?? _options.DefaultTier, overrideModelId);
 
         await _turnLock.WaitAsync(cancellationToken).ConfigureAwait(false);
         try
@@ -106,7 +120,7 @@ public sealed class GeminiCliProvider : IChatProvider, IDisposable
             Directory.CreateDirectory(_options.WorkingDirectory);
             var executable = ResolveExecutablePath(_options.ExecutableName);
             var prompt = BuildEffectivePrompt(userPrompt);
-            var startInfo = CreateStartInfo(executable, prompt);
+            var startInfo = CreateStartInfo(executable, prompt, modelId);
 
             var channel = Channel.CreateUnbounded<GeminiStreamChunk>(new UnboundedChannelOptions
             {
@@ -126,12 +140,12 @@ public sealed class GeminiCliProvider : IChatProvider, IDisposable
         }
     }
 
-    private ProcessStartInfo CreateStartInfo(string executable, string prompt)
+    private ProcessStartInfo CreateStartInfo(string executable, string prompt, string modelId)
     {
         var args = new List<string>
         {
             "--output-format", "stream-json",
-            "--model", _options.ModelId
+            "--model", modelId
         };
         if (!string.IsNullOrWhiteSpace(_currentSessionId))
         {
@@ -328,6 +342,12 @@ public sealed class GeminiCliProvider : IChatProvider, IDisposable
                     ? errorProp.GetString() : "Неизвестная ошибка Gemini CLI.";
                 break;
         }
+    }
+
+    private string ResolveModelId(GeminiCliModelTier tier, string? overrideModelId)
+    {
+        if (!string.IsNullOrWhiteSpace(overrideModelId)) return overrideModelId.Trim();
+        return tier == GeminiCliModelTier.Pro ? _options.ProModelId : _options.FlashModelId;
     }
 
     private string BuildEffectivePrompt(string userPrompt)
