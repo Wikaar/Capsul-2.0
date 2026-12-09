@@ -38,6 +38,7 @@ public sealed class WindowsSpeechInputService : IDisposable
     private volatile bool _running;
     private long _captureStartedAt;
     private int _audioSignalState;
+    private long _lastWakePreviewAt;
 
     public event Action<string>? TextRecognized;
     public event Action<string>? StatusChanged;
@@ -224,9 +225,10 @@ public sealed class WindowsSpeechInputService : IDisposable
     private VoskRecognizer CreateRecognizer(bool wakeOnly)
     {
         var model = _model ?? throw new InvalidOperationException("Vosk model is not initialized.");
-        var recognizer = wakeOnly
-            ? new VoskRecognizer(model, TargetSampleRate, JsonSerializer.Serialize(GetWakePhraseAlternatives(_wakePhrase!, _cultureName)))
-            : new VoskRecognizer(model, TargetSampleRate);
+
+        // Keep one unrestricted recognizer running while waiting for the phrase. A phrase-only
+        // grammar misses the command when the user says it immediately after the wake word.
+        var recognizer = new VoskRecognizer(model, TargetSampleRate);
         recognizer.SetWords(true);
         return recognizer;
     }
@@ -277,19 +279,49 @@ public sealed class WindowsSpeechInputService : IDisposable
                 if (!_running || _recognizer is null) continue;
                 lock (_recognizerLock)
                 {
-                    if (!_recognizer.AcceptWaveform(pcm, pcm.Length)) continue;
-                    var text = ReadText(_recognizer.Result());
-                    if (text.Length == 0) continue;
-                    if (_wakeMode && !_awaitingCommand && IsWakePhrase(text))
+                    if (!_recognizer.AcceptWaveform(pcm, pcm.Length))
                     {
-                        _awaitingCommand = true;
-                        ReplaceRecognizer(wakeOnly: false);
-                        ArmCommandWindow();
-                        StatusChanged?.Invoke("WAKE WORD DETECTED · SPEAK YOUR COMMAND");
-                        WakeWordDetected?.Invoke();
+                        if (_wakeMode && !_awaitingCommand)
+                        {
+                            var partial = ReadText(_recognizer.PartialResult());
+                            if (partial.Length > 0 && IsWakePhrase(partial))
+                            {
+                                ActivateWakeWord();
+                            }
+                            else if (partial.Length > 0 &&
+                                     Environment.TickCount64 - Interlocked.Read(ref _lastWakePreviewAt) >= 500)
+                            {
+                                Interlocked.Exchange(ref _lastWakePreviewAt, Environment.TickCount64);
+                                StatusChanged?.Invoke($"WAKE HEARD · {partial}");
+                            }
+                        }
                         continue;
                     }
-                    if (_wakeMode && !_awaitingCommand) continue;
+
+                    var text = ReadText(_recognizer.Result());
+                    if (text.Length == 0) continue;
+
+                    if (_wakeMode && !_awaitingCommand)
+                    {
+                        if (!IsWakePhrase(text))
+                        {
+                            StatusChanged?.Invoke($"WAKE HEARD · {text}");
+                            continue;
+                        }
+
+                        ActivateWakeWord();
+                    }
+
+                    if (_wakeMode)
+                    {
+                        text = RemoveWakePhrase(text, _wakePhrase ?? "", _cultureName);
+                        if (text.Length == 0)
+                        {
+                            ArmCommandWindow();
+                            continue;
+                        }
+                    }
+
                     TextRecognized?.Invoke(text);
                     if (_wakeMode) ArmCommandWindow();
                 }
@@ -299,11 +331,26 @@ public sealed class WindowsSpeechInputService : IDisposable
         catch (Exception ex) { StatusChanged?.Invoke($"VOSK ERROR · {ex.Message}"); }
     }
 
-    private void ReplaceRecognizer(bool wakeOnly)
+    private void ActivateWakeWord()
     {
-        var previous = _recognizer;
-        _recognizer = CreateRecognizer(wakeOnly);
-        previous?.Dispose();
+        if (_awaitingCommand) return;
+        _awaitingCommand = true;
+        ArmCommandWindow();
+        StatusChanged?.Invoke("WAKE WORD DETECTED · SPEAK YOUR COMMAND");
+        WakeWordDetected?.Invoke();
+    }
+
+    public static string RemoveWakePhrase(string recognizedText, string wakePhrase, string? cultureName)
+    {
+        foreach (var phrase in GetWakePhraseAlternatives(wakePhrase, cultureName)
+                     .OrderByDescending(item => item.Length))
+        {
+            var index = recognizedText.IndexOf(phrase, StringComparison.OrdinalIgnoreCase);
+            if (index < 0) continue;
+            return (recognizedText[..index] + recognizedText[(index + phrase.Length)..])
+                .Trim(' ', ',', '.', '!', '?', ':', ';', '—', '-');
+        }
+        return recognizedText.Trim();
     }
 
     private bool IsWakePhrase(string text) =>
@@ -322,7 +369,7 @@ public sealed class WindowsSpeechInputService : IDisposable
             lock (_recognizerLock)
             {
                 _awaitingCommand = false;
-                ReplaceRecognizer(wakeOnly: true);
+                _recognizer?.Reset();
             }
             StatusChanged?.Invoke($"WAITING FOR WAKE WORD · {_wakePhrase}");
         }, CancellationToken.None, TaskContinuationOptions.ExecuteSynchronously, TaskScheduler.Default);
@@ -442,7 +489,10 @@ public sealed class WindowsSpeechInputService : IDisposable
     private static string ReadText(string json)
     {
         using var document = JsonDocument.Parse(json);
-        return document.RootElement.TryGetProperty("text", out var text) ? text.GetString()?.Trim() ?? "" : "";
+        var root = document.RootElement;
+        if (root.TryGetProperty("text", out var text)) return text.GetString()?.Trim() ?? "";
+        if (root.TryGetProperty("partial", out var partial)) return partial.GetString()?.Trim() ?? "";
+        return "";
     }
 
     private static string Normalize(string value) => string.Join(' ', value.Trim().ToLowerInvariant().Split(' ', StringSplitOptions.RemoveEmptyEntries));

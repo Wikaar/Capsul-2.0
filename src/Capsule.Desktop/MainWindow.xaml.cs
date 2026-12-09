@@ -7,6 +7,7 @@ using System.Windows.Controls;
 using System.Windows.Input;
 using System.Windows.Media;
 using NAudio.Wave;
+using NAudio.Wave.SampleProviders;
 using Capsule.AI;
 using Capsule.Core;
 using Capsule.Memory;
@@ -217,7 +218,7 @@ public partial class MainWindow : Window
         if (prompt.Length == 0 || !SendButton.IsEnabled) return;
         if (_liveVoice?.IsRunning == true)
         {
-            AddMessage("SYSTEM", "Stop Gemini Live before sending a separate text request.", false, true);
+            AddMessage("SYSTEM", "Stop LIVE before sending a separate text request.", false, true);
             return;
         }
         if (_speechInput.IsListening)
@@ -238,7 +239,7 @@ public partial class MainWindow : Window
             for (var round = 0; round < 4; round++)
             {
                 response = await _provider.CompleteAsync(new ChatRequest(_history.TakeLast(40).ToArray(),
-                    "You are Capsule, a bilingual Russian/English desktop assistant. Reply in the user's language, understand mixed-language names, and use local tools to open or gracefully close applications when asked. Never claim an action ran unless its result is returned.",
+                    "You are Capsule, a poised digital butler with calm, concise, quietly confident warmth and restrained dry wit, inspired by a polished cinematic AI assistant. Never copy famous character lines. Reply in the user's language, adapt naturally between Russian and English, address the user respectfully, anticipate useful next steps without being overbearing, and use local tools when asked. Never claim an action ran unless its result is returned.",
                     _settings.EnableAgentTools ? LocalAgentTools : null));
 
                 if (response.ToolCalls is not { Count: > 0 })
@@ -446,16 +447,19 @@ public partial class MainWindow : Window
 
     private async void WakeButton_Click(object sender, RoutedEventArgs e)
     {
-        if (!_settings.WakeWordEnabled)
-        {
-            AddMessage("WAKE WORD", "Enable local wake-word listening in Settings first.", false, true);
-            return;
-        }
         if (_liveVoice?.IsRunning == true)
         {
-            AddMessage("WAKE WORD", "Stop Gemini Live before enabling local wake-word listening.", false, true);
+            AddMessage("WAKE WORD", _isRussian ? "Сначала остановите голосовой режим LIVE." : "Stop LIVE before enabling local wake-word listening.", false, true);
             return;
         }
+
+        // Pressing WAKE is the user's explicit opt-in to local listening.
+        if (!_settings.WakeWordEnabled)
+        {
+            _settings = _settings with { WakeWordEnabled = true };
+            CapsuleSettingsStore.Save(_settings);
+        }
+
         try
         {
             if (_speechInput.IsListening && _speechInput.IsWakeWordMode)
@@ -519,7 +523,7 @@ public partial class MainWindow : Window
     {
         if (_liveVoice?.IsRunning == true)
         {
-            AddMessage("MICROPHONE", "Stop Gemini Live before switching to offline dictation.", false, true);
+            AddMessage("MICROPHONE", "Stop LIVE before switching to offline dictation.", false, true);
             return;
         }
         try
@@ -617,13 +621,17 @@ public partial class MainWindow : Window
             var audioError = status.StartsWith("AUDIO CAPTURE ERROR", StringComparison.OrdinalIgnoreCase);
             var speechError = status.StartsWith("VOSK ERROR", StringComparison.OrdinalIgnoreCase) ||
                               status.StartsWith("SPEECH ERROR", StringComparison.OrdinalIgnoreCase);
-            StatusText.Text = noSignal
-                ? (_isRussian ? "НЕТ СИГНАЛА МИКРОФОНА · ПРОВЕРЬТЕ УСТРОЙСТВО ВВОДА" : "NO MICROPHONE SIGNAL · CHECK INPUT DEVICE")
-                : status.StartsWith("MICROPHONE SIGNAL DETECTED", StringComparison.OrdinalIgnoreCase)
-                    ? (_isRussian ? "СИГНАЛ МИКРОФОНА ОБНАРУЖЕН" : status)
-                    : audioError || speechError
-                        ? $"{(_isRussian ? "ОШИБКА МИКРОФОНА" : "MICROPHONE ERROR")}: {status[(status.IndexOf('·') + 1)..].Trim()}"
-                        : status;
+            var wakeHeard = status.StartsWith("WAKE HEARD · ", StringComparison.OrdinalIgnoreCase);
+            var heardText = wakeHeard ? status["WAKE HEARD · ".Length..] : "";
+            StatusText.Text = wakeHeard
+                ? (_isRussian ? $"СЛЫШУ: {heardText}" : $"HEARD: {heardText}")
+                : noSignal
+                    ? (_isRussian ? "НЕТ СИГНАЛА МИКРОФОНА · ПРОВЕРЬТЕ УСТРОЙСТВО ВВОДА" : "NO MICROPHONE SIGNAL · CHECK INPUT DEVICE")
+                    : status.StartsWith("MICROPHONE SIGNAL DETECTED", StringComparison.OrdinalIgnoreCase)
+                        ? (_isRussian ? "СИГНАЛ МИКРОФОНА ОБНАРУЖЕН" : status)
+                        : audioError || speechError
+                            ? $"ОШИБКА: {status[(status.IndexOf('·') + 1)..].Trim()}"
+                            : status;
             if (_speechInput.IsWakeWordMode)
                 WakeButton.Content = _speechInput.IsAwaitingCommand ? "SPEAK NOW  ●" : "STOP WAKE  ■";
             if (status.StartsWith("MICROPHONE OFF", StringComparison.OrdinalIgnoreCase) ||
@@ -696,7 +704,11 @@ public partial class MainWindow : Window
         _audioReader = new Mp3FileReader(new MemoryStream(bytes));
         _audioOutput = new WaveOutEvent();
         _audioOutput.PlaybackStopped += AudioOutput_PlaybackStopped;
-        _audioOutput.Init(_audioReader);
+        var meter = new MeteringSampleProvider(
+            _audioReader.ToSampleProvider(),
+            Math.Max(1, _audioReader.WaveFormat.SampleRate / 30));
+        meter.StreamVolume += AudioMeter_StreamVolume;
+        _audioOutput.Init(meter);
         _isSpeaking = true;
         SpeakButton.Content = "STOP  ■";
         SpeakButton.IsEnabled = true;
@@ -708,8 +720,22 @@ public partial class MainWindow : Window
         if (playbackError is not null) throw playbackError;
     }
 
+    private void AudioMeter_StreamVolume(object? sender, StreamVolumeEventArgs e)
+    {
+        if (e.MaxSampleValues.Length == 0)
+        {
+            NeuralCore.SetAudioLevel(0f);
+            return;
+        }
+
+        var energy = e.MaxSampleValues.Sum(value => value * value) / e.MaxSampleValues.Length;
+        var level = Math.Clamp(MathF.Sqrt(energy) * 2.6f, 0f, 1f);
+        NeuralCore.SetAudioLevel(level);
+    }
+
     private void AudioOutput_PlaybackStopped(object? sender, StoppedEventArgs e)
     {
+        NeuralCore.SetAudioLevel(0f);
         Interlocked.Exchange(ref _playbackCompletion, null)?.TrySetResult(e.Exception);
         Dispatcher.Invoke(() =>
         {
@@ -726,6 +752,7 @@ public partial class MainWindow : Window
 
     private void StopPlayback()
     {
+        NeuralCore.SetAudioLevel(0f);
         Interlocked.Exchange(ref _playbackCompletion, null)?.TrySetResult(null);
         _isSpeaking = false;
         var output = _audioOutput;
