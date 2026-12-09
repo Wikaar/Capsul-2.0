@@ -66,7 +66,9 @@ public sealed class GeminiCliProvider : IChatProvider, IDisposable
     public async Task<ChatResponse> CompleteAsync(ChatRequest request, CancellationToken cancellationToken = default)
     {
         ThrowIfDisposed();
-        var prompt = BuildConversationPrompt(request);
+        var prompt = string.IsNullOrWhiteSpace(_currentSessionId)
+            ? BuildConversationPrompt(request)
+            : BuildLatestUserPrompt(request);
         var result = await SendMessageAsync(prompt, cancellationToken).ConfigureAwait(false);
         return new ChatResponse(result.Text, Name, result.ModelId);
     }
@@ -333,6 +335,15 @@ public sealed class GeminiCliProvider : IChatProvider, IDisposable
         if (string.IsNullOrWhiteSpace(_currentSessionId) && !string.IsNullOrWhiteSpace(_options.SystemInstruction))
             return $"{_options.SystemInstruction.Trim()}\n\n{userPrompt.Trim()}";
         return userPrompt.Trim();
+    }
+
+    private static string BuildLatestUserPrompt(ChatRequest request)
+    {
+        var latestUserMessage = request.Messages.LastOrDefault(
+            message => message.Role.Equals("user", StringComparison.OrdinalIgnoreCase));
+        if (latestUserMessage is null)
+            throw new InvalidOperationException("Gemini CLI requires at least one user message.");
+        return latestUserMessage.Content;
     }
 
     private static string BuildConversationPrompt(ChatRequest request)
