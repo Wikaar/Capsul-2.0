@@ -31,7 +31,7 @@ public sealed record GeminiCliOptions
         Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),
         "Wikaar", "Capsule", "GeminiCliSession");
     public string? SystemInstruction { get; init; }
-    public IReadOnlyList<string> ExtraArguments { get; init; } = Array.Empty<string>();
+    public IReadOnlyList<string> ExtraArguments { get; init; } = new[] { "--approval-mode", "plan" };
 }
 
 public sealed record GeminiStreamChunk(
