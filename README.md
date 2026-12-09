@@ -17,6 +17,7 @@ Fish Audio настраивается в **Настройки → Fish Audio**: 
 ## Implemented foundation
 - WPF desktop shell with a procedural Neural Core (520 particles, neural filaments, flow ribbons and orbital arcs).
 - OpenAI-compatible chat adapter for Ollama and hosted providers.
+- Gemini CLI chat provider with JSONL event parsing, resumable sessions and CLI-managed authentication (no Gemini API key).
 - Official Codex App Server integration as the primary hosted agent, using ChatGPT browser OAuth sign-in (no OpenAI API key).
 - Local JSON conversation persistence.
 - Fish Audio TTS synthesis wired to desktop MP3 playback (requires environment credentials).
