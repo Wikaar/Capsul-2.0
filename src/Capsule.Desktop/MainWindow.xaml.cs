@@ -283,7 +283,10 @@ public partial class MainWindow : Window
         if (IsGeminiCliProvider(name))
             return new GeminiCliProvider(new GeminiCliOptions
             {
-                ModelId = string.IsNullOrWhiteSpace(model) ? "gemini-2.5-flash" : model.Trim(),
+                FlashModelId = model.Contains("pro", StringComparison.OrdinalIgnoreCase) ? "gemini-2.5-flash" :
+                    string.IsNullOrWhiteSpace(model) ? "gemini-2.5-flash" : model.Trim(),
+                ProModelId = model.Contains("pro", StringComparison.OrdinalIgnoreCase) ? model.Trim() : "gemini-2.5-pro",
+                DefaultTier = model.Contains("pro", StringComparison.OrdinalIgnoreCase) ? GeminiCliModelTier.Pro : GeminiCliModelTier.Flash,
                 SystemInstruction = "You are Capsule, a poised digital butler. Reply in the user's language, be concise and helpful, and never claim an action was completed unless it actually was."
             });
 
