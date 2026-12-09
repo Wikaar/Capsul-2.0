@@ -69,13 +69,14 @@ public partial class MainWindow : Window
         foreach (var entry in _settings.VoiceDictionary) _voiceDictionary.Set(entry.Key, entry.Value);
         var name = Environment.GetEnvironmentVariable("CAPSULE_AI_PROVIDER") ?? _settings.ProviderName;
         var useCodex = name.Equals("Codex", StringComparison.OrdinalIgnoreCase);
-        var url = useCodex ? "http://127.0.0.1" : Environment.GetEnvironmentVariable("CAPSULE_AI_BASE_URL") ?? _settings.BaseUrl;
+        var useGemini = IsGeminiCliProvider(name);
+        var url = useCodex || useGemini ? "http://127.0.0.1" : Environment.GetEnvironmentVariable("CAPSULE_AI_BASE_URL") ?? _settings.BaseUrl;
         var model = useCodex ? "Codex App Server" : Environment.GetEnvironmentVariable("CAPSULE_AI_MODEL") ?? _settings.Model;
         var key = Environment.GetEnvironmentVariable("CAPSULE_AI_API_KEY") ?? "";
         _settings = _settings with { ProviderName = name, BaseUrl = url, Model = model };
-        _provider = useCodex ? new CodexAppServerProvider() : new OpenAiCompatibleProvider(name, url, model, key);
+        _provider = CreateProvider(name, url, model, key);
         ProviderHint.Text = useCodex ? "Provider: OpenAI Codex  •  ChatGPT sign-in" : $"Provider: {name}  •  {model}";
-        StatusText.Text = useCodex ? "CODEX / SIGN-IN REQUIRED" : "READY  /  LOCAL PROVIDER";
+        StatusText.Text = useCodex ? "CODEX / SIGN-IN REQUIRED" : useGemini ? "GEMINI CLI / READY" : "READY  /  LOCAL PROVIDER";
         StatusDot.Fill = new SolidColorBrush(Color.FromRgb(66, 217, 150));
         NeuralCore.SetState(AssistantState.Standby);
         SpeakButton.IsEnabled = HasFishAudioConfiguration();
@@ -142,22 +143,16 @@ public partial class MainWindow : Window
         foreach (var entry in _settings.VoiceDictionary) _voiceDictionary.Set(entry.Key, entry.Value);
         CapsuleSettingsStore.Save(_settings);
         var key = Environment.GetEnvironmentVariable("CAPSULE_AI_API_KEY") ?? "";
-        if (_settings.ProviderName.Equals("Codex", StringComparison.OrdinalIgnoreCase))
+        var previousProvider = _provider;
+        _provider = CreateProvider(_settings.ProviderName, _settings.BaseUrl, _settings.Model, key);
+        if (!ReferenceEquals(previousProvider, _provider))
         {
-            if (_provider is not CodexAppServerProvider)
-            {
-                (_provider as IDisposable)?.Dispose();
-                _provider = new CodexAppServerProvider();
-            }
-            ProviderHint.Text = "Provider: OpenAI Codex  •  ChatGPT sign-in";
+            if (previousProvider is CodexAppServerProvider oldCodex) _ = oldCodex.DisposeAsync();
+            else (previousProvider as IDisposable)?.Dispose();
         }
-        else
-        {
-            (_provider as IDisposable)?.Dispose();
-            if (_provider is CodexAppServerProvider oldCodex) _ = oldCodex.DisposeAsync();
-            _provider = new OpenAiCompatibleProvider(_settings.ProviderName, _settings.BaseUrl, _settings.Model, key);
-            ProviderHint.Text = $"Provider: {_settings.ProviderName}  •  {_settings.Model}";
-        }
+        ProviderHint.Text = _settings.ProviderName.Equals("Codex", StringComparison.OrdinalIgnoreCase)
+            ? "Provider: OpenAI Codex  •  ChatGPT sign-in"
+            : $"Provider: {_settings.ProviderName}  •  {_settings.Model}";
         StatusText.Text = "SETTINGS SAVED";
         StatusDot.Fill = new SolidColorBrush(Color.FromRgb(66, 217, 150));
         SpeakButton.IsEnabled = HasFishAudioConfiguration();
@@ -275,6 +270,25 @@ public partial class MainWindow : Window
     }
 
 
+
+    private static bool IsGeminiCliProvider(string name) =>
+        name.Equals("Gemini CLI", StringComparison.OrdinalIgnoreCase) ||
+        name.Equals("Gemini", StringComparison.OrdinalIgnoreCase);
+
+    private static IChatProvider CreateProvider(string name, string url, string model, string apiKey)
+    {
+        if (name.Equals("Codex", StringComparison.OrdinalIgnoreCase))
+            return new CodexAppServerProvider();
+
+        if (IsGeminiCliProvider(name))
+            return new GeminiCliProvider(new GeminiCliOptions
+            {
+                ModelId = string.IsNullOrWhiteSpace(model) ? "gemini-2.5-flash" : model.Trim(),
+                SystemInstruction = "You are Capsule, a poised digital butler. Reply in the user's language, be concise and helpful, and never claim an action was completed unless it actually was."
+            });
+
+        return new OpenAiCompatibleProvider(name, url, model, apiKey);
+    }
 
     private void RegisterAgentTools()
     {
