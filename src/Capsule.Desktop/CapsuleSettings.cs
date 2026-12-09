@@ -104,6 +104,11 @@ internal sealed class SettingsWindow : Window
         _endpoint = AddInput(root, current.BaseUrl);
         root.Children.Add(Label(T("Model", "Модель")));
         _model = AddInput(root, current.Model);
+        root.Children.Add(new TextBlock
+        {
+            Text = T("Gemini CLI: set provider name to 'Gemini CLI' and model to gemini-2.5-flash or gemini-2.5-pro. Sign in once by running 'gemini' in PowerShell.", "Gemini CLI: укажите провайдера 'Gemini CLI' и модель gemini-2.5-flash или gemini-2.5-pro. Для входа один раз запустите 'gemini' в PowerShell."),
+            TextWrapping = TextWrapping.Wrap, Opacity = 0.72, Margin = new Thickness(0, 4, 0, 8)
+        });
         _agentTools = new CheckBox
         {
             Content = T("Enable local agent tools", "Разрешить локальные инструменты агента"),
