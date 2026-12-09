@@ -2,6 +2,22 @@
 
 Capsule's default intelligence provider is Codex App Server. Codex CLI must be installed and signed in with ChatGPT; no Gemini or OpenAI API key is required. Select an OpenAI-compatible provider in **Settings** to use Ollama or another endpoint instead. The visible interface defaults to Russian and can be switched to English; this is separate from the RU/EN offline speech-recognition selector.
 
+## Gemini CLI
+
+Gemini CLI can be selected as a native Capsule chat provider without a Gemini API key. Install and authenticate the official CLI in PowerShell:
+
+```powershell
+npm install -g @google/gemini-cli
+gemini
+```
+
+Complete the sign-in flow in the terminal/browser, then open Capsule **Settings** and set:
+
+- Provider name: `Gemini CLI`
+- Model: `gemini-2.5-flash` for fast requests or `gemini-2.5-pro` for complex tasks
+
+Capsule launches Gemini CLI in an isolated working directory under `%LOCALAPPDATA%\\Wikaar\\Capsule\\GeminiCliSession`. The provider uses CLI JSONL output, captures diagnostics, supports cancellation, and resumes the CLI session for follow-up turns. Authentication and Google credentials remain managed by Gemini CLI. The Gemini CLI provider does not expose Capsule's OpenAI-compatible function-call contract; its own CLI capabilities and approval behavior are controlled by Gemini CLI.
+
 ## OpenAI-compatible endpoints
 
 The desktop app reads its default provider configuration from `%LOCALAPPDATA%\\Wikaar\\Capsule\\settings.json`. Open **SETTINGS** in the application to change provider name, endpoint and model. Environment variables override the saved values when present:
