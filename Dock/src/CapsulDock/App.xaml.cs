@@ -515,9 +515,34 @@ public partial class App : Application
 
     // ---------- трей ----------
 
+    private static Capsule.Desktop.MainWindow? _assistant;
+
+    private static void ShowAssistant()
+    {
+        try
+        {
+            if (_assistant is null)
+            {
+                var window = new Capsule.Desktop.MainWindow();
+                window.Closed += (_, _) => _assistant = null;
+                _assistant = window;
+                window.Show();
+            }
+            if (_assistant.WindowState == WindowState.Minimized)
+                _assistant.WindowState = WindowState.Normal;
+            _assistant.Activate();
+        }
+        catch (Exception ex)
+        {
+            Log.Error(ex);
+            MessageBox.Show("Не удалось открыть Neural Core. Проверьте журнал Capsul.", "Capsul 2.0");
+        }
+    }
+
     private static void CreateTray()
     {
         var menu = new WF.ContextMenuStrip();
+        menu.Items.Add("Neural Core · AI и голос", null, (_, _) => ShowAssistant());
         menu.Items.Add("Launchpad", null, (_, _) => ToggleLaunchpad());
         menu.Items.Add("Центр Капсулы", null, (_, _) => ShowSettings("control"));
         // микрофон помощника — выключить/включить из трея
