@@ -134,25 +134,14 @@ public partial class MainWindow : Window
     }
 
     private void SettingsButton_Click(object sender, RoutedEventArgs e)
-    {
-        if (OpenSettings != null) OpenSettings(sender == ProviderButton ? "chat" : "control");
-        else ShowPage(CreateChatSettings());
-    }
+        => OpenSettings?.Invoke(sender == ProviderButton ? "brains" : "control");
 
-    public FrameworkElement CreateChatSettings()
-    {
-        var editor = new ChatSettingsPage(_settings);
-        editor.Finished += async () =>
-        {
-            ShowChat();
-            if (editor.Result != null) await ApplyChatSettings(editor);
-        };
-        return editor;
-    }
+    /// <summary>Текущие настройки окна помощника (провайдер чата, языки диктовки, словарь).</summary>
+    public CapsuleSettings CurrentSettings => _settings;
 
-    private async Task ApplyChatSettings(ChatSettingsPage dialog)
+    /// <summary>Сохранить и применить настройки окна помощника. Вызывается со страниц «Центра Капсулы».</summary>
+    public async Task ApplySettingsAsync(CapsuleSettings next)
     {
-        if (dialog.Result == null) return;
         if (_speechInput.IsListening)
         {
             _codexLiveMode = false;
@@ -160,9 +149,8 @@ public partial class MainWindow : Window
             await StopLocalAudioAsync();
             MicButton.Content = _isRussian ? "Диктовка" : "Dictate";
         }
-        _settings = dialog.Result;
+        _settings = next;
         _isRussian = _settings.Language == "ru";
-        ApplyLocalization();
         _activeSpeechCulture = _settings.PrimarySpeechCulture;
         LanguageButton.Content = _activeSpeechCulture.StartsWith("ru", StringComparison.OrdinalIgnoreCase) ? "RU  /  EN" : "EN  /  RU";
         _voiceDictionary.Clear();
@@ -820,19 +808,20 @@ public partial class MainWindow : Window
 
     private async Task PlayFishAudioAsync(string text, bool waitForPlayback)
     {
+        var configured = CurrentFishAudio();
         var apiKey = Environment.GetEnvironmentVariable("FISH_AUDIO_API_KEY");
         var voiceId = Environment.GetEnvironmentVariable("FISH_AUDIO_VOICE_ID");
-        if (string.IsNullOrWhiteSpace(apiKey)) apiKey = _settings.FishAudioApiKey;
-        if (string.IsNullOrWhiteSpace(voiceId)) voiceId = _settings.FishAudioVoiceId;
+        if (string.IsNullOrWhiteSpace(apiKey)) apiKey = configured.ApiKey;
+        if (string.IsNullOrWhiteSpace(voiceId)) voiceId = configured.VoiceId;
         if (string.IsNullOrWhiteSpace(apiKey) || string.IsNullOrWhiteSpace(voiceId))
             throw new InvalidOperationException(_isRussian
-                ? "Укажите ключ и Voice ID Fish Audio в настройках."
-                : "Configure the Fish Audio API key and Voice ID in Settings.");
+                ? "Укажите ключ и ID голоса Fish Audio в Центре Капсулы, раздел «Голос»."
+                : "Configure the Fish Audio API key and Voice ID in Capsul Center → Voice.");
 
-        var fishModel = Environment.GetEnvironmentVariable("FISH_AUDIO_MODEL") ?? _settings.FishAudioModel;
-        var fishLatency = Environment.GetEnvironmentVariable("FISH_AUDIO_LATENCY") ?? _settings.FishAudioLatency;
+        var fishModel = Environment.GetEnvironmentVariable("FISH_AUDIO_MODEL") ?? configured.Model;
+        var fishLatency = Environment.GetEnvironmentVariable("FISH_AUDIO_LATENCY") ?? configured.Latency;
         var fishSpeed = double.TryParse(Environment.GetEnvironmentVariable("FISH_AUDIO_SPEED"),
-            NumberStyles.Float, CultureInfo.InvariantCulture, out var parsedSpeed) ? parsedSpeed : _settings.FishAudioSpeed;
+            NumberStyles.Float, CultureInfo.InvariantCulture, out var parsedSpeed) ? parsedSpeed : configured.Speed;
         using var voice = new FishAudioProvider(apiKey, voiceId, fishModel, fishLatency, fishSpeed);
         var bytes = await voice.SynthesizeAsync(text);
         StopPlayback();
@@ -933,8 +922,18 @@ public partial class MainWindow : Window
         DisposeAudio();
     }
 
+    /// <summary>
+    /// Голос Fish Audio: если окно живёт внутри Дока, ключ и голос берутся из его раздела «Голос»
+    /// (один ключ на всю программу), иначе — из собственных настроек окна.
+    /// </summary>
+    private FishAudioVoice CurrentFishAudio()
+        => FishAudio?.Invoke() ?? new FishAudioVoice(_settings.FishAudioApiKey, _settings.FishAudioVoiceId,
+            _settings.FishAudioModel, _settings.FishAudioLatency, _settings.FishAudioSpeed);
+
     private bool HasFishAudioConfiguration()
     {
+        // в Доке ключ меняется в другом разделе на лету — кнопку держим доступной, без ключа клик объяснит, где его задать
+        if (FishAudio != null) return true;
         if (!string.IsNullOrWhiteSpace(Environment.GetEnvironmentVariable("FISH_AUDIO_API_KEY")))
             return !string.IsNullOrWhiteSpace(Environment.GetEnvironmentVariable("FISH_AUDIO_VOICE_ID") ?? _settings.FishAudioVoiceId);
         return !string.IsNullOrWhiteSpace(_settings.FishAudioApiKeyProtected)

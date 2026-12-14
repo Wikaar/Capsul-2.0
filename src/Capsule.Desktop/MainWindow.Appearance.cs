@@ -56,6 +56,8 @@ public partial class MainWindow
     private void CloseWindow(object sender, RoutedEventArgs e) => Close();
 
     public Action<string>? OpenSettings { get; init; }
+    /// <summary>Голос Fish Audio хоста (раздел «Голос» Дока). Не задан — берётся из настроек окна.</summary>
+    public Func<FishAudioVoice?>? FishAudio { get; init; }
     public Action? OpenDashboard { get; init; }
     public Func<CancellationToken, Task<bool>>? WaitForName { get; init; }
     public Func<string>? AssistantName { get; init; }

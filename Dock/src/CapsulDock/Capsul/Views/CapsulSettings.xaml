@@ -417,6 +417,7 @@
             </StackPanel>
         </Border>
 
+        <StackPanel x:Name="Slot_brains"/>
     </StackPanel>
     <StackPanel x:Name="Pg_commands" Tag="commands" Visibility="Collapsed">
         <StackPanel x:Name="Slot_commands"/>

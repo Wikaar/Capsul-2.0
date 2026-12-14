@@ -59,7 +59,7 @@ internal sealed class Program : IDesktopSettingsStore
             WikarIsland.Services.Theme.Install(app.Resources);
             if (window.FindName("VoiceCommandButton") != null || window.FindName("WakeButton") != null)
                 throw new InvalidOperationException("Manual voice activation must not be exposed.");
-            var settings = new CenterWindow(window.CreateChatSettings);
+            var settings = new CenterWindow(window);
             window.ShowPage(settings);
             foreach (string key in new[] { "assistant", "voice", "brains", "commands", "memory", "music",
                          "notify", "look", "general", "dock", "caps", "widgets", "calendar", "devices", "plugins", "about" })
@@ -68,7 +68,7 @@ internal sealed class Program : IDesktopSettingsStore
                 if (WikarIsland.Views.CapsulSettings.Current?.Page(key)?.Visibility != Visibility.Visible)
                     throw new InvalidOperationException($"Missing settings page {key}");
             }
-            settings.Navigate("chat");
+            settings.Navigate("brains");
             window.UpdateLayout();
             if (!settings.IsVisible || Window.GetWindow(settings) != window || prompt.IsVisible ||
                 app.Windows.Count != 1 || settings.ActualWidth < 850)

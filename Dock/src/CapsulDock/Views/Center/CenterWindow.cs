@@ -27,10 +27,9 @@ public sealed partial class CenterWindow : UserControl
     private static readonly Section[] Sections =
     {
         new("control", "Управление", "Микрофон, сон, мозг, голос и быстрые действия", "", ""),
-        new("chat", "Чат и диктовка", "Провайдер диалога, распознавание речи и озвучивание ответов", "\uE8BD", "Капсула"),
-        new("assistant", "Помощник", "Имя и слово-активатор, пол, язык ввода, микрофон, разговор и перебивание", "", "Капсула"),
+        new("assistant", "Помощник", "Имя и слово-активатор, пол, язык ввода и диктовки, словарь, микрофон, разговор", "", "Капсула"),
         new("voice", "Голос", "Голос Капсулки, приглушение музыки, свой голос Fish Audio", "", "Капсула"),
-        new("brains", "Модели для команд", "Gemini Live, Claude, ChatGPT, Groq — кто отвечает и кто подменяет", "", "Капсула"),
+        new("brains", "Модели для команд", "Gemini Live, Claude, ChatGPT, Groq, текстовый чат — кто отвечает и кто подменяет", "", "Капсула"),
         new("commands", "Команды", "Встроенные команды, свои фразы и свои команды", "", "Капсула"),
         new("memory", "Память и обучение", "Что Капсулка помнит о вас", "", "Капсула"),
         new("music", "Музыка и видео", "Видео YouTube, плеер и музыкальные сервисы", "", "Капсула"),
@@ -73,7 +72,7 @@ public sealed partial class CenterWindow : UserControl
             if (window == null) return;
             if (_open == null || !_open.IsVisible)
             {
-                var page = new CenterWindow(window.CreateChatSettings);
+                var page = new CenterWindow(window);
                 page.BuildPages();
                 _open = page;
             }
@@ -89,16 +88,15 @@ public sealed partial class CenterWindow : UserControl
     /// <summary>Открыт ли Центр сейчас.</summary>
     public static bool IsOpen => _open != null;
 
-    private readonly Func<FrameworkElement> _editor;
+    private readonly Capsule.Desktop.MainWindow _assistant;
     private readonly Grid _pages = new();
-    private FrameworkElement? _chat;
 
-    internal CenterWindow(Func<FrameworkElement> editor)
+    internal CenterWindow(Capsule.Desktop.MainWindow assistant)
     {
         // цвета Капсулы (тёмная/светлая тема) кладутся в ресурсы при её запуске; если она ещё не запустилась — кладём сами
         if (!Application.Current.Resources.Contains("ThB_FF0B0B0E")) WikarIsland.Services.Theme.Install(Application.Current.Resources);
 
-        _editor = editor;
+        _assistant = assistant;
         FontFamily = (FontFamily)Application.Current.FindResource("UiFont");
         Foreground = UI.TextBrush;
         UseLayoutRounding = true;
@@ -317,6 +315,8 @@ public sealed partial class CenterWindow : UserControl
 
         Fill("control", b => BuildControlPage(b, capsul));
         if (capsul) Fill("assistant", b => AssistantSettings.FillAssistant(b, this));
+        Fill("assistant", b => ChatSettings.FillDictation(b, _assistant));
+        Fill("brains", b => ChatSettings.FillProvider(b, _assistant));
         Fill("commands", b => b.Add(new CommandsPage()));
         if (capsul) Fill("memory", BuildMemoryPage);
         Fill("music", b => BuildMusicPage(b, capsul));
@@ -396,16 +396,6 @@ public sealed partial class CenterWindow : UserControl
 
     private void ShowPage(string key)
     {
-        if (key == "chat" && _chat == null)
-        {
-            _chat = _editor();
-            _chat.Resources[typeof(TextBox)] = Application.Current.FindResource("SetBox");
-            _chat.Resources[typeof(PasswordBox)] = Application.Current.FindResource("SetPassword");
-            _chat.SetCurrentValue(BackgroundProperty, new SolidColorBrush(Color.FromRgb(14, 26, 48)));
-            _pages.Children.Add(_chat);
-        }
-        if (_chat != null) _chat.Visibility = key == "chat" ? Visibility.Visible : Visibility.Collapsed;
-        _capsul.Visibility = key == "chat" ? Visibility.Collapsed : Visibility.Visible;
         _current = key;
         Section s = Sections.First(x => x.Key == key);
         _title.Text = s.Title;

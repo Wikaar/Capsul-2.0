@@ -600,6 +600,7 @@ public partial class App : Application
                 {
                     ReadCard = ReadDesktopCard, WorkAreaForWindow = AssistantWorkArea,
                     ShowActivated = activate, OpenSettings = key => ShowSettings(key),
+                    FishAudio = DockFishAudio,
                     WaitForName = WaitForName, ResumeWake = ResumeWake,
                     IsWaiting = () => WikarIsland.App.Started && !WikarIsland.App.Settings.MicMuted &&
                         WikarIsland.App.Voice.State != WikarIsland.Services.VoiceState.Off,
@@ -635,6 +636,7 @@ public partial class App : Application
                     catch (Exception ex) { Log.DesktopError(ex); }
                 };
                 window.ApplyGlass(Config.GlassTransparency);
+                MigrateFishAudioKey(window.CurrentSettings);
                 _assistant = window;
                 window.Show();
             }
@@ -649,6 +651,40 @@ public partial class App : Application
             Log.Error(ex);
             MessageBox.Show("Не удалось открыть помощника. Проверьте журнал Capsul.", "Capsul 2.0");
             return null;
+        }
+    }
+
+    /// <summary>Голос Fish Audio для окна помощника — из раздела «Голос» (один ключ на всю программу).</summary>
+    private static Capsule.Desktop.FishAudioVoice? DockFishAudio()
+    {
+        if (!WikarIsland.App.Started) return null;
+        var s = WikarIsland.App.Settings;
+        return new Capsule.Desktop.FishAudioVoice(s.FishKey, WikarIsland.Services.FishAudioTts.VoiceId(s.FishVoiceId),
+            s.FishModel.Length > 0 ? s.FishModel : WikarIsland.Services.FishAudioTts.DefaultModel,
+            WikarIsland.Services.FishAudioTts.Latency);
+    }
+
+    /// <summary>
+    /// Раньше у окна помощника был свой ключ Fish Audio (раздел «Чат и диктовка»). Если в «Голосе» ключа нет,
+    /// а старый есть — переносим его один раз, чтобы озвучка не пропала.
+    /// </summary>
+    private static void MigrateFishAudioKey(Capsule.Desktop.CapsuleSettings old)
+    {
+        try
+        {
+            if (!WikarIsland.App.Started) return;
+            var s = WikarIsland.App.Settings;
+            if (s.FishKey.Length > 0 || old.FishAudioApiKeyProtected.Length == 0) return;
+            string key = old.FishAudioApiKey;
+            if (key.Length == 0) return;
+            s.FishKey = key;
+            if (s.FishVoiceId.Length == 0) s.FishVoiceId = old.FishAudioVoiceId;
+            if (s.FishModel.Length == 0) s.FishModel = old.FishAudioModel;
+            s.Save();
+        }
+        catch (Exception ex)
+        {
+            Log.Error(ex);
         }
     }
 
