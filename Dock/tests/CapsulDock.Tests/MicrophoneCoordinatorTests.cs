@@ -45,11 +45,11 @@ public sealed class MicrophoneCoordinatorTests
     public void FailedStartAllowsRetry()
     {
         var mic = new MicrophoneCoordinator();
-        Assert.Throws<InvalidOperationException>(() =>
+        Assert.Throws<InvalidOperationException>((Action)(() =>
         {
             using var attempt = mic.Acquire("Recorder");
             throw new InvalidOperationException();
-        });
+        }));
         using var retry = mic.Acquire("Gemini");
     }
 }

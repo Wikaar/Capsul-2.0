@@ -9,6 +9,7 @@ public sealed class GeminiLiveVoiceBridge : IAsyncDisposable
     private readonly WaveInEvent _microphone;
     private readonly WaveOutEvent _speaker = new();
     private readonly BufferedWaveProvider _playback;
+    private IDisposable? _lease;
     private bool _disposed;
     private bool _isOutputting;
 
@@ -49,6 +50,7 @@ public sealed class GeminiLiveVoiceBridge : IAsyncDisposable
             IsRunning = false;
             try { _microphone.StopRecording(); } catch { }
             try { _speaker.Stop(); } catch { }
+            Interlocked.Exchange(ref _lease, null)?.Dispose();
             StatusChanged?.Invoke("GEMINI LIVE · CONNECTION CLOSED");
         };
         _session.ResponseInterrupted += () =>
@@ -76,8 +78,29 @@ public sealed class GeminiLiveVoiceBridge : IAsyncDisposable
         ObjectDisposedException.ThrowIf(_disposed, this);
         if (IsRunning) return;
 
+        var lease = Capsule.Core.MicrophoneCoordinator.Shared.Acquire("Gemini Live");
+        _lease = lease;
+        try
+        {
+            await ConnectAndRecordAsync(apiKey, model, systemInstruction, enableTools, cancellationToken);
+        }
+        catch
+        {
+            try { _microphone.StopRecording(); } catch { }
+            try { _speaker.Stop(); } catch { }
+            Interlocked.CompareExchange(ref _lease, null, lease);
+            lease.Dispose();
+            throw;
+        }
+    }
+
+    private async Task ConnectAndRecordAsync(string apiKey, string model, string? systemInstruction, bool enableTools, CancellationToken cancellationToken)
+    {
         StatusChanged?.Invoke("CONNECTING TO GEMINI LIVE");
         await _session.ConnectAsync(apiKey, model, systemInstruction ?? "You are Capsule, a helpful desktop AI assistant. Reply in the user's language.", enableTools, cancellationToken);
+        cancellationToken.ThrowIfCancellationRequested();
+        ObjectDisposedException.ThrowIf(_disposed, this);
+        if (_lease == null) throw new OperationCanceledException();
         _speaker.Play();
         _microphone.StartRecording();
         IsRunning = true;
@@ -98,10 +121,11 @@ public sealed class GeminiLiveVoiceBridge : IAsyncDisposable
 
     public async Task StopAsync()
     {
-        if (!IsRunning) return;
+        if (_lease == null) return;
         IsRunning = false;
         try { _microphone.StopRecording(); } catch { }
         try { _speaker.Stop(); } catch { }
+        Interlocked.Exchange(ref _lease, null)?.Dispose();
         await _session.DisconnectAsync();
         StatusChanged?.Invoke("GEMINI LIVE · DISCONNECTED");
     }

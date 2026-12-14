@@ -44,7 +44,7 @@ public partial class MainWindow : Window
     private bool _codexLiveMode;
     private TaskCompletionSource<Exception?>? _playbackCompletion;
     private readonly ISystemMonitor _systemMonitor;
-    private readonly CancellationTokenSource _monitorLifetime = new();
+    private readonly CancellationTokenSource _windowLifetime = new();
     private readonly DispatcherTimer _monitorTimer = new() { Interval = TimeSpan.FromSeconds(3) };
     private bool _monitorCaptureInProgress;
     private bool _closed;
@@ -98,12 +98,15 @@ public partial class MainWindow : Window
     private async void MainWindow_Loaded(object sender, RoutedEventArgs e)
     {
         ApplyResponsiveLayout();
-        try { await _speechInput.InitializeAsync(_activeSpeechCulture); }
+        try { await _speechInput.InitializeAsync(_activeSpeechCulture, _windowLifetime.Token); }
+        catch (OperationCanceledException) when (_closed) { return; }
         catch (UnauthorizedAccessException ex) { AddMessage("MICROPHONE ERROR", ex.Message, false, true); }
         catch (Exception ex) { _logError(ex); AddMessage("SPEECH INITIALIZATION", ex.Message, false, true); }
         try
         {
+            if (_closed) return;
             var saved = await _store.LoadAsync();
+            if (_closed) return;
             _history.Clear();
             _history.AddRange(saved.TakeLast(40));
             foreach (var item in _history)
@@ -500,7 +503,7 @@ public partial class MainWindow : Window
         {
             _logError(ex);
             await StopGeminiAsync();
-            if (!_closed) StatusText.Text = "GEMINI LIVE · CONNECTION OR AUDIO ERROR";
+            if (!_closed) StatusText.Text = ex is MicrophoneBusyException ? ex.Message : "GEMINI LIVE · CONNECTION OR AUDIO ERROR";
         }
         finally
         {
@@ -536,7 +539,7 @@ public partial class MainWindow : Window
         {
             if (_speechInput.IsListening) await _speechInput.StopAsync();
             var culture = GetAvailableSpeechCulture();
-            await _speechInput.StartAsync(culture);
+            await _speechInput.StartAsync(culture, _windowLifetime.Token);
             _codexLiveMode = true;
             LiveButton.Content = "STOP LIVE  ■";
             NeuralCore.SetState(AssistantState.Listening);
@@ -581,7 +584,7 @@ public partial class MainWindow : Window
                 await _speechInput.StopAsync();
                 MicButton.Content = "MIC  ●";
             }
-            await _speechInput.StartWakeWordAsync(GetAvailableSpeechCulture(), _settings.WakeWordName);
+            await _speechInput.StartWakeWordAsync(GetAvailableSpeechCulture(), _settings.WakeWordName, _windowLifetime.Token);
             WakeButton.Content = "STOP WAKE  ■";
             MicButton.Content = "MIC  ●";
             NeuralCore.SetState(AssistantState.Listening);
@@ -648,7 +651,7 @@ public partial class MainWindow : Window
                 await _speechInput.StopAsync();
                 WakeButton.Content = "WAKE  ◉";
             }
-            await _speechInput.StartAsync(GetAvailableSpeechCulture());
+            await _speechInput.StartAsync(GetAvailableSpeechCulture(), _windowLifetime.Token);
             MicButton.Content = "STOP MIC  ■";
             WakeButton.Content = "WAKE  ◉";
             NeuralCore.SetState(AssistantState.Listening);
@@ -709,7 +712,7 @@ public partial class MainWindow : Window
                 string.Equals(previousResponse, _lastAssistantResponse, StringComparison.Ordinal)) return;
             await PlayFishAudioAsync(_lastAssistantResponse, waitForPlayback: true);
             if (!_codexLiveMode) return;
-            await _speechInput.StartAsync(GetAvailableSpeechCulture());
+            await _speechInput.StartAsync(GetAvailableSpeechCulture(), _windowLifetime.Token);
             NeuralCore.SetState(AssistantState.Listening);
         }
         catch (Exception ex)
@@ -889,8 +892,8 @@ public partial class MainWindow : Window
     private void MainWindow_Closed(object? sender, EventArgs e)
     {
         _closed = true;
-        _monitorLifetime.Cancel();
-        _monitorLifetime.Dispose();
+        _windowLifetime.Cancel();
+        _windowLifetime.Dispose();
         _monitorTimer.Tick -= MonitorTimer_Tick;
         _monitorTimer.Stop();
         _speechInput.TextRecognized -= SpeechInput_TextRecognized;
@@ -990,7 +993,7 @@ public partial class MainWindow : Window
         _monitorCaptureInProgress = true;
         try
         {
-            var snapshot = await _systemMonitor.CaptureAsync(_monitorLifetime.Token);
+            var snapshot = await _systemMonitor.CaptureAsync(_windowLifetime.Token);
             if (_closed) return;
             var cpu = snapshot.CpuPercent.HasValue ? $"{snapshot.CpuPercent.Value:0}%" : "--";
             var memory = snapshot.MemoryUsedBytes.HasValue && snapshot.MemoryTotalBytes is > 0

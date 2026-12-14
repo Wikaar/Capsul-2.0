@@ -95,6 +95,8 @@ public sealed class AudioRecorderService
 
     private void Record(AudioSourceKind source, string wavPath)
     {
+        using var microphone = source is AudioSourceKind.Microphone or AudioSourceKind.Both
+            ? Capsule.Core.MicrophoneCoordinator.Shared.Acquire("Dock Recorder") : null;
         var captures = new List<IWaveIn>();
         var mixer = new MixingSampleProvider(Target) { ReadFully = true };
 

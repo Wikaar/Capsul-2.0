@@ -25,6 +25,7 @@ public sealed class WindowsSpeechInputService : IDisposable
     private Model? _model;
     private string? _loadedModelCulture;
     private VoskRecognizer? _recognizer;
+    private IDisposable? _microphone;
     private WasapiCapture? _capture;
     private Channel<byte[]>? _audioQueue;
     private Task? _consumer;
@@ -55,6 +56,7 @@ public sealed class WindowsSpeechInputService : IDisposable
         await _lifecycle.WaitAsync(cancellationToken);
         try
         {
+            ObjectDisposedException.ThrowIf(_disposed, this);
             var requestedCulture = ResolveCulture(cultureName ?? _cultureName);
             if (_running && !_cultureName.Equals(requestedCulture, StringComparison.OrdinalIgnoreCase))
                 throw new InvalidOperationException("Stop microphone capture before changing the Vosk language.");
@@ -118,9 +120,13 @@ public sealed class WindowsSpeechInputService : IDisposable
         await _lifecycle.WaitAsync(cancellationToken);
         try
         {
+            ObjectDisposedException.ThrowIf(_disposed, this);
             if (_running) return;
             _cultureName = ResolveCulture(cultureName ?? _cultureName);
             await EnsureModelAsync(_cultureName, cancellationToken);
+            ObjectDisposedException.ThrowIf(_disposed, this);
+            cancellationToken.ThrowIfCancellationRequested();
+            _microphone = Capsule.Core.MicrophoneCoordinator.Shared.Acquire("Desktop Vosk");
             _wakeMode = wakePhrase is not null;
             _wakePhrase = wakePhrase;
             _awaitingCommand = false;
@@ -151,15 +157,11 @@ public sealed class WindowsSpeechInputService : IDisposable
             {
                 throw new UnauthorizedAccessException("Capsule cannot access the microphone. Allow microphone access for desktop apps in Windows Privacy settings.", ex);
             }
-            catch
-            {
-                await CleanupCaptureAsync();
-                throw;
-            }
         }
         catch
         {
-            if (!_running) await CleanupCaptureAsync();
+            _running = false;
+            await CleanupCaptureAsync();
             throw;
         }
         finally { _lifecycle.Release(); }
@@ -180,7 +182,14 @@ public sealed class WindowsSpeechInputService : IDisposable
             throw new DirectoryNotFoundException($"Vosk model folder was not found: {modelPath}");
 
         StatusChanged?.Invoke($"LOADING VOSK MODEL · {cultureName}");
-        _model = await Task.Run(() => new Model(modelPath), cancellationToken);
+        var loaded = await Task.Run(() => new Model(modelPath), cancellationToken);
+        if (_disposed || cancellationToken.IsCancellationRequested)
+        {
+            loaded.Dispose();
+            cancellationToken.ThrowIfCancellationRequested();
+            throw new ObjectDisposedException(nameof(WindowsSpeechInputService));
+        }
+        _model = loaded;
         _loadedModelCulture = cultureName;
         _cultureName = cultureName;
     }
@@ -383,25 +392,34 @@ public sealed class WindowsSpeechInputService : IDisposable
         {
             if (!_running && _capture is null) return;
             _running = false;
-            _commandWindow?.Cancel();
-            _commandWindow?.Dispose();
-            _commandWindow = null;
             await CleanupCaptureAsync();
             StatusChanged?.Invoke("MICROPHONE OFF");
         }
         finally { _lifecycle.Release(); }
     }
 
+    private void ReleaseDevice()
+    {
+        var capture = _capture;
+        _capture = null;
+        try
+        {
+            if (capture == null) return;
+            capture.DataAvailable -= OnDataAvailable;
+            capture.RecordingStopped -= OnRecordingStopped;
+            try { capture.StopRecording(); }
+            finally { capture.Dispose(); }
+        }
+        catch (Exception ex) { StatusChanged?.Invoke($"AUDIO RELEASE ERROR · {ex.GetType().Name}"); }
+        finally { Interlocked.Exchange(ref _microphone, null)?.Dispose(); }
+    }
+
     private async Task CleanupCaptureAsync()
     {
-        if (_capture is not null)
-        {
-            _capture.DataAvailable -= OnDataAvailable;
-            _capture.RecordingStopped -= OnRecordingStopped;
-            try { _capture.StopRecording(); } catch (InvalidOperationException) { }
-            _capture.Dispose();
-            _capture = null;
-        }
+        ReleaseDevice();
+        _commandWindow?.Cancel();
+        _commandWindow?.Dispose();
+        _commandWindow = null;
         _audioQueue?.Writer.TryComplete();
         if (_consumer is not null)
         {
@@ -415,12 +433,18 @@ public sealed class WindowsSpeechInputService : IDisposable
         _recognizer = null;
     }
 
-    private void OnRecordingStopped(object? sender, StoppedEventArgs args)
+    private async void OnRecordingStopped(object? sender, StoppedEventArgs args)
     {
-        if (args.Exception is null) return;
-        _running = false;
-        _audioQueue?.Writer.TryComplete();
-        StatusChanged?.Invoke($"AUDIO CAPTURE ERROR · {args.Exception.Message}");
+        await _lifecycle.WaitAsync();
+        try
+        {
+            if (_disposed || !ReferenceEquals(sender, _capture)) return;
+            _running = false;
+            await CleanupCaptureAsync();
+            StatusChanged?.Invoke(args.Exception is null ? "MICROPHONE OFF" : "AUDIO CAPTURE ERROR");
+        }
+        catch (Exception ex) { StatusChanged?.Invoke($"AUDIO ERROR · {ex.GetType().Name}"); }
+        finally { _lifecycle.Release(); }
     }
 
     private static byte[] ConvertToPcm16Mono(byte[] input, int bytesRecorded, WaveFormat format)
@@ -508,14 +532,7 @@ public sealed class WindowsSpeechInputService : IDisposable
         _commandWindow?.Cancel();
         _commandWindow?.Dispose();
         _commandWindow = null;
-        if (_capture is not null)
-        {
-            _capture.DataAvailable -= OnDataAvailable;
-            _capture.RecordingStopped -= OnRecordingStopped;
-            try { _capture.StopRecording(); } catch { }
-            _capture.Dispose();
-            _capture = null;
-        }
+        ReleaseDevice();
         _audioQueue?.Writer.TryComplete();
         var consumer = _consumer;
         try { consumer?.GetAwaiter().GetResult(); } catch { }

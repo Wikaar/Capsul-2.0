@@ -57,7 +57,10 @@ public sealed partial class VoiceService : IDisposable
     private bool _greeted;           // на это обращение уже ответили «Слушаю, сэр»
     private volatile bool _greeting; // Капсулка отвечает на имя — микрофон не отправляем в Gemini
     private DateTime _liveLoudAt;    // когда в живом режиме последний раз звучал голос в микрофоне
-    private bool _starting;
+    private volatile bool _starting;
+    private readonly object _deviceGate = new();
+    private IDisposable? _microphone;
+    private int _generation;
     private string? _deviceId;       // какой микрофон открыт
     private volatile bool _lost;     // Windows отключила микрофон (0x88890004 и т. п.)
     private int _reconnecting;
@@ -150,6 +153,7 @@ public sealed partial class VoiceService : IDisposable
             Changed?.Invoke();
             return;
         }
+        int generation = Interlocked.Increment(ref _generation);
         _starting = true;
         Problem = null;
         Text = "";
@@ -161,24 +165,32 @@ public sealed partial class VoiceService : IDisposable
             {
                 Vosk.Vosk.SetLogLevel(-1);
                 string path = ModelPath;
-                if (_model != null && _modelPathLoaded != path)
+                Model? loaded = _model == null || _modelPathLoaded != path ? new Model(path) : null;
+                lock (_deviceGate)
                 {
-                    _model.Dispose(); // язык поменяли — модель другого языка
-                    _model = null;
+                    if (generation != _generation)
+                    {
+                        loaded?.Dispose();
+                        return;
+                    }
+                    if (loaded != null)
+                    {
+                        _model?.Dispose();
+                        _model = loaded;
+                        _modelPathLoaded = path;
+                    }
+                    _microphone = Capsule.Core.MicrophoneCoordinator.Shared.Acquire("Dock Voice");
+                    lock (_lock)
+                    {
+                        _recognizer = new VoskRecognizer(_model!, SampleRate);
+                        _stopRecognizer = new VoskRecognizer(_model!, SampleRate);
+                    }
+                    OpenMicrophone();
+                    Set(VoiceState.Waiting, "");
+                    if (App.Settings.VoiceGreet) _ui.BeginInvoke(() => App.Speech.PrecacheButler());
+                    _watch?.Dispose();
+                    _watch = new System.Threading.Timer(_ => WatchMicrophone(), null, 3000, 3000);
                 }
-                _model ??= new Model(path); // 1–2 секунды
-                _modelPathLoaded = path;
-                lock (_lock)
-                {
-                    _recognizer = new VoskRecognizer(_model, SampleRate);
-                    _stopRecognizer = new VoskRecognizer(_model, SampleRate);
-                }
-                OpenMicrophone();
-                Set(VoiceState.Waiting, "");
-                // фразы дворецкого озвучиваем заранее — на «Капсулка» ответ из кэша звучит мгновенно
-                if (App.Settings.VoiceGreet) _ui.BeginInvoke(() => App.Speech.PrecacheButler());
-                _watch?.Dispose();
-                _watch = new System.Threading.Timer(_ => WatchMicrophone(), null, 3000, 3000);
             }
             catch (Exception ex)
             {
@@ -186,8 +198,7 @@ public sealed partial class VoiceService : IDisposable
                 Problem = ex is DllNotFoundException
                     ? "Не загрузился движок распознавания (libvosk.dll). Поставь свежую сборку целиком."
                     : "Микрофон или распознавание не запустились: " + ex.Message;
-                CloseMicrophone();
-                Set(VoiceState.Off, "");
+                Stop();
             }
             finally
             {
@@ -198,10 +209,16 @@ public sealed partial class VoiceService : IDisposable
 
     public void Stop()
     {
+        Interlocked.Increment(ref _generation);
         EndLive(silent: true);
-        _watch?.Dispose();
-        _watch = null;
-        CloseMicrophone();
+        lock (_deviceGate)
+        {
+            _watch?.Dispose();
+            _watch = null;
+            CloseMicrophone();
+            _microphone?.Dispose();
+            _microphone = null;
+        }
         lock (_lock)
         {
             _recognizer?.Dispose();
@@ -292,11 +309,22 @@ public sealed partial class VoiceService : IDisposable
 
     private void OpenMicrophone()
     {
+        lock (_deviceGate)
+        {
+            if (_microphone == null) return;
+            try { OpenDevice(); }
+            catch { CloseMicrophone(); throw; }
+        }
+    }
+
+    private void OpenDevice()
+    {
         CloseMicrophone();
         if (App.Settings.EchoCancel && OpenEchoCancelled()) return;
         _echoCancelled = false;
         MMDevice device = WasapiCapture.GetDefaultCaptureDevice(); // микрофон по умолчанию
         var capture = new WasapiCapture(device);
+        _capture = capture;
         var buffer = new BufferedWaveProvider(capture.WaveFormat)
         {
             DiscardOnBufferOverflow = true,
@@ -324,7 +352,6 @@ public sealed partial class VoiceService : IDisposable
             _ui.BeginInvoke(() => Changed?.Invoke());
         };
 
-        _capture = capture;
         _buffer = buffer;
         _pipeline = sp;
         _deviceId = device.ID;
