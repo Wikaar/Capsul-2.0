@@ -13,7 +13,7 @@ namespace CapsulDock.Views;
 public sealed class DockIcon : StackPanel
 {
     private readonly Border _box = new();
-    private readonly Ellipse _dot;
+    private readonly Rectangle _dot;
     private readonly TranslateTransform _lift = new();
     private readonly double _base;
     private double _scale = 1;
@@ -37,12 +37,14 @@ public sealed class DockIcon : StackPanel
         _box.RenderTransform = _lift;
         Children.Add(_box);
 
-        _dot = new Ellipse
+        _dot = new Rectangle
         {
-            Width = 4,
+            RadiusX = 2,
+            RadiusY = 2,
+            Width = Math.Max(9, baseSize * .24),
             Height = 4,
             Margin = new Thickness(0, 2, 0, 2),
-            Fill = new SolidColorBrush(Color.FromArgb(230, 255, 255, 255)),
+            Fill = new LinearGradientBrush(Color.FromRgb(68, 238, 255), Color.FromRgb(172, 151, 255), 0),
             Opacity = 0,
             HorizontalAlignment = HorizontalAlignment.Center,
         };
@@ -144,6 +146,7 @@ public sealed class DockIcon : StackPanel
     /// <summary>Прыжок значка — программа запускается (как в macOS).</summary>
     public void Bounce()
     {
+        if (!SystemParameters.ClientAreaAnimation) return;
         var anim = new DoubleAnimationUsingKeyFrames { Duration = TimeSpan.FromMilliseconds(1100) };
         double h = -_base * 0.38;
         anim.KeyFrames.Add(new EasingDoubleKeyFrame(h, KeyTime.FromPercent(0.18), new QuadraticEase { EasingMode = EasingMode.EaseOut }));

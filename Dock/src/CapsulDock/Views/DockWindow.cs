@@ -67,9 +67,12 @@ public sealed class DockWindow : Window
         FontFamily = (FontFamily)Application.Current.Resources["UiFont"];
 
         _shelf.VerticalAlignment = VerticalAlignment.Bottom;
-        _shelf.Background = (Brush)Application.Current.Resources["GlassBrush"];
-        _shelf.BorderBrush = (Brush)Application.Current.Resources["GlassBorderBrush"];
-        _shelf.BorderThickness = new Thickness(1);
+        _shelf.Child = new Border
+        {
+            IsHitTestVisible = false,
+            BorderThickness = new Thickness(0, 1, 0, 0),
+            BorderBrush = new SolidColorBrush(Color.FromArgb(45, 217, 246, 255))
+        };
         // почти прозрачный фон: курсор в щели между увеличенными значками не «проваливается» сквозь док
         _host.Background = new SolidColorBrush(Color.FromArgb(1, 0, 0, 0));
         _host.Children.Add(_shelf);
@@ -119,6 +122,8 @@ public sealed class DockWindow : Window
         Closed += (_, _) =>
         {
             App.TasksChanged -= OnTasksChanged;
+            CompositionTarget.Rendering -= OnRendering;
+            _animating = false;
             _watch.Stop();
             foreach (WidgetTile w in _widgets) w.Detach();
             ReleaseAppBar();
@@ -144,6 +149,9 @@ public sealed class DockWindow : Window
     // ---------- состав дока ----------
 
     /// <summary>Пересобрать док по настройкам (после изменения ярлыков или виджетов).</summary>
+    internal void RefreshGlass() => Capsule.Neural.GlassSurface.Apply(
+        _shelf, App.Config.GlassTransparency, shelf: true, unlocked: App.Config.DockUnlocked);
+
     public void Rebuild()
     {
         foreach (WidgetTile w in _widgets) w.Detach();
@@ -156,9 +164,10 @@ public sealed class DockWindow : Window
 
         _items.Margin = new Thickness(Pad, 0, Pad, Pad);
         _shelf.Height = Base + DotArea + Pad * 2;
-        _shelf.CornerRadius = new CornerRadius(Math.Min(24, Base * 0.42));
+        _shelf.CornerRadius = new CornerRadius(Math.Min(29, Base * 0.48));
+        ((Border)_shelf.Child).CornerRadius = _shelf.CornerRadius;
         // откреплённая панель — подсвеченная рамка и курсор «переместить»
-        _shelf.BorderBrush = (Brush)Application.Current.Resources[App.Config.DockUnlocked ? "AccentBrush" : "GlassBorderBrush"];
+        RefreshGlass();
         _shelf.BorderThickness = new Thickness(App.Config.DockUnlocked ? 2 : 1);
         _host.Cursor = App.Config.DockUnlocked ? Cursors.SizeAll : null;
 
@@ -357,7 +366,7 @@ public sealed class DockWindow : Window
 
     private void StartAnimation()
     {
-        if (_animating) return;
+        if (_animating || !IsLoaded) return;
         _animating = true;
         CompositionTarget.Rendering += OnRendering;
     }
@@ -377,12 +386,12 @@ public sealed class DockWindow : Window
                 double t = Math.Min(Math.Abs(mouseX - center) / range, 1);
                 target = 1 + (MaxScale - 1) * (Math.Cos(t * Math.PI) + 1) / 2;
             }
-            double next = icon.Scale + (target - icon.Scale) * 0.3;
+            double next = SystemParameters.ClientAreaAnimation ? icon.Scale + (target - icon.Scale) * 0.28 : target;
             if (Math.Abs(target - next) < 0.003) next = target;
             else settled = false;
             if (next != icon.Scale) icon.Scale = next;
         }
-        if (settled && !over)
+        if (settled)
         {
             CompositionTarget.Rendering -= OnRendering;
             _animating = false;

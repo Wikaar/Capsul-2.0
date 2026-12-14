@@ -7,6 +7,9 @@ using System.Windows.Media;
 using System.Windows.Media.Animation;
 using System.Windows.Shapes;
 using Capsule.Core;
+using Capsule.Neural;
+using System.Windows.Shell;
+using System.Windows.Threading;
 
 namespace Capsule.Desktop;
 
@@ -20,16 +23,30 @@ public partial class MainWindow
     [DllImport("dwmapi.dll")]
     private static extern int DwmSetWindowAttribute(IntPtr hwnd, int attribute, ref int value, int size);
 
+    private int _transparency = GlassSurface.DefaultTransparency;
+    public Func<IntPtr, Rect>? WorkAreaForWindow { get; init; }
+
+    public void ApplyGlass(int transparency)
+    {
+        _transparency = Math.Clamp(transparency, 0, GlassSurface.MaxTransparency);
+        GlassSurface.Apply(GlassPanel, _transparency, shelf: false);
+    }
+
     protected override void OnSourceInitialized(EventArgs e)
     {
         base.OnSourceInitialized(e);
+        ApplyGlass(_transparency);
         if (!OperatingSystem.IsWindowsVersionAtLeast(10, 0, 22621) || SystemParameters.HighContrast) return;
-        var helper = new WindowInteropHelper(this);
-        int dark = 1, mica = 2;
-        DwmSetWindowAttribute(helper.Handle, 20, ref dark, sizeof(int));
-        if (DwmSetWindowAttribute(helper.Handle, 38, ref mica, sizeof(int)) == 0 &&
-            HwndSource.FromHwnd(helper.Handle)?.CompositionTarget is { } target)
+        var handle = new WindowInteropHelper(this).Handle;
+        int dark = 1, acrylic = 3;
+        DwmSetWindowAttribute(handle, 20, ref dark, sizeof(int));
+        if (DwmSetWindowAttribute(handle, 38, ref acrylic, sizeof(int)) == 0 &&
+            HwndSource.FromHwnd(handle)?.CompositionTarget is { } target)
         {
+            var chrome = WindowChrome.GetWindowChrome(this);
+            var glass = (WindowChrome)chrome.Clone();
+            glass.GlassFrameThickness = new Thickness(-1);
+            WindowChrome.SetWindowChrome(this, glass);
             target.BackgroundColor = Colors.Transparent;
             Background = Brushes.Transparent;
         }
@@ -44,25 +61,69 @@ public partial class MainWindow
         MoreButton.Content = Tools.IsVisible ? "\uE738" : "\uE710";
     }
 
-    private void ChangeMode(object sender, RoutedEventArgs e) => ShowMode(_compact != true);
+    private bool? _targetMode;
+    private readonly DispatcherTimer _transition = new(DispatcherPriority.Render)
+        { Interval = TimeSpan.FromMilliseconds(16) };
+    public bool IsTransitioning => _transition.IsEnabled;
+    private Rect _startBounds, _endBounds;
+    private long _startedAt;
+
+    private void ChangeMode(object sender, RoutedEventArgs e) => ShowMode((_targetMode ?? _compact) != true);
 
     public void ShowMode(bool compact)
     {
         if (WindowState != WindowState.Normal) WindowState = WindowState.Normal;
-        if (_compact == compact) return;
-        if (compact && ActualWidth >= 900) _expanded = new Size(ActualWidth, ActualHeight);
-        var work = SystemParameters.WorkArea;
+        if ((_targetMode ?? _compact) == compact) return;
+        if (compact && !_transition.IsEnabled && ActualWidth >= 900)
+            _expanded = new Size(ActualWidth, ActualHeight);
+
+        var work = IsLoaded && WorkAreaForWindow != null
+            ? WorkAreaForWindow(new WindowInteropHelper(this).Handle) : SystemParameters.WorkArea;
         double width = Math.Min(compact ? 600 : _expanded.Width, work.Width);
         double height = Math.Min(compact ? 500 : _expanded.Height, work.Height);
-        if (IsLoaded && work.Contains(new Point(Left + ActualWidth / 2, Top + ActualHeight / 2)))
-        {
-            Left = Math.Clamp(Left + (ActualWidth - width) / 2, work.Left, work.Right - width);
-            Top = Math.Clamp(Top + ActualHeight - height, work.Top, work.Bottom - height);
-        }
-        Width = width;
-        Height = height;
         Tools.Visibility = compact ? Visibility.Visible : Visibility.Collapsed;
         MoreButton.Content = compact ? "\uE738" : "\uE710";
+        if (!IsLoaded)
+        {
+            Width = width;
+            Height = height;
+            return;
+        }
+
+        _startBounds = new Rect(Left, Top, ActualWidth, ActualHeight);
+        _endBounds = new Rect(
+            Math.Clamp(Left + (ActualWidth - width) / 2, work.Left, work.Right - width),
+            Math.Clamp(Top + ActualHeight - height, work.Top, work.Bottom - height), width, height);
+        _targetMode = compact;
+        _startedAt = Environment.TickCount64;
+        if (SystemParameters.ClientAreaAnimation) _transition.Start();
+        else UpdateBounds(1);
+    }
+
+    private void TransitionTick(object? sender, EventArgs e)
+    {
+        if (WindowState != WindowState.Normal || _closed)
+        {
+            _transition.Stop();
+            _targetMode = null;
+            return;
+        }
+        double t = Math.Clamp((Environment.TickCount64 - _startedAt) / 220d, 0, 1);
+        UpdateBounds(1 - Math.Pow(1 - t, 3));
+    }
+
+    private void UpdateBounds(double progress)
+    {
+        double Lerp(double a, double b) => a + (b - a) * progress;
+        Width = Lerp(_startBounds.Width, _endBounds.Width);
+        Height = Lerp(_startBounds.Height, _endBounds.Height);
+        Left = Lerp(_startBounds.Left, _endBounds.Left);
+        Top = Lerp(_startBounds.Top, _endBounds.Top);
+        if (progress >= 1)
+        {
+            _transition.Stop();
+            _targetMode = null;
+        }
     }
 
     private void ApplyResponsiveLayout()
@@ -78,7 +139,17 @@ public partial class MainWindow
         ModeButton.Content = small ? "\uE740" : "\uE73F";
         LocalizeChrome();
         if (SystemParameters.ClientAreaAnimation)
-            WorkspaceGrid.BeginAnimation(OpacityProperty, new DoubleAnimation(0.35, 1, TimeSpan.FromMilliseconds(180)));
+        {
+            var span = TimeSpan.FromMilliseconds(180);
+            var shift = new TranslateTransform();
+            WorkspaceGrid.RenderTransform = shift;
+            shift.BeginAnimation(TranslateTransform.YProperty, new DoubleAnimation(12, 0, span)
+            {
+                EasingFunction = new CubicEase { EasingMode = EasingMode.EaseOut },
+                FillBehavior = FillBehavior.Stop
+            });
+            WorkspaceGrid.BeginAnimation(OpacityProperty, new DoubleAnimation(.55, 1, span) { FillBehavior = FillBehavior.Stop });
+        }
     }
 
     private void LocalizeChrome()

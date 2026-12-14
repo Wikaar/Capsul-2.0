@@ -60,6 +60,15 @@ internal static partial class DockSettings
     /// <summary>«Док и панель»: значки, мониторы, положение, поведение, стопки, поиск, обзор окон, быстрый просмотр, раскладки.</summary>
     public static void FillDock(Blocks b)
     {
+        b.Section("Оформление");
+        b.Add(SliderRow("Прозрачность панели и окна ИИ", 0, Capsule.Neural.GlassSurface.MaxTransparency,
+            C.GlassTransparency, v => $"{v:0}%", v =>
+            {
+                C.GlassTransparency = (int)Math.Round(v);
+                App.RefreshGlass();
+                C.Save();
+            }));
+        b.Add(Hint("0% — сплошной фон. Размытие окна зависит от версии Windows и системных эффектов прозрачности."));
         b.Section("Значки");
         b.Add(SliderRow("Размер", 32, 80, C.IconSize, v => $"{v:0} px", v =>
         {

@@ -362,6 +362,12 @@ public partial class App : Application
         return ok;
     }
 
+    internal static void RefreshGlass()
+    {
+        foreach (var dock in Docks) dock.RefreshGlass();
+        _assistant?.ApplyGlass(Config.GlassTransparency);
+    }
+
     public static void RebuildDocks()
     {
         foreach (DockWindow d in Docks) d.Rebuild();
@@ -536,6 +542,15 @@ public partial class App : Application
 
     internal static readonly Capsule.Core.AssistantStateService AssistantState = new();
 
+    private static Rect AssistantWorkArea(IntPtr handle)
+    {
+        var monitor = Native.MonitorFromWindow(handle, 2);
+        var screen = Monitors.All().FirstOrDefault(m => m.Handle == monitor) ?? Monitors.UnderCursor();
+        var bounds = screen.Work;
+        double scale = screen.Scale;
+        return new Rect(bounds.Left / scale, bounds.Top / scale, bounds.Width / scale, bounds.Height / scale);
+    }
+
     private static void ShowAssistant() => OpenAssistant(false);
 
     internal static void OpenAssistant(bool compact)
@@ -546,7 +561,7 @@ public partial class App : Application
             {
                 var window = new Capsule.Desktop.MainWindow(new Capsule.Monitor.SharedSystemMonitor(
                     ReadHostStats, Capsule.Monitor.SharedSystemMonitor.ReadNvidiaAsync), new DesktopSettingsStore(), Log.DesktopError)
-                { ReadCard = ReadDesktopCard };
+                { ReadCard = ReadDesktopCard, WorkAreaForWindow = AssistantWorkArea };
                 window.ResponseReady += russian =>
                 {
                     if (!WikarIsland.App.Started) return;
@@ -572,6 +587,7 @@ public partial class App : Application
                     try { await window.StartServicesAsync(); }
                     catch (Exception ex) { Log.DesktopError(ex); }
                 };
+                window.ApplyGlass(Config.GlassTransparency);
                 _assistant = window;
                 if (compact) window.ShowMode(true);
                 window.Show();

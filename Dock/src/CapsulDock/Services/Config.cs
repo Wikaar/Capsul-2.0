@@ -71,6 +71,7 @@ public sealed class DockConfig
     public List<AppItem> Pinned { get; set; } = new();
     public List<AppItem> Launchpad { get; set; } = new();
 
+    public int GlassTransparency { get; set; } = Capsule.Neural.GlassSurface.DefaultTransparency;
     public double IconSize { get; set; } = 52;
     public bool Magnify { get; set; } = true;
     public double MagnifyScale { get; set; } = 1.6;

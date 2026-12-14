@@ -42,14 +42,7 @@
    <Setter Property="Padding" Value="9,5"/>
   </Style>
  </Window.Resources>
- <Border BorderBrush="#637699" BorderThickness="1">
-  <Border.Background>
-   <LinearGradientBrush StartPoint="0,0" EndPoint="1,0.65">
-    <GradientStop Color="#DB102744" Offset="0"/>
-    <GradientStop Color="#EC080F20" Offset=".45"/>
-    <GradientStop Color="#D5272448" Offset="1"/>
-   </LinearGradientBrush>
-  </Border.Background>
+ <Border x:Name="GlassPanel" BorderThickness="1" CornerRadius="8">
   <Grid>
    <Grid.RowDefinitions><RowDefinition Height="64"/><RowDefinition/></Grid.RowDefinitions>
    <Border BorderBrush="#3857759C" BorderThickness="0,0,0,1" Padding="20,0,12,0">

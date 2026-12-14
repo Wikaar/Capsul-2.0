@@ -72,6 +72,7 @@ public partial class MainWindow : Window
         };
         Closed += MainWindow_Closed;
         _monitorTimer.Tick += MonitorTimer_Tick;
+        _transition.Tick += TransitionTick;
         _speechInput.TextRecognized += SpeechInput_TextRecognized;
         _speechInput.StatusChanged += SpeechInput_StatusChanged;
         _speechInput.WakeWordDetected += SpeechInput_WakeWordDetected;
@@ -943,6 +944,8 @@ public partial class MainWindow : Window
     private void MainWindow_Closed(object? sender, EventArgs e)
     {
         _closed = true;
+        _transition.Stop();
+        _transition.Tick -= TransitionTick;
         _windowLifetime.Cancel();
         _windowLifetime.Dispose();
         _monitorTimer.Tick -= MonitorTimer_Tick;
