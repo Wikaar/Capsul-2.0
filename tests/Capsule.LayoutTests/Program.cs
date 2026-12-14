@@ -6,6 +6,8 @@ using System.Windows.Media.Imaging;
 using System.Windows.Threading;
 using Capsule.Desktop;
 using Capsule.Monitor;
+using Capsule.Neural;
+using CapsulDock.Views;
 
 internal sealed class Program : IDesktopSettingsStore
 {
@@ -25,7 +27,16 @@ internal sealed class Program : IDesktopSettingsStore
         {
             window.Width = 1100;
             window.Height = 650;
+            VerifyGlass();
             Capture("workspace", false);
+            var prompt = (TextBox)window.FindName("MessageInput");
+            prompt.Text = "Черновик";
+            window.ShowMode(true);
+            window.ShowMode(false);
+            WaitForMotion();
+            if (prompt.Text != "Черновик" || window.ActualWidth < 900)
+                throw new InvalidOperationException("Mode reversal lost text or failed to restore width.");
+            prompt.Clear();
             window.ShowMode(true);
             Capture("compact", true);
             window.ShowMode(false);
@@ -37,8 +48,56 @@ internal sealed class Program : IDesktopSettingsStore
             app.Shutdown();
         }
 
+        void WaitForMotion()
+        {
+            var frame = new DispatcherFrame();
+            var timer = new DispatcherTimer { Interval = TimeSpan.FromMilliseconds(20) };
+            long start = Environment.TickCount64;
+            timer.Tick += (_, _) =>
+            {
+                var elapsed = Environment.TickCount64 - start;
+                if ((!window.IsTransitioning && elapsed > 450) || elapsed > 4000) frame.Continue = false;
+            };
+            timer.Start();
+            try { Dispatcher.PushFrame(frame); }
+            finally { timer.Stop(); }
+            if (window.IsTransitioning) throw new TimeoutException("Mode transition did not finish.");
+        }
+
+        void VerifyGlass()
+        {
+            var icons = new StackPanel { Orientation = Orientation.Horizontal, Margin = new Thickness(12, 8, 12, 8) };
+            var launcher = DockIcon.ForLaunchpad(52);
+            icons.Children.Add(launcher);
+            var core = new DockIcon(null, 52) { Running = true, Margin = new Thickness(12, 0, 0, 0) };
+            core.SetPicture(new NeuralCoreControl { Compact = true });
+            icons.Children.Add(core);
+            var shelf = new Border
+            {
+                Child = icons, CornerRadius = new CornerRadius(25), BorderThickness = new Thickness(1)
+            };
+            foreach (int value in new[] { 0, GlassSurface.MaxTransparency, GlassSurface.DefaultTransparency })
+            {
+                window.ApplyGlass(value);
+                GlassSurface.Apply(shelf, value, shelf: true);
+                if (SystemParameters.HighContrast) continue;
+                var panel = (Border)window.FindName("GlassPanel");
+                foreach (var border in new[] { panel, shelf })
+                {
+                    var brush = (LinearGradientBrush)border.Background;
+                    if (brush.GradientStops.Any(stop => (stop.Color.A == 255) != (value == 0)))
+                        throw new InvalidOperationException("Unexpected glass opacity.");
+                }
+            }
+            shelf.Measure(new Size(300, 100));
+            shelf.Arrange(new Rect(shelf.DesiredSize));
+            shelf.UpdateLayout();
+            SaveImage(shelf, "dock-controls");
+        }
+
         void Capture(string name, bool compact)
         {
+            WaitForMotion();
             window.Dispatcher.Invoke(DispatcherPriority.ApplicationIdle, new Action(() => { }));
             window.UpdateLayout();
             var workspace = (Grid)window.FindName("WorkspaceGrid");
@@ -54,8 +113,13 @@ internal sealed class Program : IDesktopSettingsStore
                     pos.Y + control.ActualHeight > window.ActualHeight + 1)
                     throw new InvalidOperationException($"{key} is clipped in {name}.");
             }
-            var image = new RenderTargetBitmap((int)window.ActualWidth, (int)window.ActualHeight, 96, 96, PixelFormats.Pbgra32);
-            image.Render(window);
+            SaveImage(window, name);
+        }
+
+        void SaveImage(FrameworkElement element, string name)
+        {
+            var image = new RenderTargetBitmap((int)element.ActualWidth, (int)element.ActualHeight, 96, 96, PixelFormats.Pbgra32);
+            image.Render(element);
             var encoder = new PngBitmapEncoder();
             encoder.Frames.Add(BitmapFrame.Create(image));
             using var stream = File.Create(Path.Combine(folder, name + ".png"));

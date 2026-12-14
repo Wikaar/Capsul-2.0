@@ -131,6 +131,7 @@ public partial class MainWindow
         if (!IsLoaded || _compact == (ActualWidth < 900)) return;
         bool small = ActualWidth < 900;
         _compact = small;
+        StartPanel.Margin = small ? new Thickness(6, 4, 4, 4) : new Thickness(6, 14, 4, 20);
         WorkspaceGrid.ColumnDefinitions[0].Width = new GridLength(small ? 0 : 45, GridUnitType.Star);
         NeuralPanel.Visibility = small ? Visibility.Collapsed : Visibility.Visible;
         Shortcuts.Visibility = small ? Visibility.Collapsed : Visibility.Visible;
