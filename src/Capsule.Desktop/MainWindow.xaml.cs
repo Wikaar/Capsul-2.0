@@ -142,6 +142,9 @@ public partial class MainWindow : Window
     /// <summary>Сохранить и применить настройки окна помощника. Вызывается со страниц «Центра Капсулы».</summary>
     public async Task ApplySettingsAsync(CapsuleSettings next)
     {
+        // сначала запоминаем и сохраняем: следующее изменение, сделанное до конца остановки диктовки, строится уже от этих настроек
+        _settings = next;
+        _settingsStore.Save(_settings);
         if (_speechInput.IsListening)
         {
             _codexLiveMode = false;
@@ -149,13 +152,11 @@ public partial class MainWindow : Window
             await StopLocalAudioAsync();
             MicButton.Content = _isRussian ? "Диктовка" : "Dictate";
         }
-        _settings = next;
         _isRussian = _settings.Language == "ru";
         _activeSpeechCulture = _settings.PrimarySpeechCulture;
         LanguageButton.Content = _activeSpeechCulture.StartsWith("ru", StringComparison.OrdinalIgnoreCase) ? "RU  /  EN" : "EN  /  RU";
         _voiceDictionary.Clear();
         foreach (var entry in _settings.VoiceDictionary) _voiceDictionary.Set(entry.Key, entry.Value);
-        _settingsStore.Save(_settings);
         var key = Environment.GetEnvironmentVariable("CAPSULE_AI_API_KEY") ?? "";
         var previousProvider = _provider;
         _provider = CreateProvider(_settings.ProviderName, _settings.BaseUrl, _settings.Model, key);

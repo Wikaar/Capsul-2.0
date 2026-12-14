@@ -90,22 +90,31 @@ internal static class ChatSettings
         b.Add(dictionary);
         b.Add(UI.Button("Сохранить словарь", () =>
         {
-            Dictionary<string, string> parsed = ParseDictionary(dictionary.Text);
-            Apply(window, window.CurrentSettings with { VoiceDictionary = parsed }, note, $"Словарь сохранён: {parsed.Count} слов.");
+            Dictionary<string, string> parsed = ParseDictionary(dictionary.Text, out int skipped);
+            string done = $"Словарь сохранён: {parsed.Count} слов.";
+            if (skipped > 0) done += $" Пропущено строк без «=»: {skipped} — допишите их в виде «произнесённое = имя».";
+            Apply(window, window.CurrentSettings with { VoiceDictionary = parsed }, note, done);
         }, left: true));
         b.Add(note);
     }
 
-    internal static Dictionary<string, string> ParseDictionary(string text)
+    internal static Dictionary<string, string> ParseDictionary(string text, out int skipped)
     {
+        skipped = 0;
         var result = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
         foreach (string line in text.Split(new[] { "\r\n", "\n" }, StringSplitOptions.RemoveEmptyEntries))
         {
             int separator = line.IndexOf('=');
-            if (separator <= 0 || separator == line.Length - 1) continue;
+            if (line.Trim().Length == 0) continue;
+            if (separator <= 0 || separator == line.Length - 1)
+            {
+                skipped++;
+                continue;
+            }
             string alias = line[..separator].Trim();
             string canonical = line[(separator + 1)..].Trim();
             if (alias.Length > 0 && canonical.Length > 0) result[alias] = canonical;
+            else skipped++;
         }
         return result;
     }

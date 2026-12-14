@@ -658,6 +658,7 @@ public partial class App : Application
     private static Capsule.Desktop.FishAudioVoice? DockFishAudio()
     {
         if (!WikarIsland.App.Started) return null;
+        if (_assistant != null) MigrateFishAudioKey(_assistant.CurrentSettings);
         var s = WikarIsland.App.Settings;
         return new Capsule.Desktop.FishAudioVoice(s.FishKey, WikarIsland.Services.FishAudioTts.VoiceId(s.FishVoiceId),
             s.FishModel.Length > 0 ? s.FishModel : WikarIsland.Services.FishAudioTts.DefaultModel,
@@ -668,11 +669,15 @@ public partial class App : Application
     /// Раньше у окна помощника был свой ключ Fish Audio (раздел «Чат и диктовка»). Если в «Голосе» ключа нет,
     /// а старый есть — переносим его один раз, чтобы озвучка не пропала.
     /// </summary>
+    private static bool _fishKeyMigrated;
+
     private static void MigrateFishAudioKey(Capsule.Desktop.CapsuleSettings old)
     {
+        // ядро может запуститься позже окна — тогда перенос сделает первый запрос голоса
+        if (_fishKeyMigrated || !WikarIsland.App.Started) return;
+        _fishKeyMigrated = true;
         try
         {
-            if (!WikarIsland.App.Started) return;
             var s = WikarIsland.App.Settings;
             if (s.FishKey.Length > 0 || old.FishAudioApiKeyProtected.Length == 0) return;
             string key = old.FishAudioApiKey;

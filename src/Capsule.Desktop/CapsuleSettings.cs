@@ -27,4 +27,8 @@ public interface IDesktopSettingsStore
 }
 
 /// <summary>Голос Fish Audio: ключ, ID голоса, модель, режим задержки и скорость.</summary>
-public sealed record FishAudioVoice(string ApiKey, string VoiceId, string Model, string Latency, double Speed = 1.0);
+public sealed record FishAudioVoice(string ApiKey, string VoiceId, string Model, string Latency, double Speed = 1.0)
+{
+    // ключ не должен попасть в журнал через ToString записи
+    public override string ToString() => $"FishAudioVoice {{ VoiceId = {VoiceId}, Model = {Model}, Latency = {Latency}, Speed = {Speed} }}";
+}
