@@ -819,8 +819,8 @@ public partial class MainWindow : Window
                 ? "Укажите ключ и ID голоса Fish Audio в Центре Капсулы, раздел «Голос»."
                 : "Configure the Fish Audio API key and Voice ID in Capsul Center → Voice.");
 
-        var fishModel = Environment.GetEnvironmentVariable("FISH_AUDIO_MODEL") ?? configured.Model;
-        var fishLatency = Environment.GetEnvironmentVariable("FISH_AUDIO_LATENCY") ?? configured.Latency;
+        var fishModel = EnvOr("FISH_AUDIO_MODEL", configured.Model);
+        var fishLatency = EnvOr("FISH_AUDIO_LATENCY", configured.Latency);
         var fishSpeed = double.TryParse(Environment.GetEnvironmentVariable("FISH_AUDIO_SPEED"),
             NumberStyles.Float, CultureInfo.InvariantCulture, out var parsedSpeed) ? parsedSpeed : configured.Speed;
         using var voice = new FishAudioProvider(apiKey, voiceId, fishModel, fishLatency, fishSpeed);
@@ -931,14 +931,21 @@ public partial class MainWindow : Window
         => FishAudio?.Invoke() ?? new FishAudioVoice(_settings.FishAudioApiKey, _settings.FishAudioVoiceId,
             _settings.FishAudioModel, _settings.FishAudioLatency, _settings.FishAudioSpeed);
 
+    /// <summary>Переменная окружения, а если она не задана или пустая — запасное значение.</summary>
+    private static string EnvOr(string name, string fallback)
+    {
+        var value = Environment.GetEnvironmentVariable(name);
+        return string.IsNullOrWhiteSpace(value) ? fallback : value;
+    }
+
     private bool HasFishAudioConfiguration()
     {
         // в Доке ключ меняется в другом разделе на лету — кнопку держим доступной, без ключа клик объяснит, где его задать
         if (FishAudio != null) return true;
         if (!string.IsNullOrWhiteSpace(Environment.GetEnvironmentVariable("FISH_AUDIO_API_KEY")))
-            return !string.IsNullOrWhiteSpace(Environment.GetEnvironmentVariable("FISH_AUDIO_VOICE_ID") ?? _settings.FishAudioVoiceId);
+            return !string.IsNullOrWhiteSpace(EnvOr("FISH_AUDIO_VOICE_ID", _settings.FishAudioVoiceId));
         return !string.IsNullOrWhiteSpace(_settings.FishAudioApiKeyProtected)
-            && !string.IsNullOrWhiteSpace(Environment.GetEnvironmentVariable("FISH_AUDIO_VOICE_ID") ?? _settings.FishAudioVoiceId);
+            && !string.IsNullOrWhiteSpace(EnvOr("FISH_AUDIO_VOICE_ID", _settings.FishAudioVoiceId));
     }
 
     private void UiLanguageButton_Click(object sender, RoutedEventArgs e)
