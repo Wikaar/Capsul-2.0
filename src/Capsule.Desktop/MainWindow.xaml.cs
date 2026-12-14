@@ -64,7 +64,12 @@ public partial class MainWindow : Window
         _systemMonitor = monitor;
         InitializeComponent();
         RegisterAgentTools();
-        Loaded += (_, _) => ApplyResponsiveLayout();
+        Loaded += async (_, _) =>
+        {
+            ApplyResponsiveLayout();
+            await RefreshSystemStatsAsync();
+            if (IsLoaded && !_closed) _monitorTimer.Start();
+        };
         Closed += MainWindow_Closed;
         _monitorTimer.Tick += MonitorTimer_Tick;
         _speechInput.TextRecognized += SpeechInput_TextRecognized;
@@ -85,14 +90,11 @@ public partial class MainWindow : Window
         _settings = _settings with { ProviderName = name, BaseUrl = url, Model = model };
         _provider = CreateProvider(name, url, model, key);
         ProviderHint.Text = useCodex ? "Provider: OpenAI Codex  •  ChatGPT sign-in" : $"Provider: {name}  •  {model}";
-        StatusText.Text = useCodex ? "CODEX / SIGN-IN REQUIRED" : useGemini ? "GEMINI CLI / READY" : "READY  /  LOCAL PROVIDER";
+        StatusText.Text = useCodex ? (_isRussian ? "Вход в Codex" : "Codex sign-in") : (_isRussian ? "Готово" : "Ready");
         StatusDot.Fill = new SolidColorBrush(Color.FromRgb(66, 217, 150));
         SetVisualState(AssistantState.Standby);
         SpeakButton.IsEnabled = HasFishAudioConfiguration();
         ApplyLocalization();
-        AddMessage("CAPSULE", _isRussian
-            ? $"Система запущена. Интеллект: {name}. Модель: {model}."
-            : $"Core initialized. Provider: {name}. Model: {model}.", false);
     }
 
     public async Task StartServicesAsync()
@@ -132,8 +134,7 @@ public partial class MainWindow : Window
                 AddMessage("CODEX", ex.Message, false, true);
             }
         }
-        await RefreshSystemStatsAsync();
-        if (IsLoaded && !_closed) _monitorTimer.Start();
+
     }
 
     private async void SettingsButton_Click(object sender, RoutedEventArgs e)
@@ -980,9 +981,11 @@ public partial class MainWindow : Window
         LocalizeChrome();
         ConnectCodexButton.Content = _isRussian ? "ПОДКЛЮЧИТЬ CODEX" : "CONNECT CODEX";
         NeuralTitle.Text = _isRussian ? "Нейроядро" : "Neural Core";
-        WelcomeText.Text = _isRussian
-            ? "Capsule готов. Подключите Codex или настройте локального провайдера."
-            : "Capsule is online. Connect Codex or configure a local provider to begin.";
+        WelcomeText.Text = _isRussian ? "Чем помочь?" : "How can I help?";
+        StartHint.Text = _isRussian ? "Напишите вопрос или выберите действие." : "Ask a question or choose an action.";
+        DayShortcut.Text = _isRussian ? "Расписание на сегодня" : "Today’s schedule";
+        SkyShortcut.Text = _isRussian ? "Погода сейчас" : "Current weather";
+        SongShortcut.Text = _isRussian ? "Управление музыкой" : "Music controls";
         LiveButton.Content = _isRussian ? "LIVE  ◉" : "LIVE  ◉";
         WakeButton.Content = _isRussian ? "АКТИВАЦИЯ  ◉" : "WAKE  ◉";
         LanguageButton.ToolTip = _isRussian ? "Переключить язык офлайн-диктовки" : "Switch offline dictation language";
@@ -1068,6 +1071,7 @@ public partial class MainWindow : Window
 
     private void AddMessage(string author, string text, bool user, bool error = false)
     {
+        if (user) StartPanel.Visibility = Visibility.Collapsed;
         var panel = new StackPanel();
         panel.Children.Add(new TextBlock
         {

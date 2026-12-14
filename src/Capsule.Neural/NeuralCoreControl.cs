@@ -22,7 +22,7 @@ public sealed class NeuralCoreControl : FrameworkElement, IDisposable
     private readonly Point[] _projected = new Point[ParticleCount];
     private readonly double[] _depths = new double[ParticleCount];
     private long _lastFrame;
-    public bool Compact { get; init; }
+    public bool Compact { get; set; }
     private double _audio;
     private double _bass;
     private double _mid;
@@ -164,7 +164,7 @@ public sealed class NeuralCoreControl : FrameworkElement, IDisposable
         _stateEnergy += (targetEnergy - _stateEnergy) * 0.035;
         double speech = _state == Capsule.Core.AssistantState.Speaking ? Math.Max(_audio, _bass * 0.8) : _audio * 0.12;
         double pulse = 1.0 + speech * 0.17 + Math.Sin(t * 1.35) * 0.018;
-        double baseRadius = Math.Min(w, h) * 0.315 * pulse;
+        double baseRadius = Math.Min(w, h) * 0.38 * pulse;
         double cx = w * 0.5, cy = h * 0.48;
         _rotation = t * (_state == Capsule.Core.AssistantState.Thinking ? 0.31 : 0.12);
 
@@ -196,7 +196,7 @@ public sealed class NeuralCoreControl : FrameworkElement, IDisposable
         var amber = Color.FromRgb(174, 145, 255);
 
         // Soft atmospheric halo and the luminous central nucleus.
-        double haloAlpha = 0.035 + _stateEnergy * 0.055 + speech * 0.035;
+        double haloAlpha = 0.12 + _stateEnergy * 0.055 + speech * 0.035;
         dc.DrawEllipse(new RadialGradientBrush(new GradientStopCollection
         {
             new GradientStop(Color.FromArgb((byte)(haloAlpha * 255), 35, 177, 255), 0.0),
@@ -246,6 +246,22 @@ public sealed class NeuralCoreControl : FrameworkElement, IDisposable
             depths[i] = depth;
         }
 
+        // Reuse a small palette across all connections within the frame.
+        var connections = new Pen[2, 8];
+        for (int band = 0; band < 8; band++)
+        {
+            for (int side = 0; side < 2; side++)
+            {
+                var shade = side == 0 ? cyan : amber;
+                byte opacity = (byte)Math.Clamp(22 + band * 11 + speech * 32, 0, 180);
+                var edge = new Pen(new SolidColorBrush(Color.FromArgb(opacity, shade.R, shade.G, shade.B)), .8 + _high * .3);
+                edge.Freeze();
+                connections[side, band] = edge;
+            }
+        }
+        var flares = new[] { cyan, amber }.Select(c => new RadialGradientBrush(
+            Color.FromArgb(180, c.R, c.G, c.B), Color.FromArgb(0, c.R, c.G, c.B))).ToArray();
+
         // Neural filaments: thin, restrained connections, brightest near the front hemisphere.
         foreach (var link in _links)
         {
@@ -254,10 +270,8 @@ public sealed class NeuralCoreControl : FrameworkElement, IDisposable
             Point a = projected[link.A], b = projected[link.B];
             double dx = a.X - b.X, dy = a.Y - b.Y;
             if (dx * dx + dy * dy > baseRadius * baseRadius * 0.11) continue;
-            byte alpha = (byte)Math.Clamp((depth + 0.25) * (18 + speech * 34), 4, 55);
-            var pen = new Pen(new SolidColorBrush(Color.FromArgb(alpha, cyan.R, cyan.G, cyan.B)),
-                              0.45 + _high * 0.25);
-            dc.DrawLine(pen, a, b);
+            int side = a.X + .42 * (a.Y - cy) > cx ? 1 : 0;
+            dc.DrawLine(connections[side, Math.Clamp((int)((depth + .15) * 7), 0, 7)], a, b);
         }
 
         // Particles: front points glow brighter; a lavender accent suggests active data paths.
@@ -265,12 +279,19 @@ public sealed class NeuralCoreControl : FrameworkElement, IDisposable
         {
             double depth = depths[i];
             double front = Math.Clamp((depth + 0.55) / 1.55, 0.18, 1.0);
-            double twinkle = 0.65 + 0.35 * Math.Sin(t * (1.4 + _particles[i].Speed) + i * 0.71);
-            double size = (0.75 + front * 1.25) * _particles[i].Size
+            double twinkle = 0.86 + 0.14 * Math.Sin(t * (1.4 + _particles[i].Speed) + i * 0.71);
+            double size = (1.05 + front * 1.45) * _particles[i].Size
                         * (1.0 + speech * (0.8 + _high * 0.7));
-            bool warm = i % 23 == 0 || (i % 41 == 0 && _state == Capsule.Core.AssistantState.Thinking);
-            Color c = warm ? amber : (depth > 0.55 ? ice : cyan);
-            byte alpha = (byte)Math.Clamp((65 + front * 170) * twinkle, 20, 235);
+            bool warm = projected[i].X + .42 * (projected[i].Y - cy) > cx;
+            Color c = depth > .8 ? ice : warm ? amber : cyan;
+            if (i % 9 == 0 && depth > -.4)
+            {
+                double glowRadius = 9 + front * 9;
+                dc.DrawEllipse(flares[warm ? 1 : 0], null, projected[i], glowRadius, glowRadius);
+                c = Colors.White;
+                size *= 1.35;
+            }
+            byte alpha = (byte)Math.Clamp((115 + front * 155) * twinkle, 20, 235);
             dc.DrawEllipse(new SolidColorBrush(Color.FromArgb(alpha, c.R, c.G, c.B)),
                            null, projected[i], size, size);
         }
@@ -279,8 +300,8 @@ public sealed class NeuralCoreControl : FrameworkElement, IDisposable
 
         // Three fine orbital arcs, deliberately asymmetric and never a closed mechanical ring.
         DrawOrbit(dc, cx, cy, baseRadius * 1.18, t * 0.18, 0.28, cyan, 0.35 + speech * 0.45);
-        DrawOrbit(dc, cx, cy, baseRadius * 1.31, -t * 0.13, -0.42, amber, 0.18 + speech * 0.25);
-        DrawOrbit(dc, cx, cy, baseRadius * 1.43, t * 0.09, 0.62, blue, 0.16 + _stateEnergy * 0.18);
+        DrawOrbit(dc, cx, cy, baseRadius * 1.14, -t * 0.13, -0.42, amber, 0.18 + speech * 0.25);
+        DrawOrbit(dc, cx, cy, baseRadius * 1.22, t * 0.09, 0.62, blue, 0.16 + _stateEnergy * 0.18);
     }
 
     private static void DrawFlowRibbons(DrawingContext dc, double cx, double cy, double r,
@@ -308,7 +329,7 @@ public sealed class NeuralCoreControl : FrameworkElement, IDisposable
             }
             geometry.Freeze();
             Color color = strand == 4 ? amber : (strand % 2 == 0 ? cyan : blue);
-            byte alpha = (byte)Math.Clamp(24 + speech * 65, 12, 105);
+            byte alpha = (byte)Math.Clamp(57 + speech * 65, 12, 105);
             dc.DrawGeometry(null, new Pen(new SolidColorBrush(Color.FromArgb(alpha, color.R, color.G, color.B)),
                 strand == 0 ? 1.15 : 0.65), geometry);
         }

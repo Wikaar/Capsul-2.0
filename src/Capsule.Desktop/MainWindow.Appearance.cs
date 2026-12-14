@@ -72,6 +72,8 @@ public partial class MainWindow
         _compact = small;
         WorkspaceGrid.ColumnDefinitions[0].Width = new GridLength(small ? 0 : 45, GridUnitType.Star);
         NeuralPanel.Visibility = small ? Visibility.Collapsed : Visibility.Visible;
+        Shortcuts.Visibility = small ? Visibility.Collapsed : Visibility.Visible;
+        VoiceOrb.Visibility = small ? Visibility.Visible : Visibility.Collapsed;
         ChatPanel.Margin = new Thickness(small ? 0 : 12, 0, 0, 0);
         ModeButton.Content = small ? "\uE740" : "\uE73F";
         LocalizeChrome();
@@ -106,6 +108,7 @@ public partial class MainWindow
     {
         _visualState = state;
         NeuralCore.SetState(state);
+        VoiceOrb.SetState(state);
         VisualStateChanged?.Invoke(state);
         StandbyLabel.Text = state switch
         {

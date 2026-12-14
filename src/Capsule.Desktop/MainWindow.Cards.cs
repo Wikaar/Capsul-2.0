@@ -15,8 +15,8 @@ public partial class MainWindow
     private async void ShowCard(object sender, RoutedEventArgs e)
     {
         if (ReadCard == null || sender is not Button button) return;
-        var kind = button == TodayButton ? CardKind.Today :
-            button == WeatherButton ? CardKind.Weather : CardKind.Music;
+        var kind = button == TodayButton || button.Tag is "Today" ? CardKind.Today :
+            button == WeatherButton || button.Tag is "Weather" ? CardKind.Weather : CardKind.Music;
         button.IsEnabled = false;
         try
         {

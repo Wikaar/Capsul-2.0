@@ -81,9 +81,9 @@
       </DockPanel>
       <StackPanel Grid.Row="2" ToolTip="{Binding Text,ElementName=SystemStats}">
        <UniformGrid Columns="3">
-        <StackPanel Margin="6"><TextBlock x:Name="CpuText"/><Polyline x:Name="CpuLine" Stroke="#00E5FF" StrokeThickness="2" Height="34" ClipToBounds="True"/></StackPanel>
-        <StackPanel Margin="6"><TextBlock x:Name="RamText"/><Polyline x:Name="RamLine" Stroke="#B097FF" StrokeThickness="2" Height="34" ClipToBounds="True"/></StackPanel>
-        <StackPanel Margin="6"><TextBlock x:Name="GpuText"/><Polyline x:Name="GpuLine" Stroke="#43E7DB" StrokeThickness="2" Height="34" ClipToBounds="True"/></StackPanel>
+        <StackPanel Margin="6"><TextBlock x:Name="CpuText" Text="CPU   —"/><Polyline x:Name="CpuLine" Stroke="#00E5FF" StrokeThickness="2" Height="34" ClipToBounds="True"/></StackPanel>
+        <StackPanel Margin="6"><TextBlock x:Name="RamText" Text="RAM   —"/><Polyline x:Name="RamLine" Stroke="#B097FF" StrokeThickness="2" Height="34" ClipToBounds="True"/></StackPanel>
+        <StackPanel Margin="6"><TextBlock x:Name="GpuText" Text="GPU   —"/><Polyline x:Name="GpuLine" Stroke="#43E7DB" StrokeThickness="2" Height="34" ClipToBounds="True"/></StackPanel>
        </UniformGrid>
        <TextBlock x:Name="SystemStats" FontSize="11" Foreground="#A5B6CE" TextWrapping="Wrap" Margin="6,4"/>
       </StackPanel>
@@ -93,7 +93,22 @@
      <Grid.RowDefinitions><RowDefinition/><RowDefinition Height="Auto"/><RowDefinition Height="Auto"/></Grid.RowDefinitions>
      <ScrollViewer x:Name="ChatScroll" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
       <StackPanel x:Name="ChatMessages" Margin="0,8,6,8">
-       <TextBlock x:Name="WelcomeText" Foreground="#ABBDD9" TextWrapping="Wrap" Margin="6,0,0,16"/>
+       <StackPanel x:Name="StartPanel" Margin="6,14,4,20">
+        <TextBlock x:Name="WelcomeText" FontSize="26" FontWeight="SemiBold" Margin="0,0,0,8"/>
+        <TextBlock x:Name="StartHint" Foreground="#B6C7DF" TextWrapping="Wrap" FontSize="14" Margin="0,0,0,22"/>
+        <neural:NeuralCoreControl x:Name="VoiceOrb" Compact="True" Height="82" Visibility="Collapsed"/>
+        <StackPanel x:Name="Shortcuts">
+        <Button Click="ShowCard" Tag="Today" Padding="16,14" Background="#542D446D">
+         <StackPanel Orientation="Horizontal"><TextBlock FontFamily="Segoe MDL2 Assets" Foreground="#67E7FF" Text="&#xE787;" Margin="0,2,12,0"/><TextBlock x:Name="DayShortcut" FontSize="15"/></StackPanel>
+        </Button>
+        <Button Click="ShowCard" Tag="Weather" Padding="16,14" Background="#542D446D">
+         <StackPanel Orientation="Horizontal"><TextBlock FontFamily="Segoe MDL2 Assets" Foreground="#67E7FF" Text="&#xE706;" Margin="0,2,12,0"/><TextBlock x:Name="SkyShortcut" FontSize="15"/></StackPanel>
+        </Button>
+        <Button Click="ShowCard" Tag="Music" Padding="16,14" Background="#542D446D">
+         <StackPanel Orientation="Horizontal"><TextBlock FontFamily="Segoe MDL2 Assets" Foreground="#67E7FF" Text="&#xE8D6;" Margin="0,2,12,0"/><TextBlock x:Name="SongShortcut" FontSize="15"/></StackPanel>
+        </Button>
+        </StackPanel>
+       </StackPanel>
       </StackPanel>
      </ScrollViewer>
      <WrapPanel x:Name="Tools" Grid.Row="1" Visibility="Collapsed" Margin="0,5">
