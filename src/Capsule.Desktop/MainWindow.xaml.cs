@@ -359,10 +359,8 @@ public partial class MainWindow : Window
 
     private async Task<object> ExecuteApprovedLocalToolAsync(ChatToolCall call)
     {
-        var allowed = _settings.EnableAgentTools && call.Name is "get_local_time" or "get_system_status" or "get_app_info" or "open_application" or "close_application";
-        var requiresApproval = call.Name is not ("open_application" or "close_application");
+        var allowed = !_closed && _settings.EnableAgentTools && call.Name is "get_local_time" or "get_system_status" or "get_app_info" or "open_application" or "close_application";
         var approval = !allowed ? MessageBoxResult.No :
-            !requiresApproval ? MessageBoxResult.Yes :
             MessageBox.Show(this,
                 $"The assistant requests the local tool '{call.Name}'.\n\nArguments: {call.ArgumentsJson}\n\nAllow this action?",
                 "Capsule — Tool permission", MessageBoxButton.YesNo, MessageBoxImage.Question);
@@ -389,10 +387,8 @@ public partial class MainWindow : Window
 
     private async Task HandleLiveToolCallAsync(GeminiLiveVoiceBridge bridge, GeminiLiveToolCall call)
     {
-        var allowed = _settings.EnableAgentTools && call.Name is "get_local_time" or "get_system_status" or "get_app_info" or "open_application" or "close_application";
-        var requiresApproval = call.Name is not ("open_application" or "close_application");
+        var allowed = !_closed && _settings.EnableAgentTools && call.Name is "get_local_time" or "get_system_status" or "get_app_info" or "open_application" or "close_application";
         var approval = !allowed ? MessageBoxResult.No :
-            !requiresApproval ? MessageBoxResult.Yes :
             MessageBox.Show(this,
                 $"Gemini wants to run the local tool '{call.Name}'.\n\nArguments: {call.ArgumentsJson}\n\nAllow this action?",
                 "Capsule — Tool permission", MessageBoxButton.YesNo, MessageBoxImage.Question);
@@ -423,6 +419,82 @@ public partial class MainWindow : Window
         catch (Exception ex) { AddMessage("AGENT ERROR", $"Could not return tool result: {ex.Message}", false, true); }
     }
 
+
+    private CancellationTokenSource? _connecting;
+
+    private async Task StopGeminiAsync()
+    {
+        _connecting?.Cancel();
+        var bridge = _liveVoice;
+        _liveVoice = null;
+        GeminiButton.Content = "Gemini Live";
+        LiveButton.IsEnabled = MicButton.IsEnabled = WakeButton.IsEnabled = true;
+        if (bridge is null) return;
+        try { await bridge.DisposeAsync(); }
+        catch (Exception) { StatusText.Text = "GEMINI LIVE · AUDIO CLEANUP FAILED"; }
+    }
+
+    private async void GeminiButton_Click(object sender, RoutedEventArgs e)
+    {
+        if (_liveVoice is not null)
+        {
+            await StopGeminiAsync();
+            return;
+        }
+        var key = Environment.GetEnvironmentVariable("GEMINI_API_KEY");
+        var model = Environment.GetEnvironmentVariable("GEMINI_LIVE_MODEL");
+        if (string.IsNullOrWhiteSpace(key) || string.IsNullOrWhiteSpace(model))
+        {
+            AddMessage("Gemini Live", "Set GEMINI_API_KEY and GEMINI_LIVE_MODEL before starting Capsule.", false, true);
+            return;
+        }
+        if (_codexLiveMode || _speechInput.IsListening)
+        {
+            AddMessage("Gemini Live", "Stop local speech recognition first.", false, true);
+            return;
+        }
+        if (MessageBox.Show(this, _isRussian
+            ? "Передавать звук микрофона в Google Gemini Live до остановки сеанса?"
+            : "Stream microphone audio to Google Gemini Live until the session stops?",
+            "Gemini Live", MessageBoxButton.YesNo, MessageBoxImage.Question, MessageBoxResult.No) != MessageBoxResult.Yes) return;
+
+        using var timeout = new CancellationTokenSource(TimeSpan.FromSeconds(30));
+        _connecting = timeout;
+        GeminiButton.IsEnabled = LiveButton.IsEnabled = MicButton.IsEnabled = WakeButton.IsEnabled = false;
+        try
+        {
+            var bridge = _liveVoice = new GeminiLiveVoiceBridge();
+            void Post(Action action) => Dispatcher.InvokeAsync(() =>
+            {
+                if (!_closed && bridge == _liveVoice) action();
+            });
+            bridge.StatusChanged += status => Post(() =>
+            {
+                StatusText.Text = status;
+                if (status.EndsWith("CONNECTION CLOSED", StringComparison.Ordinal)) _ = StopGeminiAsync();
+            });
+            bridge.ErrorReceived += _ => Post(() =>
+            {
+                StatusText.Text = "GEMINI LIVE · SESSION ERROR";
+                _ = StopGeminiAsync();
+            });
+            bridge.InputTranscriptReceived += t => Post(() => AddMessage("YOU", t, true));
+            bridge.OutputTranscriptReceived += t => Post(() => AddMessage("Gemini", t, false));
+            bridge.ToolCallReceived += call => Post(() => _ = HandleLiveToolCallAsync(bridge, call));
+            await bridge.StartAsync(key, model, enableTools: _settings.EnableAgentTools, cancellationToken: timeout.Token);
+            if (bridge == _liveVoice) GeminiButton.Content = "STOP Gemini";
+        }
+        catch (Exception)
+        {
+            await StopGeminiAsync();
+            if (!_closed) StatusText.Text = "GEMINI LIVE · CONNECTION OR AUDIO ERROR";
+        }
+        finally
+        {
+            _connecting = null;
+            GeminiButton.IsEnabled = true;
+        }
+    }
 
     private async void LiveButton_Click(object sender, RoutedEventArgs e)
     {
@@ -807,7 +879,7 @@ public partial class MainWindow : Window
         _speechInput.Dispose();
         (_provider as IDisposable)?.Dispose();
         if (_provider is CodexAppServerProvider codex) _ = codex.DisposeAsync();
-        if (_liveVoice is not null) _ = _liveVoice.DisposeAsync();
+        _ = StopGeminiAsync();
         try { _audioOutput?.Stop(); } catch { }
         DisposeAudio();
     }
