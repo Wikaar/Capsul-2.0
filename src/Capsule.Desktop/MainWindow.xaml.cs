@@ -217,16 +217,20 @@ public partial class MainWindow : Window
 
     private async void SendButton_Click(object sender, RoutedEventArgs e)
     {
-        await SendAsync();
+        await SendFromInputAsync();
         await StartWakeListeningAsync();
     }
+
+    // In Codex LIVE a typed message goes through the live turn, so the answer is spoken and the
+    // microphone is turned back on; a plain send stopped the microphone while LIVE stayed on.
+    private Task SendFromInputAsync() => _codexLiveMode ? ProcessCodexLiveTurnAsync() : SendAsync();
 
     private async void MessageInput_PreviewKeyDown(object sender, KeyEventArgs e)
     {
         var key = e.Key == Key.System ? e.SystemKey : e.Key;
         if (key != Key.Enter || (Keyboard.Modifiers & ModifierKeys.Shift) != 0) return;
         e.Handled = true;
-        await SendAsync();
+        await SendFromInputAsync();
         await StartWakeListeningAsync();
     }
 
