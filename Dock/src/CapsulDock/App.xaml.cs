@@ -523,7 +523,7 @@ public partial class App : Application
         {
             if (_assistant is null)
             {
-                var window = new Capsule.Desktop.MainWindow();
+                var window = new Capsule.Desktop.MainWindow { DockGpuPercent = () => Stats.Gpu };
                 window.Closed += (_, _) => _assistant = null;
                 _assistant = window;
                 window.Show();
