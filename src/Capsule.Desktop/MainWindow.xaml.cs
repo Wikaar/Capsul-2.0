@@ -48,7 +48,6 @@ public partial class MainWindow : Window
     private bool _monitorCaptureInProgress;
     private readonly WindowsSpeechInputService _speechInput = new();
     private string _activeSpeechCulture = "ru-RU";
-    private GeminiLiveVoiceBridge? _liveVoice;
     private bool _isRussian = true;
     // The user wants Capsule to respond to its name; listening is paused while it thinks or speaks.
     private bool _wakeListeningWanted;
@@ -236,11 +235,6 @@ public partial class MainWindow : Window
     {
         var prompt = MessageInput.Text.Trim();
         if (prompt.Length == 0 || !SendButton.IsEnabled) return false;
-        if (_liveVoice?.IsRunning == true)
-        {
-            AddMessage("SYSTEM", "Stop LIVE before sending a separate text request.", false, true);
-            return false;
-        }
         if (_speechInput.IsListening)
         {
             await _speechInput.StopAsync();
@@ -422,43 +416,6 @@ public partial class MainWindow : Window
         }
     }
 
-    private async Task HandleLiveToolCallAsync(GeminiLiveVoiceBridge bridge, GeminiLiveToolCall call)
-    {
-        var allowed = _settings.EnableAgentTools && call.Name is "get_local_time" or "get_system_status" or "get_app_info" or "open_application" or "close_application";
-        var requiresApproval = call.Name is not ("open_application" or "close_application");
-        var approval = !allowed ? MessageBoxResult.No :
-            !requiresApproval ? MessageBoxResult.Yes :
-            MessageBox.Show(this,
-                $"Gemini wants to run the local tool '{call.Name}'.\n\nArguments: {call.ArgumentsJson}\n\nAllow this action?",
-                "Capsule — Tool permission", MessageBoxButton.YesNo, MessageBoxImage.Question);
-
-        object result;
-        if (!allowed || approval != MessageBoxResult.Yes)
-        {
-            result = new { status = "denied", reason = "The user did not approve this tool or it is not allow-listed." };
-            AddMessage("AGENT", $"Tool denied: {call.Name}", false, true);
-        }
-        else
-        {
-            try
-            {
-                var json = await _agentTools.ExecuteAsync(call.Name, call.ArgumentsJson);
-                using var document = JsonDocument.Parse(json);
-                result = document.RootElement.Clone();
-                AddMessage("AGENT", $"Approved and executed: {call.Name}", false);
-            }
-            catch (Exception ex)
-            {
-                result = new { error = ex.Message };
-                AddMessage("AGENT ERROR", ex.Message, false, true);
-            }
-        }
-
-        try { await bridge.SendToolResponseAsync(call, result); }
-        catch (Exception ex) { AddMessage("AGENT ERROR", $"Could not return tool result: {ex.Message}", false, true); }
-    }
-
-
     private async void LiveButton_Click(object sender, RoutedEventArgs e)
     {
         if (_codexLiveMode)
@@ -503,7 +460,7 @@ public partial class MainWindow : Window
 
     private async void WakeButton_Click(object sender, RoutedEventArgs e)
     {
-        if (_liveVoice?.IsRunning == true || _codexLiveMode)
+        if (_codexLiveMode)
         {
             AddMessage("WAKE WORD", _isRussian ? "Сначала остановите голосовой режим LIVE." : "Stop LIVE before enabling local wake-word listening.", false, true);
             return;
@@ -548,7 +505,7 @@ public partial class MainWindow : Window
     /// <summary>Starts (or resumes) listening for the assistant's name when the user has it switched on.</summary>
     private async Task StartWakeListeningAsync()
     {
-        if (!_wakeListeningWanted || _handlingWakeCommand || _codexLiveMode || _liveVoice?.IsRunning == true ||
+        if (!_wakeListeningWanted || _handlingWakeCommand || _codexLiveMode ||
             _speechInput.IsListening || _isSpeaking || !SendButton.IsEnabled)
         {
             UpdateWakeButton();
@@ -648,11 +605,6 @@ public partial class MainWindow : Window
 
     private async void MicButton_Click(object sender, RoutedEventArgs e)
     {
-        if (_liveVoice?.IsRunning == true)
-        {
-            AddMessage("MICROPHONE", "Stop LIVE before switching to offline dictation.", false, true);
-            return;
-        }
         try
         {
             if (_speechInput.IsListening && !_speechInput.IsWakeWordMode)
@@ -932,7 +884,6 @@ public partial class MainWindow : Window
         _speechInput.Dispose();
         (_provider as IDisposable)?.Dispose();
         if (_provider is CodexAppServerProvider codex) _ = codex.DisposeAsync();
-        if (_liveVoice is not null) _ = _liveVoice.DisposeAsync();
         try { _audioOutput?.Stop(); } catch { }
         DisposeAudio();
     }

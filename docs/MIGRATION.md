@@ -6,7 +6,7 @@ The legacy Wikaar/Capsul-Dock repository is a reference source only. Do not copy
 |---|---|---|
 | Neural Core WPF renderer | Neural + Desktop | Preserve visual quality and states; remove global App coupling |
 | AI provider router | AI | Rebuild behind provider-neutral interfaces |
-| Gemini Live | Voice / AI | Isolate transport and streaming lifecycle |
+| Gemini Live | — | Removed: Codex (GPT) is the primary brain |
 | Fish Audio TTS | Voice | Configurable endpoint/model/voice; cancellation and fallback |
 | Speech recognition | Voice | Provider abstraction; retain offline option |
 | Conversation/settings | Memory + Infrastructure | Define schemas and migrations |
