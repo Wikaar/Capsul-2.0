@@ -55,8 +55,11 @@ public partial class MainWindow : Window
 
     private readonly IDesktopSettingsStore _settingsStore;
 
-    public MainWindow(ISystemMonitor monitor, IDesktopSettingsStore settingsStore)
+    private readonly Action<Exception> _logError;
+
+    public MainWindow(ISystemMonitor monitor, IDesktopSettingsStore settingsStore, Action<Exception> logError)
     {
+        _logError = logError;
         _settingsStore = settingsStore;
         _systemMonitor = monitor;
         InitializeComponent();
@@ -97,7 +100,7 @@ public partial class MainWindow : Window
         ApplyResponsiveLayout();
         try { await _speechInput.InitializeAsync(_activeSpeechCulture); }
         catch (UnauthorizedAccessException ex) { AddMessage("MICROPHONE ERROR", ex.Message, false, true); }
-        catch (Exception ex) { AddMessage("SPEECH INITIALIZATION", ex.Message, false, true); }
+        catch (Exception ex) { _logError(ex); AddMessage("SPEECH INITIALIZATION", ex.Message, false, true); }
         try
         {
             var saved = await _store.LoadAsync();
@@ -109,6 +112,7 @@ public partial class MainWindow : Window
         }
         catch (Exception ex)
         {
+            _logError(ex);
             AddMessage("MEMORY", $"Could not load conversation history: {ex.Message}", false, true);
         }
         if (_provider is CodexAppServerProvider codex)
@@ -121,6 +125,7 @@ public partial class MainWindow : Window
             }
             catch (Exception ex)
             {
+                _logError(ex);
                 StatusText.Text = "CODEX NOT AVAILABLE";
                 AddMessage("CODEX", ex.Message, false, true);
             }
@@ -196,6 +201,7 @@ public partial class MainWindow : Window
         }
         catch (Exception ex)
         {
+            _logError(ex);
             if (!ReferenceEquals(previous, codex)) await codex.DisposeAsync();
             StatusText.Text = "CODEX SIGN-IN FAILED";
             AddMessage("CODEX ERROR", ex.Message, false, true);
@@ -270,6 +276,7 @@ public partial class MainWindow : Window
         }
         catch (Exception ex)
         {
+            _logError(ex);
             AddMessage("SYSTEM ERROR", ex.Message, false, true);
             SetBusy(false, AssistantState.Error, "PROVIDER ERROR");
         }
@@ -383,6 +390,7 @@ public partial class MainWindow : Window
         }
         catch (Exception ex)
         {
+            _logError(ex);
             AddMessage("AGENT ERROR", ex.Message, false, true);
             return new { error = ex.Message };
         }
@@ -413,13 +421,14 @@ public partial class MainWindow : Window
             }
             catch (Exception ex)
             {
+                _logError(ex);
                 result = new { error = ex.Message };
                 AddMessage("AGENT ERROR", ex.Message, false, true);
             }
         }
 
         try { await bridge.SendToolResponseAsync(call, result); }
-        catch (Exception ex) { AddMessage("AGENT ERROR", $"Could not return tool result: {ex.Message}", false, true); }
+        catch (Exception ex) { _logError(ex); AddMessage("AGENT ERROR", $"Could not return tool result: {ex.Message}", false, true); }
     }
 
 
@@ -434,7 +443,7 @@ public partial class MainWindow : Window
         LiveButton.IsEnabled = MicButton.IsEnabled = WakeButton.IsEnabled = true;
         if (bridge is null) return;
         try { await bridge.DisposeAsync(); }
-        catch (Exception) { StatusText.Text = "GEMINI LIVE · AUDIO CLEANUP FAILED"; }
+        catch (Exception ex) { _logError(ex); StatusText.Text = "GEMINI LIVE · AUDIO CLEANUP FAILED"; }
     }
 
     private async void GeminiButton_Click(object sender, RoutedEventArgs e)
@@ -487,8 +496,9 @@ public partial class MainWindow : Window
             await bridge.StartAsync(key, model, enableTools: _settings.EnableAgentTools, cancellationToken: timeout.Token);
             if (bridge == _liveVoice) GeminiButton.Content = "STOP Gemini";
         }
-        catch (Exception)
+        catch (Exception ex)
         {
+            _logError(ex);
             await StopGeminiAsync();
             if (!_closed) StatusText.Text = "GEMINI LIVE · CONNECTION OR AUDIO ERROR";
         }
@@ -534,6 +544,7 @@ public partial class MainWindow : Window
         }
         catch (Exception ex)
         {
+            _logError(ex);
             AddMessage("CODEX LIVE ERROR", ex.Message, false, true);
             _codexLiveMode = false;
             LiveButton.Content = "LIVE  ◉";
@@ -577,6 +588,7 @@ public partial class MainWindow : Window
         }
         catch (Exception ex)
         {
+            _logError(ex);
             AddMessage("WAKE WORD ERROR", ex.Message, false, true);
             StatusText.Text = "WAKE WORD ERROR";
         }
@@ -643,6 +655,7 @@ public partial class MainWindow : Window
         }
         catch (Exception ex)
         {
+            _logError(ex);
             AddMessage("MICROPHONE ERROR", ex.Message, false, true);
             StatusText.Text = "MICROPHONE ERROR";
         }
@@ -701,6 +714,7 @@ public partial class MainWindow : Window
         }
         catch (Exception ex)
         {
+            _logError(ex);
             AddMessage("CODEX LIVE ERROR", ex.Message, false, true);
             _codexLiveMode = false;
             if (_speechInput.IsListening) await _speechInput.StopAsync();
@@ -767,6 +781,7 @@ public partial class MainWindow : Window
         }
         catch (Exception ex)
         {
+            _logError(ex);
             StopPlayback();
             SpeakButton.IsEnabled = true;
             SpeakButton.Content = "VOICE  ▶";
@@ -993,6 +1008,7 @@ public partial class MainWindow : Window
         }
         catch (Exception ex)
         {
+            _logError(ex);
             if (_closed) return;
             SystemStats.Text = "SYSTEM MONITOR UNAVAILABLE";
             SystemStats.ToolTip = ex.Message;

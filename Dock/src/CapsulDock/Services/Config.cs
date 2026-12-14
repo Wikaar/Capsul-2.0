@@ -251,7 +251,12 @@ internal static class Log
 {
     private static readonly object Gate = new();
 
-    public static void Error(Exception ex) => Write("ERROR " + ex);
+    private static readonly ErrorJournal Journal = new(System.IO.Path.Combine(
+        WikarIsland.Services.AppSettings.DataDir, "error.log"));
+
+    public static void Error(Exception ex) => Journal.Record("Dock", ex);
+    public static void DesktopError(Exception ex) => Journal.Record("Desktop", ex);
+    public static void AssistantError(Exception ex) => Journal.Record("Capsul", ex);
 
     public static void Write(string text)
     {

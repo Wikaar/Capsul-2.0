@@ -618,17 +618,5 @@ public static class App
         }
     }
 
-    public static void LogError(Exception ex)
-    {
-        try
-        {
-            Directory.CreateDirectory(AppSettings.DataDir);
-            File.AppendAllText(Path.Combine(AppSettings.DataDir, "error.log"),
-                $"[{DateTime.Now:yyyy-MM-dd HH:mm:ss}] {ex}\n\n");
-        }
-        catch
-        {
-            // лог не записался — ничего не поделать
-        }
-    }
+    public static void LogError(Exception ex) => CapsulDock.Services.Log.AssistantError(ex);
 }
