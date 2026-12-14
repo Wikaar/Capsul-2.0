@@ -24,8 +24,7 @@ Fish Audio настраивается в **Настройки → Fish Audio**: 
 - In-app provider settings persisted locally, including bilingual UI, agent-tool controls and DPAPI-protected Fish Audio credentials.
 - Provider registry and assistant orchestration contracts.
 - OpenAI-compatible function calling with a constrained local tool allow-list.
-- Windows app launch and graceful visible-window close tools, available to OpenAI-compatible/Codex and Gemini Live tool calling.
-- Gemini Live function calling for local tools; system inspection retains an approval prompt.
+- Windows app launch and graceful visible-window close tools, available to OpenAI-compatible/Codex tool calling; system inspection retains an approval prompt.
 - Live Windows CPU and physical RAM telemetry in the Neural Core footer.
 - Offline microphone dictation through the local Vosk model, with a manual RU / EN model switch.
 - Local wake phrase listening with a configurable name, tolerant matching, automatic sending and spoken answers, a 12-second command window and an on/off toggle that is remembered between launches.

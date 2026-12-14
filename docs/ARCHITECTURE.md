@@ -15,7 +15,7 @@
 | Desktop | WPF shell, composition root, chat UI, tool approval prompts and audio playback |
 | Core | Chat, state, speech and tool-call contracts |
 | AI | OpenAI-compatible provider, Codex App Server bridge, Gemini CLI provider, provider registry and function-call serialization |
-| Voice | Fish Audio TTS, NAudio/WASAPI microphone capture, local Vosk recognition, wake-word activation and an experimental Gemini Live voice bridge (not wired into the UI) |
+| Voice | Fish Audio TTS, NAudio/WASAPI microphone capture, local Vosk recognition, wake-word activation |
 | Neural | Neural Core animation and assistant-state visualization |
 | Memory | Local JSON conversation persistence, including tool-call history |
 | Agents | Agent tool registry and execution contracts |
