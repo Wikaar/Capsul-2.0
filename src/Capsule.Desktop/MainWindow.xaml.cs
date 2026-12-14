@@ -894,7 +894,7 @@ public partial class MainWindow : Window
 
     private async Task RefreshSystemStatsAsync()
     {
-        if (_monitorCaptureInProgress) return;
+        if (_closed || WindowState == WindowState.Minimized || _monitorCaptureInProgress) return;
         _monitorCaptureInProgress = true;
         try
         {
