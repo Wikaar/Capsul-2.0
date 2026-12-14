@@ -473,7 +473,7 @@ public partial class MainWindow : Window
                 StatusText.Text = status;
                 if (status.EndsWith("CONNECTION CLOSED", StringComparison.Ordinal)) _ = StopGeminiAsync();
             });
-            bridge.ErrorReceived += _ => Post(() =>
+            bridge.ErrorReceived += error => Post(() =>
             {
                 StatusText.Text = "GEMINI LIVE · SESSION ERROR";
                 _ = StopGeminiAsync();
