@@ -375,8 +375,7 @@ public partial class MainWindow : Window
     private async Task<object> ExecuteApprovedLocalToolAsync(ChatToolCall call)
     {
         var allowed = _settings.EnableAgentTools && call.Name is "get_local_time" or "get_system_status" or "get_app_info" or "open_application" or "close_application";
-        // Only actions that change the computer need the user's confirmation; read-only tools run directly.
-        var requiresApproval = call.Name is "open_application" or "close_application";
+        var requiresApproval = call.Name is not ("open_application" or "close_application");
         var approval = !allowed ? MessageBoxResult.No :
             !requiresApproval ? MessageBoxResult.Yes :
             MessageBox.Show(this,
@@ -406,8 +405,7 @@ public partial class MainWindow : Window
     private async Task HandleLiveToolCallAsync(GeminiLiveVoiceBridge bridge, GeminiLiveToolCall call)
     {
         var allowed = _settings.EnableAgentTools && call.Name is "get_local_time" or "get_system_status" or "get_app_info" or "open_application" or "close_application";
-        // Only actions that change the computer need the user's confirmation; read-only tools run directly.
-        var requiresApproval = call.Name is "open_application" or "close_application";
+        var requiresApproval = call.Name is not ("open_application" or "close_application");
         var approval = !allowed ? MessageBoxResult.No :
             !requiresApproval ? MessageBoxResult.Yes :
             MessageBox.Show(this,
@@ -632,7 +630,15 @@ public partial class MainWindow : Window
             // Speak only a new answer, but return to listening in every case: after a provider error the
             // microphone used to stay off while the button still showed STOP LIVE.
             if (answered && !string.IsNullOrWhiteSpace(_lastAssistantResponse))
-                await PlayFishAudioAsync(_lastAssistantResponse, waitForPlayback: true);
+            {
+                try { await PlayFishAudioAsync(_lastAssistantResponse, waitForPlayback: true); }
+                catch (Exception ex)
+                {
+                    // A speech failure must not end the conversation: show it and keep listening.
+                    StopPlayback();
+                    AddMessage("VOICE ERROR", ex.Message, false, true);
+                }
+            }
             if (!_codexLiveMode) return;
             if (!_speechInput.IsListening)
                 await _speechInput.StartAsync(GetAvailableSpeechCulture());
@@ -829,10 +835,12 @@ public partial class MainWindow : Window
 
     private bool HasFishAudioConfiguration()
     {
-        if (!string.IsNullOrWhiteSpace(Environment.GetEnvironmentVariable("FISH_AUDIO_API_KEY")))
-            return !string.IsNullOrWhiteSpace(Environment.GetEnvironmentVariable("FISH_AUDIO_VOICE_ID") ?? _settings.FishAudioVoiceId);
-        return !string.IsNullOrWhiteSpace(_settings.FishAudioApiKeyProtected)
-            && !string.IsNullOrWhiteSpace(Environment.GetEnvironmentVariable("FISH_AUDIO_VOICE_ID") ?? _settings.FishAudioVoiceId);
+        // Same rule as PlayFishAudioAsync: an empty environment variable falls back to the saved setting.
+        var hasVoice = !string.IsNullOrWhiteSpace(Environment.GetEnvironmentVariable("FISH_AUDIO_VOICE_ID"))
+            || !string.IsNullOrWhiteSpace(_settings.FishAudioVoiceId);
+        var hasKey = !string.IsNullOrWhiteSpace(Environment.GetEnvironmentVariable("FISH_AUDIO_API_KEY"))
+            || !string.IsNullOrWhiteSpace(_settings.FishAudioApiKeyProtected);
+        return hasKey && hasVoice;
     }
 
     /// <summary>Sets the voice buttons from the current state, in the current interface language.</summary>

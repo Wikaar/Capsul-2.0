@@ -9,9 +9,14 @@ public partial class App : System.Windows.Application
 {
     protected override void OnStartup(StartupEventArgs e)
     {
-        // Without a handler, any exception that escapes an event handler (for example a settings file
+        // Without a handler, an exception that escapes a UI event handler (for example a settings file
         // that cannot be written) closes Capsule without a word. Log it and keep the window open.
         DispatcherUnhandledException += OnDispatcherUnhandledException;
+        // An exception on a background thread still ends the process, but is at least logged.
+        AppDomain.CurrentDomain.UnhandledException += (_, args) =>
+        {
+            if (args.ExceptionObject is Exception exception) WriteCrashLog(exception);
+        };
         TaskScheduler.UnobservedTaskException += (_, args) =>
         {
             WriteCrashLog(args.Exception);
@@ -27,8 +32,11 @@ public partial class App : System.Windows.Application
         e.Handled = true;
     }
 
+    private static readonly object CrashLogLock = new();
+
     private static void WriteCrashLog(Exception exception)
     {
+        lock (CrashLogLock)
         try
         {
             Directory.CreateDirectory(UserDataPaths.Logs);
