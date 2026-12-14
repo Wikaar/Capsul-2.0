@@ -1,6 +1,6 @@
 namespace Capsule.Core;
 
-public enum AssistantState { Standby, Listening, Thinking, Speaking, Error }
+public enum AssistantState { Standby, Listening, Thinking, Speaking, Error, Approval }
 
 public sealed record ChatToolCall(string Id, string Name, string ArgumentsJson);
 public sealed record ChatToolDefinition(string Name, string Description, string ParametersJson);

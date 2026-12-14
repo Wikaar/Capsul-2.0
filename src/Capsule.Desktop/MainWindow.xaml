@@ -1,92 +1,131 @@
 <Window x:Class="Capsule.Desktop.MainWindow"
-        xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
-        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
-        xmlns:neural="clr-namespace:Capsule.Neural;assembly=Capsule.Neural"
-        Title="Capsule 2.0" Height="820" Width="1280" MinHeight="620" MinWidth="640" SizeChanged="Window_SizeChanged"
-        WindowStartupLocation="CenterScreen" Background="#080B14" Foreground="#EAF6FF" FontFamily="Segoe UI">
-  <Window.Resources>
-    <Style TargetType="Button">
-      <Setter Property="Background" Value="#14263A"/><Setter Property="Foreground" Value="#DDF7FF"/>
-      <Setter Property="BorderBrush" Value="#29445F"/><Setter Property="Padding" Value="14,9"/>
-      <Setter Property="Margin" Value="4"/><Setter Property="Cursor" Value="Hand"/>
-    </Style>
-    <Style TargetType="TextBox">
-      <Setter Property="Background" Value="#0D1726"/><Setter Property="Foreground" Value="#EAF6FF"/>
-      <Setter Property="BorderBrush" Value="#29445F"/><Setter Property="Padding" Value="12"/>
-      <Setter Property="CaretBrush" Value="#42D9FF"/>
-    </Style>
-  </Window.Resources>
-  <Grid Margin="24">
-    <Grid.RowDefinitions><RowDefinition Height="Auto"/><RowDefinition Height="*"/><RowDefinition Height="Auto"/></Grid.RowDefinitions>
-    <DockPanel LastChildFill="False" Margin="4,0,4,18">
-      <StackPanel DockPanel.Dock="Left">
-        <TextBlock Text="CAPSULE" FontSize="23" FontWeight="SemiBold" Foreground="#42D9FF" />
-        <TextBlock Text="AUTONOMOUS INTELLIGENCE SYSTEM  /  2.0.0" FontSize="10" Foreground="#71869D" Margin="1,3,0,0"/>
-      </StackPanel>
-      <WrapPanel DockPanel.Dock="Right" HorizontalAlignment="Right" VerticalAlignment="Center">
-        <Button x:Name="UiLanguageButton" Content="RU" Click="UiLanguageButton_Click" Padding="10,6" FontSize="10" ToolTip="Change interface language / Язык интерфейса"/>
-        <Button x:Name="ConnectCodexButton" Content="CONNECT CODEX" Click="ConnectCodexButton_Click" Padding="10,6" FontSize="10" ToolTip="Sign in to Codex with your ChatGPT account in the browser"/>
-            <Button x:Name="SettingsButton" Content="SETTINGS" Click="SettingsButton_Click" Padding="10,6" FontSize="10"/>
-        <Ellipse x:Name="StatusDot" Width="8" Height="8" Fill="#E8B35C" Margin="8,0,8,0"/>
-        <TextBlock x:Name="StatusText" Text="INITIALIZING" Foreground="#91A6BA" FontSize="11" VerticalAlignment="Center"/>
-      </WrapPanel>
-    </DockPanel>
-    <Grid x:Name="WorkspaceGrid" Grid.Row="1">
-      <Grid.RowDefinitions><RowDefinition Height="*"/></Grid.RowDefinitions>
-      <Grid.ColumnDefinitions><ColumnDefinition Width="2.1*"/><ColumnDefinition Width="1.25*"/></Grid.ColumnDefinitions>
-      <Border x:Name="NeuralPanel" Grid.Column="0" Background="#0B1421" BorderBrush="#1D3045" BorderThickness="1" CornerRadius="18" Margin="0,0,12,0">
-        <Grid>
-          <Grid.RowDefinitions><RowDefinition Height="Auto"/><RowDefinition Height="*"/><RowDefinition Height="Auto"/></Grid.RowDefinitions>
-          <StackPanel Margin="22,18,22,0">
-            <TextBlock x:Name="NeuralTitle" Text="NEURAL CORE" FontSize="12" Foreground="#9BB4C8"/>
-            <TextBlock x:Name="NeuralSubtitle" Text="Live neural visualization" FontSize="11" Foreground="#526B82" Margin="0,5,0,0"/>
-          </StackPanel>
-          <neural:NeuralCoreControl x:Name="NeuralCore" Grid.Row="1" Margin="10"/>
-          <StackPanel Grid.Row="2" Orientation="Horizontal" HorizontalAlignment="Center" Margin="0,0,0,20">
-          <TextBlock Text="●" Foreground="#42D9FF" Margin="5,0"/><TextBlock x:Name="StandbyLabel" Text="STANDBY" FontSize="10" Foreground="#91A6BA" Margin="0,0,14,0"/>
-            <TextBlock x:Name="ParticleCount" Text="520 PARTICLES" FontSize="10" Foreground="#526B82" Margin="0,0,14,0"/>
-            <TextBlock x:Name="SystemStats" Text="CPU --  /  RAM --" FontSize="10" Foreground="#71869D"/>
-          </StackPanel>
-        </Grid>
+ xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+ xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+ xmlns:neural="clr-namespace:Capsule.Neural;assembly=Capsule.Neural"
+ Title="Capsul 2.0" Height="700" Width="1160" MinHeight="480" MinWidth="520"
+ WindowStartupLocation="CenterScreen" SizeChanged="Window_SizeChanged" Background="#080F20"
+ Foreground="#F1F5FF" FontFamily="Segoe UI" UseLayoutRounding="True">
+ <WindowChrome.WindowChrome>
+  <WindowChrome CaptionHeight="62" ResizeBorderThickness="7" GlassFrameThickness="0" UseAeroCaptionButtons="False"/>
+ </WindowChrome.WindowChrome>
+ <Window.Resources>
+  <Style TargetType="Button">
+   <Setter Property="Background" Value="#14213D"/>
+   <Setter Property="Foreground" Value="#F1F5FF"/>
+   <Setter Property="BorderBrush" Value="#47557A"/>
+   <Setter Property="Padding" Value="12,7"/>
+   <Setter Property="Margin" Value="3"/>
+   <Setter Property="MinHeight" Value="34"/>
+   <Setter Property="Cursor" Value="Hand"/>
+   <Setter Property="Template">
+    <Setter.Value>
+     <ControlTemplate TargetType="Button">
+      <Border x:Name="Surface" CornerRadius="18" Background="{TemplateBinding Background}"
+       BorderThickness="1" BorderBrush="{TemplateBinding BorderBrush}" Padding="{TemplateBinding Padding}">
+       <ContentPresenter VerticalAlignment="Center" HorizontalAlignment="Center"/>
       </Border>
-      <Grid x:Name="ChatPanel" Grid.Column="1">
-        <Grid.RowDefinitions><RowDefinition Height="Auto"/><RowDefinition Height="*"/><RowDefinition Height="Auto"/></Grid.RowDefinitions>
-        <StackPanel Margin="8,4,8,14">
-          <TextBlock x:Name="ConversationTitle" Text="CONVERSATION" FontSize="12" Foreground="#9BB4C8"/>
-          <TextBlock x:Name="ConversationSubtitle" Text="Local-first assistant interface" FontSize="11" Foreground="#526B82" Margin="0,5,0,0"/>
-        </StackPanel>
-        <Border Grid.Row="1" Background="#0B1421" BorderBrush="#1D3045" BorderThickness="1" CornerRadius="16" Padding="16">
-          <ScrollViewer x:Name="ChatScroll" VerticalScrollBarVisibility="Auto">
-            <StackPanel x:Name="ChatMessages">
-              <TextBlock x:Name="WelcomeText" Text="Capsule is online. Connect Codex or configure a local provider to begin." TextWrapping="Wrap" Foreground="#91A6BA" Margin="0,0,0,12"/>
-            </StackPanel>
-          </ScrollViewer>
-        </Border>
-        <Grid Grid.Row="2" Margin="0,12,0,0">
-          <Grid.RowDefinitions><RowDefinition Height="Auto"/><RowDefinition Height="Auto"/></Grid.RowDefinitions>
-          <TextBox x:Name="MessageInput" MinHeight="82" MaxHeight="140" AcceptsReturn="True" TextWrapping="Wrap"
-                   VerticalScrollBarVisibility="Auto" PreviewKeyDown="MessageInput_PreviewKeyDown"
-                   ToolTip="Enter sends, Shift+Enter adds a line"/>
-          <DockPanel Grid.Row="1" LastChildFill="False" Margin="0,6,0,0">
-            <TextBlock x:Name="ProviderHint" Text="Provider: Ollama (local default)" Foreground="#627B91" FontSize="10" VerticalAlignment="Center"/>
-            <WrapPanel DockPanel.Dock="Right" HorizontalAlignment="Right">
-              <Button x:Name="GeminiButton" Content="Gemini Live" Click="GeminiButton_Click" MinWidth="94"/>
-              <Button x:Name="LiveButton" Content="LIVE  ◉" Click="LiveButton_Click" MinWidth="82" ToolTip="Codex voice mode: local Vosk recognition and Fish Audio speech"/>
-              <Button x:Name="WakeButton" Content="WAKE  ◉" Click="WakeButton_Click" MinWidth="82" ToolTip="Listen locally for the configured wake phrase, then capture a command"/>
-              <Button x:Name="LanguageButton" Content="RU  /  EN" Click="LanguageButton_Click" MinWidth="72" ToolTip="Switch offline dictation between Russian and English Vosk models"/>
-              <Button x:Name="MicButton" Content="MIC  ●" Click="MicButton_Click" MinWidth="82" ToolTip="Start or stop local WASAPI and Vosk dictation"/>
-              <Button x:Name="SpeakButton" Content="VOICE  ▶" Click="SpeakButton_Click" MinWidth="96" ToolTip="Synthesize and play the latest assistant response with Fish Audio"/>
-              <Button x:Name="CancelRequestButton" Content="STOP" Visibility="Collapsed" Click="CancelRequest_Click" MinWidth="110"/>
-              <Button x:Name="SendButton" Content="SEND  →" Click="SendButton_Click" MinWidth="110"/>
-            </WrapPanel>
-          </DockPanel>
-        </Grid>
-      </Grid>
-    </Grid>
-    <DockPanel Grid.Row="2" Margin="4,16,4,0">
-      <TextBlock x:Name="FooterTagline" Text="LOCAL-FIRST  •  MODULAR  •  PROVIDER-NEUTRAL" FontSize="10" Foreground="#526B82"/>
-      <TextBlock DockPanel.Dock="Right" Text="WIKAAR / CAPSULE" FontSize="10" Foreground="#526B82"/>
+      <ControlTemplate.Triggers>
+       <Trigger Property="IsMouseOver" Value="True"><Setter TargetName="Surface" Property="BorderBrush" Value="#00E5FF"/></Trigger>
+       <Trigger Property="IsKeyboardFocused" Value="True"><Setter TargetName="Surface" Property="BorderBrush" Value="White"/></Trigger>
+       <Trigger Property="IsPressed" Value="True"><Setter Property="Opacity" Value="0.7"/></Trigger>
+       <Trigger Property="IsEnabled" Value="False"><Setter Property="Opacity" Value="0.45"/></Trigger>
+      </ControlTemplate.Triggers>
+     </ControlTemplate>
+    </Setter.Value>
+   </Setter>
+  </Style>
+  <Style x:Key="Chrome" TargetType="Button" BasedOn="{StaticResource {x:Type Button}}">
+   <Setter Property="FontFamily" Value="Segoe MDL2 Assets"/>
+   <Setter Property="FontSize" Value="16"/>
+   <Setter Property="Background" Value="Transparent"/>
+   <Setter Property="BorderBrush" Value="Transparent"/>
+   <Setter Property="Padding" Value="9,5"/>
+  </Style>
+ </Window.Resources>
+ <Border BorderBrush="#637699" BorderThickness="1">
+  <Border.Background>
+   <LinearGradientBrush StartPoint="0,0" EndPoint="1,0.65">
+    <GradientStop Color="#DB102744" Offset="0"/>
+    <GradientStop Color="#EC080F20" Offset=".45"/>
+    <GradientStop Color="#D5272448" Offset="1"/>
+   </LinearGradientBrush>
+  </Border.Background>
+  <Grid>
+   <Grid.RowDefinitions><RowDefinition Height="64"/><RowDefinition/></Grid.RowDefinitions>
+   <Border BorderBrush="#3857759C" BorderThickness="0,0,0,1" Padding="20,0,12,0">
+    <DockPanel>
+     <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
+      <Border Width="38" Height="21" CornerRadius="11" BorderThickness="5" BorderBrush="#00E5FF"/>
+      <TextBlock Text="Capsul" FontSize="23" FontWeight="SemiBold" Margin="12,0,14,0"/>
+      <Ellipse x:Name="StatusDot" Width="8" Height="8" Fill="#53EBB6"/>
+     </StackPanel>
+     <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" VerticalAlignment="Center" WindowChrome.IsHitTestVisibleInChrome="True">
+      <Button x:Name="ProviderButton" Click="SettingsButton_Click" MaxWidth="155" ToolTip="{Binding Text,ElementName=ProviderHint}"/>
+      <Button x:Name="ModeButton" Style="{StaticResource Chrome}" Content="&#xE7F4;" Click="ChangeMode"/>
+      <Button x:Name="SettingsButton" Style="{StaticResource Chrome}" Click="SettingsButton_Click"/>
+      <Button x:Name="MinButton" Style="{StaticResource Chrome}" Content="&#xE921;" Click="MinimizeWindow"/>
+      <Button x:Name="CloseButton" Style="{StaticResource Chrome}" Content="&#xE8BB;" Click="CloseWindow"/>
+     </StackPanel>
+     <TextBlock x:Name="StatusText" Margin="10,0" VerticalAlignment="Center" Foreground="#BDCEE5" TextTrimming="CharacterEllipsis" ToolTip="{Binding Text, RelativeSource={RelativeSource Self}}"/>
     </DockPanel>
+   </Border>
+   <Grid x:Name="WorkspaceGrid" Grid.Row="1" Margin="20">
+    <Grid.ColumnDefinitions><ColumnDefinition Width="45*"/><ColumnDefinition Width="55*"/></Grid.ColumnDefinitions>
+    <Border x:Name="NeuralPanel" BorderBrush="#3857759C" BorderThickness="0,0,1,0" Padding="8,0,22,0" Margin="0,0,14,0">
+     <Grid>
+      <Grid.RowDefinitions><RowDefinition/><RowDefinition Height="Auto"/><RowDefinition Height="Auto"/></Grid.RowDefinitions>
+      <neural:NeuralCoreControl x:Name="NeuralCore"/>
+      <DockPanel Grid.Row="1" Margin="5,0,5,12">
+       <TextBlock x:Name="NeuralTitle" FontSize="22" FontWeight="SemiBold"/>
+       <TextBlock x:Name="StandbyLabel" VerticalAlignment="Center" HorizontalAlignment="Right" Foreground="#A1EAFB"/>
+      </DockPanel>
+      <StackPanel Grid.Row="2" ToolTip="{Binding Text,ElementName=SystemStats}">
+       <UniformGrid Columns="3">
+        <StackPanel Margin="6"><TextBlock x:Name="CpuText"/><Polyline x:Name="CpuLine" Stroke="#00E5FF" StrokeThickness="2" Height="34" ClipToBounds="True"/></StackPanel>
+        <StackPanel Margin="6"><TextBlock x:Name="RamText"/><Polyline x:Name="RamLine" Stroke="#B097FF" StrokeThickness="2" Height="34" ClipToBounds="True"/></StackPanel>
+        <StackPanel Margin="6"><TextBlock x:Name="GpuText"/><Polyline x:Name="GpuLine" Stroke="#43E7DB" StrokeThickness="2" Height="34" ClipToBounds="True"/></StackPanel>
+       </UniformGrid>
+       <TextBlock x:Name="SystemStats" FontSize="11" Foreground="#A5B6CE" TextWrapping="Wrap" Margin="6,4"/>
+      </StackPanel>
+     </Grid>
+    </Border>
+    <Grid x:Name="ChatPanel" Grid.Column="1" Margin="8,0">
+     <Grid.RowDefinitions><RowDefinition/><RowDefinition Height="Auto"/><RowDefinition Height="Auto"/></Grid.RowDefinitions>
+     <ScrollViewer x:Name="ChatScroll" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
+      <StackPanel x:Name="ChatMessages" Margin="0,8,6,8">
+       <TextBlock x:Name="WelcomeText" Foreground="#ABBDD9" TextWrapping="Wrap" Margin="6,0,0,16"/>
+      </StackPanel>
+     </ScrollViewer>
+     <WrapPanel x:Name="Tools" Grid.Row="1" Visibility="Collapsed" Margin="0,5">
+      <Button x:Name="GeminiButton" Content="Gemini Live" Click="GeminiButton_Click"/>
+      <Button x:Name="LiveButton" Click="LiveButton_Click"/>
+      <Button x:Name="WakeButton" Click="WakeButton_Click"/>
+      <Button x:Name="LanguageButton" Click="LanguageButton_Click"/>
+      <Button x:Name="SpeakButton" Click="SpeakButton_Click"/>
+      <Button x:Name="ConnectCodexButton" Click="ConnectCodexButton_Click"/>
+      <Button x:Name="UiLanguageButton" Click="UiLanguageButton_Click"/>
+      <TextBlock x:Name="ProviderHint" Foreground="#ABBDD9" Margin="8" TextWrapping="Wrap"/>
+     </WrapPanel>
+     <Border Grid.Row="2" CornerRadius="29" BorderThickness="1" BorderBrush="#657CA5" Background="#93223555" Padding="6" Margin="0,10,0,0">
+      <DockPanel>
+       <Button Style="{StaticResource Chrome}" x:Name="MoreButton" Content="&#xE710;" Click="ToggleTools"/>
+       <Button DockPanel.Dock="Right" x:Name="CancelRequestButton" Visibility="Collapsed" Click="CancelRequest_Click"/>
+       <Button DockPanel.Dock="Right" x:Name="SendButton" Click="SendButton_Click" Background="#00E5FF" Foreground="#080F20" Padding="11,4" FontSize="20"/>
+       <Button DockPanel.Dock="Right" x:Name="MicButton" Click="MicButton_Click" Padding="8,5" Background="Transparent" BorderBrush="Transparent"/>
+       <Grid>
+        <TextBox x:Name="MessageInput" MinHeight="38" MaxHeight="110" FontSize="15" Background="Transparent" BorderThickness="0" Padding="6" VerticalContentAlignment="Center"
+          Foreground="White" CaretBrush="#00E5FF" AcceptsReturn="True" TextWrapping="Wrap" VerticalScrollBarVisibility="Auto" PreviewKeyDown="MessageInput_PreviewKeyDown"/>
+        <TextBlock x:Name="PromptHint" FontSize="15" Margin="9,0" VerticalAlignment="Center" Foreground="#BCCBE2" IsHitTestVisible="False">
+         <TextBlock.Style><Style TargetType="TextBlock">
+          <Setter Property="Visibility" Value="Collapsed"/>
+          <Style.Triggers><DataTrigger Binding="{Binding Text,ElementName=MessageInput}" Value=""><Setter Property="Visibility" Value="Visible"/></DataTrigger></Style.Triggers>
+         </Style></TextBlock.Style>
+        </TextBlock>
+       </Grid>
+      </DockPanel>
+     </Border>
+    </Grid>
+   </Grid>
   </Grid>
+ </Border>
 </Window>
-
