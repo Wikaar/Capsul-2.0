@@ -129,6 +129,24 @@ public sealed class NotificationService
     public event Action<NotificationItem>? Arrived;
     public event Action? HistoryChanged;
 
+    internal void Publish(NotificationItem item)
+    {
+        AppSettings s = App.Settings;
+        if (!s.KnownNotificationApps.ContainsKey(item.AppId))
+        {
+            s.KnownNotificationApps[item.AppId] = item.AppName;
+            s.Save();
+        }
+        if (!s.NotificationsEnabled || s.MutedNotificationApps.Contains(item.AppId)) return;
+
+        History.Insert(0, item);
+        if (History.Count > 30) History.RemoveAt(History.Count - 1);
+        if (item.IsDiscord) DiscordUnread++;
+
+        Arrived?.Invoke(item);
+        HistoryChanged?.Invoke();
+    }
+
     public void Start()
     {
         if (!Available) return;
@@ -191,20 +209,7 @@ public sealed class NotificationService
                     ? (item.IsDiscord ? "Discord" : item.AppId.Split('.', '!').Last())
                     : app.name;
 
-                AppSettings s = App.Settings;
-                if (!s.KnownNotificationApps.ContainsKey(item.AppId))
-                {
-                    s.KnownNotificationApps[item.AppId] = item.AppName;
-                    s.Save();
-                }
-                if (!s.NotificationsEnabled || s.MutedNotificationApps.Contains(item.AppId)) continue;
-
-                History.Insert(0, item);
-                if (History.Count > 30) History.RemoveAt(History.Count - 1);
-                if (item.IsDiscord) DiscordUnread++;
-
-                Arrived?.Invoke(item);
-                HistoryChanged?.Invoke();
+                Publish(item);
             }
         }
         catch (Exception ex)

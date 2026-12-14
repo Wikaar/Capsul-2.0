@@ -542,6 +542,19 @@ public partial class App : Application
             {
                 var window = new Capsule.Desktop.MainWindow(new Capsule.Monitor.SharedSystemMonitor(
                     ReadHostStats, Capsule.Monitor.SharedSystemMonitor.ReadNvidiaAsync), new DesktopSettingsStore(), Log.DesktopError);
+                window.ResponseReady += russian =>
+                {
+                    if (!WikarIsland.App.Started) return;
+                    WikarIsland.App.Notifications.Publish(new WikarIsland.Services.NotificationItem
+                    {
+                        AppId = "capsul.desktop",
+                        AppName = "Capsul 2.0",
+                        Title = "Neural Core",
+                        Body = russian ? "Ответ готов" : "Response ready",
+                        Time = DateTime.Now,
+                        Click = ShowAssistant
+                    });
+                };
                 window.Closed += (_, _) => _assistant = null;
                 _assistant = window;
                 window.Show();

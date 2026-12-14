@@ -76,6 +76,7 @@
               <Button x:Name="LanguageButton" Content="RU  /  EN" Click="LanguageButton_Click" MinWidth="72" ToolTip="Switch offline dictation between Russian and English Vosk models"/>
               <Button x:Name="MicButton" Content="MIC  ●" Click="MicButton_Click" MinWidth="82" ToolTip="Start or stop local WASAPI and Vosk dictation"/>
               <Button x:Name="SpeakButton" Content="VOICE  ▶" Click="SpeakButton_Click" MinWidth="96" ToolTip="Synthesize and play the latest assistant response with Fish Audio"/>
+              <Button x:Name="CancelRequestButton" Content="STOP" Visibility="Collapsed" Click="CancelRequest_Click" MinWidth="110"/>
               <Button x:Name="SendButton" Content="SEND  →" Click="SendButton_Click" MinWidth="110"/>
             </WrapPanel>
           </DockPanel>

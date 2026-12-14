@@ -212,6 +212,41 @@ public partial class MainWindow : Window
         finally { ConnectCodexButton.IsEnabled = true; }
     }
 
+    public event Action<bool>? ResponseReady;
+    private CancellationTokenSource? _pendingRequest;
+
+    private void CancelRequest_Click(object sender, RoutedEventArgs e)
+    {
+        CancelRequestButton.IsEnabled = false;
+        _pendingRequest?.Cancel();
+    }
+
+    private async Task<ChatResponse?> RequestCompletionAsync(ChatRequest request)
+    {
+        using var pending = CancellationTokenSource.CreateLinkedTokenSource(_windowLifetime.Token);
+        _pendingRequest = pending;
+        SendButton.Visibility = Visibility.Collapsed;
+        CancelRequestButton.Content = _isRussian ? "ОТМЕНА" : "CANCEL";
+        CancelRequestButton.IsEnabled = true;
+        CancelRequestButton.Visibility = Visibility.Visible;
+        try
+        {
+            var response = await _provider.CompleteAsync(request, pending.Token);
+            pending.Token.ThrowIfCancellationRequested();
+            return response;
+        }
+        catch (OperationCanceledException) when (pending.IsCancellationRequested)
+        {
+            return null;
+        }
+        finally
+        {
+            _pendingRequest = null;
+            CancelRequestButton.Visibility = Visibility.Collapsed;
+            SendButton.Visibility = Visibility.Visible;
+        }
+    }
+
     private async void SendButton_Click(object sender, RoutedEventArgs e) => await SendAsync();
 
     private async void MessageInput_PreviewKeyDown(object sender, KeyEventArgs e)
@@ -231,27 +266,32 @@ public partial class MainWindow : Window
             AddMessage("SYSTEM", "Stop LIVE before sending a separate text request.", false, true);
             return;
         }
-        if (_speechInput.IsListening)
-        {
-            await _speechInput.StopAsync();
-            MicButton.Content = "MIC  ●";
-        }
-
-        MessageInput.Clear();
-        AddMessage("YOU", prompt, true);
-        _history.Add(new ChatMessage("user", prompt, DateTimeOffset.UtcNow));
         SetBusy(true, AssistantState.Thinking, "THINKING");
-
         try
         {
+            if (_speechInput.IsListening)
+            {
+                await _speechInput.StopAsync();
+                MicButton.Content = "MIC  ●";
+            }
+            if (_closed) return;
+            MessageInput.Clear();
+            AddMessage("YOU", prompt, true);
+            _history.Add(new ChatMessage("user", prompt, DateTimeOffset.UtcNow));
             await _store.SaveAsync(_history.TakeLast(40).ToArray());
             ChatResponse? response = null;
             for (var round = 0; round < 4; round++)
             {
-                response = await _provider.CompleteAsync(new ChatRequest(_history.TakeLast(40).ToArray(),
+                if (_closed) return;
+                response = await RequestCompletionAsync(new ChatRequest(_history.TakeLast(40).ToArray(),
                     "You are Capsule, a poised digital butler with calm, concise, quietly confident warmth and restrained dry wit, inspired by a polished cinematic AI assistant. Never copy famous character lines. Reply in the user's language, adapt naturally between Russian and English, address the user respectfully, anticipate useful next steps without being overbearing, and use local tools when asked. Never claim an action ran unless its result is returned.",
                     _settings.EnableAgentTools ? LocalAgentTools : null));
 
+                if (response is null)
+                {
+                    if (!_closed) SetBusy(false, AssistantState.Standby, _isRussian ? "ОТМЕНЕНО" : "CANCELLED");
+                    return;
+                }
                 if (response.ToolCalls is not { Count: > 0 })
                     break;
 
@@ -276,6 +316,11 @@ public partial class MainWindow : Window
             await _store.SaveAsync(_history.TakeLast(40).ToArray());
             AddMessage("CAPSULE", response.Text, false);
             SetBusy(false, AssistantState.Standby, "READY");
+            if (!_closed && !IsActive)
+            {
+                try { ResponseReady?.Invoke(_isRussian); }
+                catch (Exception notificationError) { _logError(notificationError); }
+            }
         }
         catch (Exception ex)
         {
