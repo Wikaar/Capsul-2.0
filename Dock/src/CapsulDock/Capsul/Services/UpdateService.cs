@@ -59,7 +59,7 @@ public sealed class UpdateService
         foreach (JsonElement a in root.GetProperty("assets").EnumerateArray())
         {
             string? u = a.GetProperty("browser_download_url").GetString();
-            if (u == null || !Path.GetFileName(u).StartsWith("Capsul-2.0-", StringComparison.Ordinal) || !u.EndsWith("-win-x64.zip", StringComparison.OrdinalIgnoreCase)) continue;
+            if (!ReleaseAsset.Matches(LatestTag, u)) continue;
             AssetUrl = u;
             // GitHub сам считает SHA-256 каждого файла релиза — по нему проверяем скачанный архив
             AssetDigest = a.TryGetProperty("digest", out JsonElement d) && d.ValueKind == JsonValueKind.String ? d.GetString() : null;

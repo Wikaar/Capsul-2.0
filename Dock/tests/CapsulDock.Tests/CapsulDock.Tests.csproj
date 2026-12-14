@@ -41,6 +41,7 @@
     <Compile Include="..\..\src\CapsulDock\Capsul\Services\Habits\HabitPhrases.cs" Link="Habits\HabitPhrases.cs" />
     <Compile Include="..\..\src\CapsulDock\Capsul\Services\Learning\LearningRules.cs" Link="Learning\LearningRules.cs" />
     <Compile Include="..\..\src\CapsulDock\Capsul\Services\SafetyRules.cs" Link="SafetyRules.cs" />
+    <Compile Include="../../src/CapsulDock/Capsul/Services/ReleaseAsset.cs" Link="ReleaseAsset.cs" />
   </ItemGroup>
 
   <ItemGroup>

@@ -100,6 +100,6 @@ public sealed class SettingsFileTests : IDisposable
         var f = new SettingsFile(P("settings.json"));
         Assert.Null(f.Take("EWeLink", P("ewelink.json")));
         Assert.True(File.Exists(P("ewelink.json.bak")));
-        Assert.Empty(Directory.GetFiles(_dir).Where(x => x.EndsWith("ewelink.json")));
+        Assert.DoesNotContain(Directory.GetFiles(_dir), x => x.EndsWith("ewelink.json"));
     }
 }
