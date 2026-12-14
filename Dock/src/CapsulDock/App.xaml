@@ -4,6 +4,10 @@
              ShutdownMode="OnExplicitShutdown">
     <Application.Resources>
         <ResourceDictionary>
+            <Color x:Key="CapsuleBackground">#080B14</Color>
+            <Color x:Key="CapsuleAccent">#42D9FF</Color>
+            <SolidColorBrush x:Key="CapsuleBackgroundBrush" Color="{StaticResource CapsuleBackground}" />
+            <SolidColorBrush x:Key="CapsuleAccentBrush" Color="{StaticResource CapsuleAccent}" />
             <ResourceDictionary.MergedDictionaries>
                 <ResourceDictionary Source="Theme.xaml" />
                 <ResourceDictionary Source="Capsul/CapsulResources.xaml" />
