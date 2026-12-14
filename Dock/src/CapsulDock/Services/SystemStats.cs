@@ -8,7 +8,7 @@ using NAudio.CoreAudioApi;
 namespace CapsulDock.Services;
 
 /// <summary>Нагрузка ПК для виджета «Система». Без прав администратора и без драйверов.</summary>
-public sealed class SystemStats
+public sealed class SystemStats : IDisposable
 {
     // ---------- процессор: GetSystemTimes ----------
     [StructLayout(LayoutKind.Sequential)]
@@ -32,6 +32,11 @@ public sealed class SystemStats
     [DllImport("pdh.dll")] private static extern int PdhCollectQueryData(IntPtr query);
     [DllImport("pdh.dll", CharSet = CharSet.Unicode)]
     private static extern int PdhGetFormattedCounterArray(IntPtr counter, uint format, ref uint size, out uint count, IntPtr buffer);
+
+    [DllImport("pdh.dll")] private static extern int PdhCloseQuery(IntPtr query);
+
+    private Capsule.Monitor.SystemSnapshot? _sample;
+    public Capsule.Monitor.SystemSnapshot? Sample => System.Threading.Volatile.Read(ref _sample);
 
     private const uint PDH_FMT_DOUBLE = 0x200;
     private const int PDH_MORE_DATA = unchecked((int)0x800007D2);
@@ -69,26 +74,41 @@ public sealed class SystemStats
             Log.Error(ex);
             _gpuCounter = IntPtr.Zero;
         }
-        _timer.Tick += (_, _) => Poll();
+        _timer.Tick += OnTick;
         _timer.Start();
         Poll();
+    }
+
+    private void OnTick(object? sender, EventArgs e) => Poll();
+
+    public void Dispose()
+    {
+        _timer.Stop();
+        _timer.Tick -= OnTick;
+        if (_gpuQuery != IntPtr.Zero) PdhCloseQuery(_gpuQuery);
+        _gpuQuery = _gpuCounter = IntPtr.Zero;
+        _audio?.Dispose();
+        _audio = null;
     }
 
     private void Poll()
     {
         try
         {
+            double? cpu = null;
             if (GetSystemTimes(out var idle, out var kernel, out var user))
             {
                 ulong total = kernel.Value + user.Value; // kernel включает idle
                 ulong dIdle = idle.Value - _lastIdle, dTotal = total - _lastTotal;
-                if (_lastTotal != 0 && dTotal > 0) Cpu = Math.Clamp(100.0 * (dTotal - dIdle) / dTotal, 0, 100);
+                if (_lastTotal != 0 && total > _lastTotal && idle.Value >= _lastIdle && dIdle <= dTotal)
+                    cpu = Cpu = 100.0 * (dTotal - dIdle) / dTotal;
                 _lastIdle = idle.Value;
                 _lastTotal = total;
             }
 
             var m = new MEMORYSTATUSEX { dwLength = (uint)Marshal.SizeOf<MEMORYSTATUSEX>() };
-            if (GlobalMemoryStatusEx(ref m))
+            var valid = GlobalMemoryStatusEx(ref m) && m.ullTotalPhys > 0 && m.ullAvailPhys <= m.ullTotalPhys;
+            if (valid)
             {
                 Ram = m.dwMemoryLoad;
                 RamTotalGb = m.ullTotalPhys / 1073741824.0;
@@ -96,6 +116,9 @@ public sealed class SystemStats
             }
 
             Gpu = ReadGpu();
+            System.Threading.Volatile.Write(ref _sample, new Capsule.Monitor.SystemSnapshot(
+                DateTimeOffset.UtcNow, cpu, valid ? m.ullTotalPhys - m.ullAvailPhys : null,
+                valid ? m.ullTotalPhys : null, Gpu));
             ReadNetwork();
         }
         catch (Exception ex)
@@ -111,21 +134,23 @@ public sealed class SystemStats
         if (PdhCollectQueryData(_gpuQuery) != 0) return null;
         uint size = 0;
         int r = PdhGetFormattedCounterArray(_gpuCounter, PDH_FMT_DOUBLE, ref size, out uint count, IntPtr.Zero);
-        if (r != PDH_MORE_DATA || size == 0) return 0;
+        if (r != PDH_MORE_DATA || size == 0) return null;
         IntPtr buf = Marshal.AllocHGlobal((int)size);
         try
         {
             if (PdhGetFormattedCounterArray(_gpuCounter, PDH_FMT_DOUBLE, ref size, out count, buf) != 0) return null;
             // PDH_FMT_COUNTERVALUE_ITEM_W на x64: указатель на имя (8) + статус (4) + выравнивание (4) + double (8)
             double sum = 0;
+            bool found = false;
             for (int i = 0; i < count; i++)
             {
                 IntPtr item = buf + i * 24;
                 uint status = (uint)Marshal.ReadInt32(item, 8);
-                if (status != 0) continue;
+                if (status > 1) continue;
+                found = true;
                 sum += BitConverter.Int64BitsToDouble(Marshal.ReadInt64(item, 16));
             }
-            return Math.Clamp(sum, 0, 100);
+            return found && double.IsFinite(sum) ? Math.Clamp(sum, 0, 100) : null;
         }
         finally
         {

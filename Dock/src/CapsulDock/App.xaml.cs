@@ -517,13 +517,31 @@ public partial class App : Application
 
     private static Capsule.Desktop.MainWindow? _assistant;
 
+    private static Capsule.Monitor.SystemSnapshot? ReadHostStats()
+    {
+        var sample = Stats.Sample;
+        var sensors = WikarIsland.App.SystemMonitor?.Current;
+        if (sample == null || sensors?.Gpu is not { } gpu ||
+            DateTimeOffset.UtcNow - sensors.CapturedAt > TimeSpan.FromSeconds(4)) return sample;
+
+        const double gib = 1073741824d;
+        return sample with
+        {
+            GpuPercent = gpu.Load ?? sample.GpuPercent,
+            GpuTemperatureCelsius = gpu.Temperature,
+            GpuMemoryUsedBytes = gpu.MemoryUsedGb * gib,
+            GpuMemoryTotalBytes = gpu.MemoryTotalGb * gib
+        };
+    }
+
     private static void ShowAssistant()
     {
         try
         {
             if (_assistant is null)
             {
-                var window = new Capsule.Desktop.MainWindow { DockGpuPercent = () => Stats.Gpu };
+                var window = new Capsule.Desktop.MainWindow(new Capsule.Monitor.SharedSystemMonitor(
+                    ReadHostStats, Capsule.Monitor.SharedSystemMonitor.ReadNvidiaAsync));
                 window.Closed += (_, _) => _assistant = null;
                 _assistant = window;
                 window.Show();
@@ -594,6 +612,7 @@ public partial class App : Application
     protected override void OnExit(ExitEventArgs e)
     {
         RestoreTaskbar();
+        Stats?.Dispose();
         base.OnExit(e);
     }
 

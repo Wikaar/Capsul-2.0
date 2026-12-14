@@ -43,7 +43,8 @@ public partial class MainWindow : Window
     private bool _isSpeaking;
     private bool _codexLiveMode;
     private TaskCompletionSource<Exception?>? _playbackCompletion;
-    private readonly WindowsSystemMonitor _systemMonitor = new();
+    private readonly ISystemMonitor _systemMonitor;
+    private readonly CancellationTokenSource _monitorLifetime = new();
     private readonly DispatcherTimer _monitorTimer = new() { Interval = TimeSpan.FromSeconds(3) };
     private bool _monitorCaptureInProgress;
     private bool _closed;
@@ -52,10 +53,9 @@ public partial class MainWindow : Window
     private GeminiLiveVoiceBridge? _liveVoice;
     private bool _isRussian = true;
 
-    public Func<double?>? DockGpuPercent { get; init; }
-
-    public MainWindow()
+    public MainWindow(ISystemMonitor monitor)
     {
+        _systemMonitor = monitor;
         InitializeComponent();
         RegisterAgentTools();
         Loaded += MainWindow_Loaded;
@@ -871,6 +871,8 @@ public partial class MainWindow : Window
     private void MainWindow_Closed(object? sender, EventArgs e)
     {
         _closed = true;
+        _monitorLifetime.Cancel();
+        _monitorLifetime.Dispose();
         _monitorTimer.Tick -= MonitorTimer_Tick;
         _monitorTimer.Stop();
         _speechInput.TextRecognized -= SpeechInput_TextRecognized;
@@ -970,23 +972,25 @@ public partial class MainWindow : Window
         _monitorCaptureInProgress = true;
         try
         {
-            var snapshot = await _systemMonitor.CaptureAsync();
+            var snapshot = await _systemMonitor.CaptureAsync(_monitorLifetime.Token);
+            if (_closed) return;
             var cpu = snapshot.CpuPercent.HasValue ? $"{snapshot.CpuPercent.Value:0}%" : "--";
             var memory = snapshot.MemoryUsedBytes.HasValue && snapshot.MemoryTotalBytes is > 0
                 ? $"{snapshot.MemoryUsedBytes.Value / 1024d / 1024d / 1024d:0.0}/{snapshot.MemoryTotalBytes.Value / 1024d / 1024d / 1024d:0.0} GB"
                 : "--";
-            var gpuValue = snapshot.GpuPercent ?? DockGpuPercent?.Invoke();
+            var gpuValue = snapshot.GpuPercent;
             var gpu = gpuValue.HasValue ? $"{gpuValue.Value:0}%" : "--";
             var vram = snapshot.GpuMemoryUsedBytes.HasValue && snapshot.GpuMemoryTotalBytes is > 0
                 ? $"{snapshot.GpuMemoryUsedBytes.Value / 1024d / 1024d / 1024d:0.0}/{snapshot.GpuMemoryTotalBytes.Value / 1024d / 1024d / 1024d:0.0} GB"
                 : "--";
             SystemStats.Text = $"CPU {cpu}  /  RAM {memory}  /  GPU {gpu}  /  VRAM {vram}";
             SystemStats.ToolTip = snapshot.GpuTemperatureCelsius.HasValue
-                ? $"NVIDIA GPU temperature: {snapshot.GpuTemperatureCelsius.Value:0} °C"
-                : "GPU temperature unavailable (nvidia-smi not detected).";
+                ? $"GPU temperature: {snapshot.GpuTemperatureCelsius.Value:0} °C"
+                : "GPU temperature unavailable.";
         }
         catch (Exception ex)
         {
+            if (_closed) return;
             SystemStats.Text = "SYSTEM MONITOR UNAVAILABLE";
             SystemStats.ToolTip = ex.Message;
         }

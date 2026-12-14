@@ -549,8 +549,11 @@ public sealed class SystemPanel : LivePanel
         StartSensors();
         SystemStats s = App.Stats;
         WikarIsland.Services.SystemSnapshot? sensors = WikarIsland.App.Started ? WikarIsland.App.SystemMonitor.Current : null;
-        Set(_cpu, _cpuFill, s.Cpu, $"{s.Cpu:0}%" + Extra(sensors?.Cpu));
-        Set(_ram, _ramFill, s.Ram, $"{s.RamUsedGb:0.0} / {s.RamTotalGb:0.0} ГБ");
+        var sample = s.Sample;
+        Set(_cpu, _cpuFill, sample?.CpuPercent ?? 0,
+            (sample?.CpuPercent is double cpu ? $"{cpu:0}%" : "нет данных") + Extra(sensors?.Cpu));
+        Set(_ram, _ramFill, sample?.MemoryTotalBytes is > 0 ? s.Ram : 0,
+            sample?.MemoryTotalBytes is > 0 ? $"{s.RamUsedGb:0.0} / {s.RamTotalGb:0.0} ГБ" : "нет данных");
         Set(_gpu, _gpuFill, s.Gpu ?? 0, (s.Gpu is double g ? $"{g:0}%" : "нет данных") + Extra(sensors?.Gpu));
         _cpu.ToolTip = sensors is { Cpu.Temperature: null }
             ? (sensors.IsAdmin ? "Температура процессора: нужен драйвер PawnIO"

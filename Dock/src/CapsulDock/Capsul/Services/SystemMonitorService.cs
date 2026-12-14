@@ -23,6 +23,7 @@ public sealed record TempSensor(string Group, string Name, double Celsius);
 
 public sealed class SystemSnapshot
 {
+    public DateTimeOffset CapturedAt { get; } = DateTimeOffset.UtcNow;
     public ChipStats? Cpu { get; init; }
     public ChipStats? Gpu { get; init; }
     public double RamUsedGb { get; init; }
@@ -42,6 +43,7 @@ public sealed class SystemMonitorService : IDisposable
     private readonly object _pollLock = new();  // сам опрос: первое открытие датчиков — пара секунд, UI его не ждёт
     private Computer? _computer;
     private Timer? _timer;
+    private volatile bool _disposed;
 
     /// <summary>
     /// Показания со стороны (в Доке — помощник CapsulSensors с правами администратора): температура, частота и мощность CPU/GPU,
@@ -55,7 +57,8 @@ public sealed class SystemMonitorService : IDisposable
     /// </summary>
     public static Action? EnableSensorsInstead;
 
-    public SystemSnapshot? Current { get; private set; }
+    private volatile SystemSnapshot? _current;
+    public SystemSnapshot? Current { get => _current; private set => _current = value; }
     public event Action? Updated;
 
     public static bool IsAdmin
@@ -74,6 +77,7 @@ public sealed class SystemMonitorService : IDisposable
     {
         lock (_lock)
         {
+            if (_disposed) return;
             _holders.Add(who);
             if (_timer != null) return;
             _timer = new Timer(_ => Poll(), null, 0, 1500);
@@ -96,6 +100,7 @@ public sealed class SystemMonitorService : IDisposable
         if (!Monitor.TryEnter(_pollLock)) return; // прошлый опрос ещё идёт
         try
         {
+            if (_disposed) return;
             if (_computer == null)
             {
                 var computer = new Computer
@@ -112,7 +117,7 @@ public sealed class SystemMonitorService : IDisposable
 
             foreach (IHardware hw in _computer.Hardware) UpdateDeep(hw);
             Current = WithExternal(Read(_computer));
-            Updated?.Invoke();
+            if (!_disposed) Updated?.Invoke();
         }
         catch (Exception ex)
         {
@@ -287,7 +292,13 @@ public sealed class SystemMonitorService : IDisposable
 
     public void Dispose()
     {
-        Stop();
+        lock (_lock)
+        {
+            _disposed = true;
+            _holders.Clear();
+            _timer?.Dispose();
+            _timer = null;
+        }
         lock (_pollLock)
         {
             try { _computer?.Close(); } catch { }
