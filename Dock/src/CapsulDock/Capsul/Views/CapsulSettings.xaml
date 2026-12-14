@@ -1,0 +1,881 @@
+<!-- Настройки Капсулы для «Центра Капсулы»: страницы разделов. Разметка перенесена из вкладки настроек панели Капсулы;
+     пустые StackPanel «Slot_…» заполняет Центр (настройки дока, команды, плагины). -->
+<UserControl x:Class="WikarIsland.Views.CapsulSettings"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
+    <StackPanel x:Name="Pages">
+    <StackPanel x:Name="Pg_control" Tag="control" Visibility="Collapsed">
+        <StackPanel x:Name="Slot_control"/>
+    </StackPanel>
+    <StackPanel x:Name="Pg_assistant" Tag="assistant" Visibility="Collapsed">
+        <StackPanel x:Name="Slot_assistant"/>
+        <StackPanel Orientation="Horizontal" Margin="4,14,0,6">
+            <TextBlock Text="КАПСУЛКА" Style="{StaticResource SetGroup}"/>
+            <ToggleButton x:Name="Help2" Style="{StaticResource HelpToggle}"/>
+        </StackPanel>
+        <TextBlock Style="{StaticResource SetHint}" Margin="4,0,4,6" Text="Скажи «Капсулка, …» (или Капсуль, Капсула, Капс): открой браузер, включи на ютубе…, открой диспетчер задач, микшер громкости, сделай дискорд потише, запусти Valheim, запусти World of Warcraft, громкость 30, следующий трек, таймер на 10 минут, напомни через час…, какая погода, освободи память, закрой всё кроме Discord, выключи компьютер. Всё остальное — разговор с ИИ. Клик по капсуле — замолчать."
+                   Visibility="{Binding IsChecked, ElementName=Help2, Converter={StaticResource BoolToVis}}"/>
+        <Border Style="{StaticResource SetCard}">
+            <StackPanel>
+        <CheckBox x:Name="VoiceEnabledBox" Content="Слушать слово «Капсулка»" Style="{StaticResource SetCheck}" Click="Voice_Changed"/>
+        <TextBlock x:Name="VoiceStatus" Style="{StaticResource SetHint}" Margin="0,0,0,4"/>
+        <TextBlock Text="Говорить без слова — горячая клавиша" Style="{StaticResource SetHint}" Margin="0,4,0,2"/>
+        <DockPanel Margin="0,0,0,4">
+            <Button DockPanel.Dock="Right" Style="{StaticResource SetButton}" Margin="6,0,0,0" Content="Применить" Click="VoiceHotkey_Click"/>
+            <TextBox x:Name="VoiceHotkeyBox" Style="{StaticResource SetBox}"/>
+        </DockPanel>
+            </StackPanel>
+        </Border>
+        <TextBlock Text="РАЗГОВОР" Style="{StaticResource SetGroup}" Margin="4,14,0,6"/>
+        <Border Style="{StaticResource SetCard}">
+            <StackPanel>
+        <CheckBox x:Name="VoiceFollowUpBox" Style="{StaticResource SetCheck}" Click="Voice_Changed">
+            <StackPanel>
+                <TextBlock Text="Режим разговора" TextWrapping="Wrap"/>
+                <TextBlock Text="После команды ещё 10 секунд слушать без слова «Капсулка»; «спасибо» или «хватит» — закончить" FontSize="11" Foreground="{DynamicResource ThF_FF8C8C97}" TextWrapping="Wrap" Margin="0,2,0,0"/>
+            </StackPanel>
+        </CheckBox>
+        <CheckBox x:Name="VoiceAckBox" Style="{StaticResource SetCheck}" Click="Voice_Changed">
+            <StackPanel>
+                <TextBlock Text="Подтверждать команды голосом" TextWrapping="Wrap"/>
+                <TextBlock Text="Как Джарвис: «Есть, сэр», «Сделано»" FontSize="11" Foreground="{DynamicResource ThF_FF8C8C97}" TextWrapping="Wrap" Margin="0,2,0,0"/>
+            </StackPanel>
+        </CheckBox>
+        <CheckBox x:Name="VoiceGreetBox" Style="{StaticResource SetCheck}" Click="Voice_Changed">
+            <StackPanel>
+                <TextBlock Text="Отвечать на имя, как дворецкий" TextWrapping="Wrap"/>
+                <TextBlock Text="Скажите «Капсулка» и помолчите — сразу «Слушаю, сэр». Фразы озвучиваются заранее и звучат без задержки, вместо звонка" FontSize="11" Foreground="{DynamicResource ThF_FF8C8C97}" TextWrapping="Wrap" Margin="0,2,0,0"/>
+            </StackPanel>
+        </CheckBox>
+        <CheckBox x:Name="LiveBargeInBox" Style="{StaticResource SetCheck}" Click="Live_Changed">
+            <StackPanel>
+                <TextBlock Text="Перебивать словами «стоп», «хватит» или «Капсулка»" TextWrapping="Wrap"/>
+                <TextBlock Text="Работает и с колонками: пока Капсулка говорит, её слушает офлайн-распознавание — она замолкает и ждёт новую команду" FontSize="11" Foreground="{DynamicResource ThF_FF8C8C97}" TextWrapping="Wrap" Margin="0,2,0,0"/>
+            </StackPanel>
+        </CheckBox>
+        <CheckBox x:Name="EchoCancelBox" Style="{StaticResource SetCheck}" Click="Live_Changed">
+            <StackPanel>
+                <TextBlock Text="Перебивать любой фразой (эхоподавление)" TextWrapping="Wrap"/>
+                <TextBlock Text="Микрофон с эхоподавлением Windows вычитает голос Капсулки из колонок — её можно перебить на полуслове, как человека. Если микрофон стал хуже слышать — выключи" FontSize="11" Foreground="{DynamicResource ThF_FF8C8C97}" TextWrapping="Wrap" Margin="0,2,0,0"/>
+            </StackPanel>
+        </CheckBox>
+        <CheckBox x:Name="ThinkingFillerBox" Style="{StaticResource SetCheck}" Click="Live_Changed">
+            <StackPanel>
+                <TextBlock Text="Заминки «Секунду, сэр», если ответ задерживается" TextWrapping="Wrap"/>
+                <TextBlock Text="Короткая фраза из кэша, пока ИИ думает дольше секунды. Бесплатно: фразы озвучены заранее" FontSize="11" Foreground="{DynamicResource ThF_FF8C8C97}" TextWrapping="Wrap" Margin="0,2,0,0"/>
+            </StackPanel>
+        </CheckBox>
+        <CheckBox x:Name="InitiativeBox" Style="{StaticResource SetCheck}" Click="Live_Changed">
+            <StackPanel>
+                <TextBlock Text="Капсулка сама заговаривает" TextWrapping="Wrap"/>
+                <TextBlock Text="Утром — приветствие с погодой, после долгого отсутствия — «С возвращением», после долгой игры — ремарка. Не в игре и не в «Не беспокоить», не чаще раза в три часа. Фразы — в файле личности" FontSize="11" Foreground="{DynamicResource ThF_FF8C8C97}" TextWrapping="Wrap" Margin="0,2,0,0"/>
+            </StackPanel>
+        </CheckBox>
+        <CheckBox x:Name="InitiativeOftenBox" Style="{StaticResource SetCheck}" Click="Live_Changed">
+            <StackPanel>
+                <TextBlock Text="Заговаривать чаще" TextWrapping="Wrap"/>
+                <TextBlock Text="Не чаще раза в час вместо раза в три часа" FontSize="11" Foreground="{DynamicResource ThF_FF8C8C97}" TextWrapping="Wrap" Margin="0,2,0,0"/>
+            </StackPanel>
+        </CheckBox>
+            </StackPanel>
+        </Border>
+        <TextBlock Text="КАК ВАС ЗОВУТ" Style="{StaticResource SetGroup}" Margin="4,14,0,6"/>
+        <Border Style="{StaticResource SetCard}">
+            <StackPanel>
+        <TextBox x:Name="UserNameBox" Style="{StaticResource SetBox}" Margin="0,4,0,4" TextChanged="Profile_TextChanged"/>
+            </StackPanel>
+        </Border>
+        <TextBlock Text="ВАШ ПОЛ" Style="{StaticResource SetGroup}" Margin="4,14,0,6"/>
+        <Border Style="{StaticResource SetCard}">
+        <WrapPanel>
+            <RadioButton x:Name="GenderMale" Content="мужской" GroupName="UserGender" Style="{StaticResource SetRadio}" Click="Profile_Changed"/>
+            <RadioButton x:Name="GenderFemale" Content="женский" GroupName="UserGender" Style="{StaticResource SetRadio}" Click="Profile_Changed"/>
+            <RadioButton x:Name="GenderNone" Content="не указывать" GroupName="UserGender" Style="{StaticResource SetRadio}" Click="Profile_Changed"/>
+        </WrapPanel>
+        </Border>
+        <TextBlock Text="ОБРАЩЕНИЕ" Style="{StaticResource SetGroup}" Margin="4,14,0,6"/>
+        <Border Style="{StaticResource SetCard}">
+            <StackPanel>
+        <RadioButton x:Name="AddrSir" Content="сэр / мэм" GroupName="AddressStyle" Style="{StaticResource SetRadio}" Click="Profile_Changed"/>
+        <RadioButton x:Name="AddrTitle" Content="мистер / мисс + имя" GroupName="AddressStyle" Style="{StaticResource SetRadio}" Click="Profile_Changed"/>
+        <RadioButton x:Name="AddrGos" Content="господин / госпожа + имя" GroupName="AddressStyle" Style="{StaticResource SetRadio}" Click="Profile_Changed"/>
+        <RadioButton x:Name="AddrName" Content="только по имени" GroupName="AddressStyle" Style="{StaticResource SetRadio}" Click="Profile_Changed"/>
+        <RadioButton x:Name="AddrCustom" Content="своё" GroupName="AddressStyle" Style="{StaticResource SetRadio}" Click="Profile_Changed"/>
+        <TextBox x:Name="AddressCustomBox" Style="{StaticResource SetBox}" Margin="0,4,0,4" Visibility="Collapsed" TextChanged="Profile_TextChanged"/>
+        <TextBlock Style="{StaticResource SetHint}" Margin="0,4,0,2" TextWrapping="Wrap"
+                   Text="Если пол не указан, Капсулка обращается по имени. Пол нужен ещё и для окончаний: «вы просили» — «вы просила»."/>
+            </StackPanel>
+        </Border>
+        <TextBlock Text="ПРЕДПРОСМОТР" Style="{StaticResource SetGroup}" Margin="4,14,0,6"/>
+        <Border Style="{StaticResource SetCard}">
+        <DockPanel>
+            <Button DockPanel.Dock="Right" Style="{StaticResource SetButton}" Margin="6,0,0,0" Content="Прослушать" Click="ProfileListen_Click"/>
+            <TextBlock x:Name="AddressPreview" FontSize="13.5" Foreground="{StaticResource TextMain}" FontFamily="{StaticResource UiFont}"
+                       VerticalAlignment="Center" TextWrapping="Wrap"/>
+        </DockPanel>
+        </Border>
+        <TextBlock Text="ЛИЧНОСТЬ" Style="{StaticResource SetGroup}" Margin="4,14,0,6"/>
+        <Border Style="{StaticResource SetCard}">
+            <StackPanel>
+        <TextBlock Style="{StaticResource SetHint}" Margin="0,2,0,6" TextWrapping="Wrap"
+                   Text="Характер Капсулки, длина ответов и короткие фразы («Слушаю, сэр», «Готово», прощание) лежат в файле personality.md (общий с Wikar Dynamic Capsul). Откройте его в Блокноте — внутри подробная инструкция и примеры других характеров. Изменения работают со следующей фразы, перезапуск не нужен."/>
+        <WrapPanel>
+            <Button Style="{StaticResource SetButton}" Margin="0,0,6,6" Content="Открыть файл личности" Click="PersonalityOpen_Click"/>
+            <Button Style="{StaticResource SetButton}" Margin="0,0,6,6" Content="Показать в папке" Click="PersonalityFolder_Click"/>
+            <Button Style="{StaticResource SetButton}" Margin="0,0,6,6" Content="Сбросить к стандартной" Click="PersonalityReset_Click"/>
+        </WrapPanel>
+        <TextBlock x:Name="PersonalityStatus" Style="{StaticResource SetHint}" Margin="0,2,0,2" TextWrapping="Wrap"/>
+            </StackPanel>
+        </Border>
+    </StackPanel>
+    <StackPanel x:Name="Pg_voice" Tag="voice" Visibility="Collapsed">
+        <TextBlock Text="ГОЛОС" Style="{StaticResource SetGroup}" Margin="4,14,0,6"/>
+        <Border Style="{StaticResource SetCard}">
+            <StackPanel>
+        <Grid Margin="0,4,0,6">
+            <Button x:Name="VoicePickButton" Style="{StaticResource FlatButton}" Margin="0" HorizontalAlignment="Stretch"
+                    HorizontalContentAlignment="Left" Click="VoicePicker_Click" Tag="VoicePopup"/>
+            <Popup x:Name="VoicePopup" PlacementTarget="{Binding ElementName=VoicePickButton}" Placement="Bottom"
+                   VerticalOffset="6" StaysOpen="False" AllowsTransparency="True" PopupAnimation="Fade">
+                <Border Background="{DynamicResource ThB_FF24242C}" CornerRadius="10" Padding="6" BorderBrush="{DynamicResource ThB_33FFFFFF}" BorderThickness="1">
+                    <ScrollViewer MaxHeight="380" VerticalScrollBarVisibility="Auto">
+                        <StackPanel x:Name="VoicesPanel" MinWidth="330"/>
+                    </ScrollViewer>
+                </Border>
+            </Popup>
+        </Grid>
+        <WrapPanel Margin="0,6,0,0">
+            <Button Style="{StaticResource SetButton}" Content="Прослушать" Click="VoiceTest_Click"/>
+        </WrapPanel>
+        <CheckBox x:Name="DuckMusicBox" Style="{StaticResource SetCheck}" Click="Voice_Changed">
+            <StackPanel>
+                <TextBlock Text="Приглушать музыку, пока Капсулка слушает и говорит" TextWrapping="Wrap"/>
+                <TextBlock Text="Как навигатор в машине: музыка плавно тише, после ответа громкость возвращается" FontSize="11" Foreground="{DynamicResource ThF_FF8C8C97}" TextWrapping="Wrap" Margin="0,2,0,0"/>
+            </StackPanel>
+        </CheckBox>
+        <StackPanel x:Name="DuckOptions">
+            <TextBlock Text="Музыка во время ответа" Style="{StaticResource SetHint}" Margin="0,6,0,2"/>
+            <DockPanel>
+                <TextBlock x:Name="DuckLevelText" DockPanel.Dock="Right" Style="{StaticResource SetHint}" VerticalAlignment="Center" Margin="10,0,0,0" MinWidth="34"/>
+                <Slider x:Name="DuckLevelSlider" Minimum="0" Maximum="0.6" SmallChange="0.05" LargeChange="0.1"
+                        IsSnapToTickEnabled="True" TickFrequency="0.05"
+                        VerticalAlignment="Center" ValueChanged="DuckLevel_Changed"/>
+            </DockPanel>
+            <CheckBox x:Name="DuckOthersBox" Style="{StaticResource SetCheck}" Click="Voice_Changed">
+                <StackPanel>
+                    <TextBlock Text="Приглушать и плееры вне Капсулы" TextWrapping="Wrap"/>
+                    <TextBlock Text="Браузеры, Spotify, Яндекс Музыка, VLC, AIMP и другие. Игры и Discord не трогаются" FontSize="11" Foreground="{DynamicResource ThF_FF8C8C97}" TextWrapping="Wrap" Margin="0,2,0,0"/>
+                </StackPanel>
+            </CheckBox>
+        </StackPanel>
+            </StackPanel>
+        </Border>
+        <StackPanel Orientation="Horizontal" Margin="4,14,0,6">
+            <TextBlock Text="СВОЙ ГОЛОС — FISH AUDIO" Style="{StaticResource SetGroup}"/>
+            <ToggleButton x:Name="Help3" Style="{StaticResource HelpToggle}"/>
+        </StackPanel>
+        <TextBlock Style="{StaticResource SetHint}" Margin="4,0,4,6" Text="Свой голос с fish.audio: войдите на сайте, создайте ключ на странице API Keys и выберите голос — ID это хвост ссылки на голос (fish.audio/…/m/ID). Модель s2.1-pro-free бесплатная. Голос идёт потоком: начинает звучать, пока остаток фразы ещё синтезируется. Скорость: «Качество» — около полсекунды до первого звука, «Быстро» — около 0,3 с, «Быстрее всего» — ещё быстрее, но чуть проще звучит. «Прослушать» покажет, сколько миллисекунд прошло на самом деле. Короткие фразы («Слушаю, сэр», «Готово») один раз озвучиваются и дальше звучат с диска мгновенно и бесплатно. Если Fish Audio не ответит, Капсулка скажет голосом Брайан, а без интернета — голосом Windows. Используйте голоса, на которые у вас есть права."
+                   Visibility="{Binding IsChecked, ElementName=Help3, Converter={StaticResource BoolToVis}}"/>
+        <Border Style="{StaticResource SetCard}">
+            <StackPanel>
+        <Grid Margin="0,4,0,4">
+            <Grid.ColumnDefinitions>
+                <ColumnDefinition Width="74"/>
+                <ColumnDefinition Width="*"/>
+            </Grid.ColumnDefinitions>
+            <TextBlock Text="Ключ API" Style="{StaticResource SetHint}" VerticalAlignment="Center"/>
+            <PasswordBox x:Name="FishKeyBox" Grid.Column="1" Style="{StaticResource SetPassword}"/>
+        </Grid>
+        <Grid Margin="0,4,0,4">
+            <Grid.ColumnDefinitions>
+                <ColumnDefinition Width="74"/>
+                <ColumnDefinition Width="*"/>
+            </Grid.ColumnDefinitions>
+            <TextBlock Text="ID голоса" Style="{StaticResource SetHint}" VerticalAlignment="Center"/>
+            <TextBox x:Name="FishVoiceBox" Grid.Column="1" Style="{StaticResource SetBox}" FontFamily="Cascadia Mono, Consolas"/>
+        </Grid>
+        <Grid Margin="0,4,0,4">
+            <Grid.ColumnDefinitions>
+                <ColumnDefinition Width="74"/>
+                <ColumnDefinition Width="*"/>
+            </Grid.ColumnDefinitions>
+            <TextBlock Text="Модель" Style="{StaticResource SetHint}" VerticalAlignment="Center"/>
+            <TextBox x:Name="FishModelBox" Grid.Column="1" Style="{StaticResource SetBox}" FontFamily="Cascadia Mono, Consolas"/>
+        </Grid>
+        <Grid Margin="0,4,0,4">
+            <Grid.ColumnDefinitions>
+                <ColumnDefinition Width="74"/>
+                <ColumnDefinition Width="*"/>
+            </Grid.ColumnDefinitions>
+            <TextBlock Text="Скорость" Style="{StaticResource SetHint}" VerticalAlignment="Center"/>
+            <WrapPanel Grid.Column="1">
+                <RadioButton x:Name="FishLatencyNormal" Content="Качество" GroupName="FishLatency" Style="{StaticResource SetRadio}" Click="FishLatency_Click"/>
+                <RadioButton x:Name="FishLatencyBalanced" Content="Быстро" GroupName="FishLatency" Style="{StaticResource SetRadio}" Click="FishLatency_Click"/>
+                <RadioButton x:Name="FishLatencyLow" Content="Быстрее всего" GroupName="FishLatency" Style="{StaticResource SetRadio}" Click="FishLatency_Click"/>
+            </WrapPanel>
+        </Grid>
+        <WrapPanel Margin="0,6,0,0">
+            <Button Style="{StaticResource SetButton}" Content="Сохранить и выбрать" Click="FishSave_Click"/>
+            <Button x:Name="FishTestButton" Style="{StaticResource SetButton}" Content="Прослушать" Click="FishTest_Click"/>
+            <Button Style="{StaticResource SetButton}" Content="Получить ключ" Click="FishGetKey_Click"/>
+        </WrapPanel>
+        <TextBlock x:Name="FishStatus" Style="{StaticResource SetHint}" Margin="0,2,0,2" Text="Используйте голоса, на которые у вас есть права."/>
+            </StackPanel>
+        </Border>
+    </StackPanel>
+    <StackPanel x:Name="Pg_brains" Tag="brains" Visibility="Collapsed">
+        <StackPanel Orientation="Horizontal" Margin="4,14,0,6">
+            <TextBlock Text="МОЗГ ДЛЯ РАЗГОВОРА" Style="{StaticResource SetGroup}"/>
+            <ToggleButton x:Name="Help6" Style="{StaticResource HelpToggle}"/>
+        </StackPanel>
+        <TextBlock Style="{StaticResource SetHint}" Margin="4,0,4,6" Text="Слово «Капсулка» и речь распознаются прямо на компьютере (или Whisper на Groq, если указан ключ). В интернет уходит только текст вопроса (в выбранный ИИ) и текст ответа (в голосовой сервис)."
+                   Visibility="{Binding IsChecked, ElementName=Help6, Converter={StaticResource BoolToVis}}"/>
+        <Border Style="{StaticResource SetCard}">
+            <StackPanel>
+        <WrapPanel x:Name="AiPresetsPanel" Margin="0,4,0,4"/>
+        <StackPanel x:Name="AiApiFields">
+        <Grid Margin="0,4,0,4">
+            <Grid.ColumnDefinitions>
+                <ColumnDefinition Width="74"/>
+                <ColumnDefinition Width="*"/>
+            </Grid.ColumnDefinitions>
+            <TextBlock Text="Адрес" Style="{StaticResource SetHint}" VerticalAlignment="Center"/>
+            <TextBox x:Name="AiUrlBox" Grid.Column="1" Style="{StaticResource SetBox}" FontFamily="Cascadia Mono, Consolas"/>
+        </Grid>
+        <Grid Margin="0,4,0,4">
+            <Grid.ColumnDefinitions>
+                <ColumnDefinition Width="74"/>
+                <ColumnDefinition Width="*"/>
+            </Grid.ColumnDefinitions>
+            <TextBlock Text="Модель" Style="{StaticResource SetHint}" VerticalAlignment="Center"/>
+            <TextBox x:Name="AiModelBox" Grid.Column="1" Style="{StaticResource SetBox}" FontFamily="Cascadia Mono, Consolas"/>
+        </Grid>
+        <Grid Margin="0,4,0,4" ToolTip="Модель для режима беседы («давай поболтаем», «расскажи подробнее»). Пусто — та же, что выше.">
+            <Grid.ColumnDefinitions>
+                <ColumnDefinition Width="74"/>
+                <ColumnDefinition Width="*"/>
+            </Grid.ColumnDefinitions>
+            <TextBlock Text="Беседа" Style="{StaticResource SetHint}" VerticalAlignment="Center"/>
+            <TextBox x:Name="AiChatModelBox" Grid.Column="1" Style="{StaticResource SetBox}" FontFamily="Cascadia Mono, Consolas"/>
+        </Grid>
+        <Grid Margin="0,4,0,4">
+            <Grid.ColumnDefinitions>
+                <ColumnDefinition Width="74"/>
+                <ColumnDefinition Width="*"/>
+            </Grid.ColumnDefinitions>
+            <TextBlock Text="Ключ" Style="{StaticResource SetHint}" VerticalAlignment="Center"/>
+            <PasswordBox x:Name="AiKeyBox" Grid.Column="1" Style="{StaticResource SetPassword}"/>
+        </Grid>
+        <WrapPanel Margin="0,6,0,0">
+            <Button Style="{StaticResource SetButton}" Content="Сохранить и проверить" Click="AiTest_Click"/>
+            <Button x:Name="AiGetKeyButton" Style="{StaticResource SetButton}" Content="Получить бесплатный ключ" Click="AiGetKey_Click"/>
+        </WrapPanel>
+        </StackPanel>
+        <!-- ChatGPT через вход в аккаунт: без адреса и ключа, лимиты — из подписки -->
+        <StackPanel x:Name="CodexPanel" Visibility="Collapsed" Margin="0,4,0,0">
+            <WrapPanel>
+                <Button x:Name="CodexLoginButton" Style="{StaticResource SetButton}" Content="Войти через ChatGPT" Click="CodexLogin_Click"/>
+                <Button x:Name="CodexTestButton" Style="{StaticResource SetButton}" Content="Проверить" Click="CodexTest_Click"/>
+                <Button x:Name="CodexReinstallButton" Style="{StaticResource SetButton}" Content="Переустановить Codex" Click="CodexReinstall_Click"/>
+            </WrapPanel>
+            <TextBlock x:Name="CodexAccountText" Margin="2,6,0,2" FontSize="13" TextWrapping="Wrap" Foreground="#FF5BC98A" Visibility="Collapsed"/>
+            <StackPanel x:Name="CodexOptions" Visibility="Collapsed">
+                <TextBlock Text="Модель" Style="{StaticResource SetHint}" Margin="2,8,0,2"/>
+                <WrapPanel x:Name="CodexModelsPanel"/>
+                <TextBlock Text="Мышление" Style="{StaticResource SetHint}" Margin="2,8,0,2"/>
+                <WrapPanel x:Name="CodexEffortPanel"/>
+                <TextBlock Text="Доступ ИИ к компьютеру" Style="{StaticResource SetHint}" Margin="2,8,0,2"/>
+                <WrapPanel>
+                    <RadioButton x:Name="CodexAccessAnswers" Content="Только инструменты Капсулки" GroupName="CodexAccess" Style="{StaticResource SetRadio}" Click="CodexAccess_Click"/>
+                    <RadioButton x:Name="CodexAccessFull" Content="Полный доступ (+ PowerShell)" GroupName="CodexAccess" Style="{StaticResource SetRadio}" Click="CodexAccess_Click"/>
+                </WrapPanel>
+                <TextBlock Style="{StaticResource SetHint}" Margin="2,2,0,0" TextWrapping="Wrap"
+                           Text="ChatGPT пользуется теми же инструментами Капсулки, что и другие мозги: музыка, радио, слежение за ценами, расписание, окна программ. Полный доступ добавляет ему команды PowerShell на этом компьютере — включайте осознанно."/>
+            </StackPanel>
+            <TextBlock Style="{StaticResource SetHint}" Margin="2,8,0,0" TextWrapping="Wrap"
+                       Text="Работает через официальный Codex от OpenAI: вход в браузере, пароль Капсулка не видит, лимиты — из вашей подписки ChatGPT. Codex (около 150 МБ) скачивается с GitHub OpenAI при первом входе. Модели и лимиты зависят от аккаунта. Быстрые команды (громкость, таймеры) выполняются сразу, без ИИ; на сбой ChatGPT отвечает запасной Groq."/>
+        </StackPanel>
+        <TextBlock x:Name="AiStatus" Style="{StaticResource SetHint}" Margin="0,2,0,2" Text="Без ключа Капсулка выполняет команды, а вопросы открывает в ChatGPT. Ключ хранится зашифрованным."/>
+            </StackPanel>
+        </Border>
+        <StackPanel Orientation="Horizontal" Margin="4,14,0,6">
+            <TextBlock Text="GEMINI LIVE — ЖИВОЙ РАЗГОВОР" Style="{StaticResource SetGroup}"/>
+            <ToggleButton x:Name="Help4" Style="{StaticResource HelpToggle}"/>
+        </StackPanel>
+        <TextBlock Style="{StaticResource SetHint}" Margin="4,0,4,6" Text="Слово «Капсулка» ловится на компьютере; звук уходит в Google только во время разговора. Разговор заканчивается после «спасибо», «хватит» или 12 секунд тишины. Если Gemini недоступен — Капсулка сама вернётся к обычному режиму. Gemini Live говорит своими голосами, голос выше на него не влияет."
+                   Visibility="{Binding IsChecked, ElementName=Help4, Converter={StaticResource BoolToVis}}"/>
+        <Border Style="{StaticResource SetCard}">
+            <StackPanel>
+        <CheckBox x:Name="LiveEnabledBox" Style="{StaticResource SetCheck}" Click="Live_Changed">
+            <StackPanel>
+                <TextBlock Text="Разговаривать через Gemini Live" TextWrapping="Wrap"/>
+                <TextBlock Text="Ответ звучит сразу, без пауз на распознавание и озвучку" FontSize="11" Foreground="{DynamicResource ThF_FF8C8C97}" TextWrapping="Wrap" Margin="0,2,0,0"/>
+            </StackPanel>
+        </CheckBox>
+        <Grid Margin="0,4,0,4">
+            <Grid.ColumnDefinitions>
+                <ColumnDefinition Width="74"/>
+                <ColumnDefinition Width="*"/>
+            </Grid.ColumnDefinitions>
+            <TextBlock Text="Ключ Gemini" Style="{StaticResource SetHint}" VerticalAlignment="Center"/>
+            <PasswordBox x:Name="LiveKeyBox" Grid.Column="1" Style="{StaticResource SetPassword}"/>
+        </Grid>
+        <WrapPanel Margin="0,6,0,0">
+            <Button Style="{StaticResource SetButton}" Content="Сохранить ключ" Click="LiveSave_Click"/>
+            <Button Style="{StaticResource SetButton}" Content="Получить бесплатный ключ" Click="LiveGetKey_Click"/>
+        </WrapPanel>
+        <TextBlock Text="Голос Gemini" Style="{StaticResource SetHint}" Margin="0,4,0,0"/>
+        <Grid Margin="0,4,0,6">
+            <Button x:Name="LiveVoicePickButton" Style="{StaticResource FlatButton}" Margin="0" HorizontalAlignment="Stretch"
+                    HorizontalContentAlignment="Left" Click="VoicePicker_Click" Tag="LiveVoicePopup"/>
+            <Popup x:Name="LiveVoicePopup" PlacementTarget="{Binding ElementName=LiveVoicePickButton}" Placement="Bottom"
+                   VerticalOffset="6" StaysOpen="False" AllowsTransparency="True" PopupAnimation="Fade">
+                <Border Background="{DynamicResource ThB_FF24242C}" CornerRadius="10" Padding="6" BorderBrush="{DynamicResource ThB_33FFFFFF}" BorderThickness="1">
+                    <ScrollViewer MaxHeight="380" VerticalScrollBarVisibility="Auto">
+                        <StackPanel x:Name="LiveVoicesPanel" MinWidth="330"/>
+                    </ScrollViewer>
+                </Border>
+            </Popup>
+        </Grid>
+        <CheckBox x:Name="LiveOwnVoiceBox" Style="{StaticResource SetCheck}" Click="Live_Changed">
+            <StackPanel>
+                <TextBlock Text="Говорить голосом Капсулки вместо голоса Gemini" TextWrapping="Wrap"/>
+                <TextBlock Text="Голос из раздела «Голос» выше, в том числе Fish Audio. Ответ звучит чуть позже, чем голос Gemini" FontSize="11" Foreground="{DynamicResource ThF_FF8C8C97}" TextWrapping="Wrap" Margin="0,2,0,0"/>
+            </StackPanel>
+        </CheckBox>
+        <TextBlock x:Name="LiveStatus" Style="{StaticResource SetHint}" Margin="0,2,0,2" TextWrapping="Wrap"/>
+            </StackPanel>
+        </Border>
+        <StackPanel Orientation="Horizontal" Margin="4,14,0,6">
+            <TextBlock Text="ЗАПАСНОЙ МОЗГ — GROQ" Style="{StaticResource SetGroup}"/>
+            <ToggleButton x:Name="HelpBackup" Style="{StaticResource HelpToggle}"/>
+        </StackPanel>
+        <TextBlock Style="{StaticResource SetHint}" Margin="4,0,4,6" TextWrapping="Wrap" Text="Когда у основного мозга кончился лимит или баланс, нет связи или сервер не отвечает, Капсулка молча отвечает через Groq — бесплатно, без карты. После сбоя основной мозг минуту отдыхает, потом Капсулка снова пробует его. Используется ключ Groq из блока «Слух — Groq Whisper» ниже (тот же, что для распознавания речи). Если основной мозг — сам Groq, запасной не нужен."
+                   Visibility="{Binding IsChecked, ElementName=HelpBackup, Converter={StaticResource BoolToVis}}"/>
+        <Border Style="{StaticResource SetCard}">
+            <StackPanel>
+        <CheckBox x:Name="BackupBox" Style="{StaticResource SetCheck}" Click="Backup_Changed">
+            <StackPanel>
+                <TextBlock Text="Подменять основной мозг Groq, когда тот недоступен" TextWrapping="Wrap"/>
+                <TextBlock Text="Цепочка: Gemini Live → основной мозг → Groq" FontSize="11" Foreground="{DynamicResource ThF_FF8C8C97}" TextWrapping="Wrap" Margin="0,2,0,0"/>
+            </StackPanel>
+        </CheckBox>
+        <Grid Margin="0,4,0,4">
+            <Grid.ColumnDefinitions>
+                <ColumnDefinition Width="74"/>
+                <ColumnDefinition Width="*"/>
+            </Grid.ColumnDefinitions>
+            <TextBlock Text="Модель" Style="{StaticResource SetHint}" VerticalAlignment="Center"/>
+            <TextBox x:Name="BackupModelBox" Grid.Column="1" Style="{StaticResource SetBox}" FontFamily="Cascadia Mono, Consolas"/>
+        </Grid>
+        <WrapPanel Margin="0,6,0,0">
+            <Button Style="{StaticResource SetButton}" Content="Сохранить и проверить" Click="BackupTest_Click"/>
+        </WrapPanel>
+        <TextBlock x:Name="BackupStatus" Style="{StaticResource SetHint}" Margin="0,2,0,2" TextWrapping="Wrap" Text="Ключ берётся из блока «Слух — Groq Whisper» ниже."/>
+            </StackPanel>
+        </Border>
+        <StackPanel Orientation="Horizontal" Margin="4,14,0,6">
+            <TextBlock Text="СЛУХ — GROQ WHISPER" Style="{StaticResource SetGroup}"/>
+            <ToggleButton x:Name="Help5" Style="{StaticResource HelpToggle}"/>
+        </StackPanel>
+        <TextBlock Style="{StaticResource SetHint}" Margin="4,0,4,6" Text="Команды после «Капсулка» распознаёт Whisper на Groq — точно и бесплатно, с любым «мозгом» (Groq, Gemini, Ollama). Без ключа — офлайн-распознавание, оно хуже знает названия программ."
+                   Visibility="{Binding IsChecked, ElementName=Help5, Converter={StaticResource BoolToVis}}"/>
+        <Border Style="{StaticResource SetCard}">
+            <StackPanel>
+        <Grid Margin="0,4,0,4">
+            <Grid.ColumnDefinitions>
+                <ColumnDefinition Width="74"/>
+                <ColumnDefinition Width="*"/>
+            </Grid.ColumnDefinitions>
+            <TextBlock Text="Ключ Groq" Style="{StaticResource SetHint}" VerticalAlignment="Center"/>
+            <PasswordBox x:Name="GroqKeyBox" Grid.Column="1" Style="{StaticResource SetPassword}"/>
+        </Grid>
+        <WrapPanel Margin="0,6,0,0">
+            <Button Style="{StaticResource SetButton}" Content="Сохранить ключ" Click="GroqSave_Click"/>
+            <Button Style="{StaticResource SetButton}" Content="Получить бесплатный ключ" Click="GroqGetKey_Click"/>
+        </WrapPanel>
+        <TextBlock x:Name="GroqStatus" Style="{StaticResource SetHint}" Margin="0,2,0,2" TextWrapping="Wrap"/>
+            </StackPanel>
+        </Border>
+
+        <StackPanel Orientation="Horizontal" Margin="4,14,0,6">
+            <TextBlock Text="БЫСТРАЯ СТРОКА" Style="{StaticResource SetGroup}"/>
+            <ToggleButton x:Name="Help7" Style="{StaticResource HelpToggle}"/>
+        </StackPanel>
+        <TextBlock Style="{StaticResource SetHint}" Margin="4,0,4,6" Text="Открывается под капсулой: «таймер 10 мин», «напомни в 18:30 …», «выключи через час», «скрин», «переведи …». Всё остальное — вопрос к ИИ."
+                   Visibility="{Binding IsChecked, ElementName=Help7, Converter={StaticResource BoolToVis}}"/>
+        <Border Style="{StaticResource SetCard}">
+            <StackPanel>
+        <DockPanel Margin="0,4,0,0">
+            <Button DockPanel.Dock="Right" Style="{StaticResource SetButton}" Margin="6,0,0,0" Content="Открыть" Click="OpenCommandBar_Click"/>
+            <Button DockPanel.Dock="Right" Style="{StaticResource SetButton}" Margin="6,0,0,0" Content="Применить" Click="ApplyCommandHotkey_Click"/>
+            <TextBox x:Name="CommandHotkeyBox" Style="{StaticResource SetBox}"/>
+        </DockPanel>
+        <TextBlock x:Name="CommandHotkeyStatus" Style="{StaticResource SetHint}" Margin="0,6,0,4"/>
+        <TextBlock Text="Вопросы задавать" Style="{StaticResource SetHint}" Margin="0,4,0,0"/>
+        <WrapPanel>
+            <RadioButton x:Name="CommandAiGpt" Content="ChatGPT" GroupName="CommandAi" Style="{StaticResource SetRadio}" Click="CommandAi_Click"/>
+            <RadioButton x:Name="CommandAiClaude" Content="Claude" GroupName="CommandAi" Style="{StaticResource SetRadio}" Click="CommandAi_Click"/>
+        </WrapPanel>
+            </StackPanel>
+        </Border>
+        <TextBlock Text="ИИ-ЧАТЫ" Style="{StaticResource SetGroup}" Margin="4,14,0,6"/>
+        <Border Style="{StaticResource SetCard}">
+            <StackPanel>
+        <TextBlock Style="{StaticResource SetHint}" Margin="0,4,0,2" Text="ChatGPT, Claude, Gemini, DeepSeek и DeepL открываются как сайты. Вход в аккаунты сохраняется."/>
+            </StackPanel>
+        </Border>
+
+    </StackPanel>
+    <StackPanel x:Name="Pg_commands" Tag="commands" Visibility="Collapsed">
+        <StackPanel x:Name="Slot_commands"/>
+    </StackPanel>
+    <StackPanel x:Name="Pg_memory" Tag="memory" Visibility="Collapsed">
+        <TextBlock Text="ДОЛГАЯ ПАМЯТЬ" Style="{StaticResource SetGroup}" Margin="4,14,0,6"/>
+        <Border Style="{StaticResource SetCard}">
+            <StackPanel>
+        <TextBlock Style="{StaticResource SetHint}" Margin="0,2,0,6" TextWrapping="Wrap"
+                   Text="«Капсулка, запомни, что …», «забудь, что …», «что ты обо мне помнишь». Память — обычные .md-файлы в общей папке Капсулы и Дока: её можно открыть в Obsidian («Открыть папку как хранилище») и править руками. Пароли, ключи и номера карт не сохраняются."/>
+        <CheckBox x:Name="MemoryBox" Content="Помнить о вас и учитывать это в ответах" Style="{StaticResource SetCheck}" Click="Setting_Changed"/>
+        <CheckBox x:Name="MemoryAutoBox" Style="{StaticResource SetCheck}" Click="Setting_Changed">
+            <StackPanel>
+                <TextBlock Text="Замечать самой после разговора" TextWrapping="Wrap"/>
+                <TextBlock Text="Groq (маленькая модель, бесплатно) выбирает факты о вас во «Входящие». Команды вроде «открой Steam» не разбираются. Нужен ключ Groq" FontSize="11" Foreground="{DynamicResource ThF_FF8C8C97}" TextWrapping="Wrap" Margin="0,2,0,0"/>
+            </StackPanel>
+        </CheckBox>
+        <CheckBox x:Name="MemoryAskBox" Content="Важное переспрашивать голосом: «Сэр, запомнить, что вы …?»" Style="{StaticResource SetCheck}" Click="Setting_Changed"/>
+        <WrapPanel Margin="0,4,0,0">
+            <Button Style="{StaticResource SetButton}" Margin="0,0,6,6" Content="Открыть папку памяти" Click="MemoryFolder_Click"/>
+        </WrapPanel>
+        <TextBlock x:Name="MemoryStatus" Style="{StaticResource SetHint}" Margin="0,2,0,2" TextWrapping="Wrap"/>
+            </StackPanel>
+        </Border>
+        <StackPanel x:Name="Slot_memory"/>
+    </StackPanel>
+    <StackPanel x:Name="Pg_music" Tag="music" Visibility="Collapsed">
+        <StackPanel Orientation="Horizontal" Margin="4,14,0,6">
+            <TextBlock Text="ВИДЕО YOUTUBE" Style="{StaticResource SetGroup}"/>
+            <ToggleButton x:Name="HelpVideo" Style="{StaticResource HelpToggle}"/>
+        </StackPanel>
+        <TextBlock Style="{StaticResource SetHint}" Margin="4,0,4,6" Text="«Капсула, включи на ютубе обзор Bigster», «следующее видео», «перемотай на 5:30», «перемотай назад на минуту», «быстрее», «качество 1080», «включи субтитры», «на весь экран», «мини-плеер», «обычное окно», «закрой видео», «открой в браузере». Если видео открыто в браузере (Chrome, Edge, Яндекс), Капсула управляет им клавишами YouTube."
+                   Visibility="{Binding IsChecked, ElementName=HelpVideo, Converter={StaticResource BoolToVis}}"/>
+        <Border Style="{StaticResource SetCard}">
+            <StackPanel>
+        <CheckBox x:Name="VideoInIslandBox" Content="Включать видео во встроенном плеере острова (иначе — в браузере)" Style="{StaticResource SetCheck}" Click="Video_Changed"/>
+        <CheckBox x:Name="VideoMiniBox" Content="Новое видео сразу мини-плеером в углу" Style="{StaticResource SetCheck}" Click="Video_Changed"/>
+        <CheckBox x:Name="VideoAdBlockBox" Content="Блокировщик рекламы во встроенном браузере (uBlock Origin Lite)" Style="{StaticResource SetCheck}" Click="Video_Changed"/>
+        <TextBlock x:Name="VideoAdBlockStatus" Style="{StaticResource SetHint}" Margin="0,0,0,2" TextWrapping="Wrap"/>
+            </StackPanel>
+        </Border>
+        <StackPanel x:Name="Slot_music"/>
+    </StackPanel>
+    <StackPanel x:Name="Pg_notify" Tag="notify" Visibility="Collapsed">
+        <TextBlock Text="УВЕДОМЛЕНИЯ ПРОГРАММ" Style="{StaticResource SetGroup}" Margin="4,14,0,6"/>
+        <Border Style="{StaticResource SetCard}">
+            <StackPanel>
+        <CheckBox x:Name="NotificationsBox" Content="Показывать уведомления программ" Style="{StaticResource SetCheck}" Click="Setting_Changed"/>
+        <TextBlock Style="{StaticResource SetHint}" Margin="0,2,0,6" Text="Сними галочку у программы, чтобы её уведомления не показывались."/>
+        <StackPanel x:Name="NotificationApps"/>
+            </StackPanel>
+        </Border>
+        <StackPanel Orientation="Horizontal" Margin="4,14,0,6">
+            <TextBlock Text="НЕ БЕСПОКОИТЬ" Style="{StaticResource SetGroup}"/>
+            <ToggleButton x:Name="Help8" Style="{StaticResource HelpToggle}"/>
+        </StackPanel>
+        <TextBlock Style="{StaticResource SetHint}" Margin="4,0,4,6" Text="Уведомления не всплывают в капсуле, но остаются в истории. Когда режим выключится, остров покажет, сколько их пришло. Быстро включить — в меню значка в трее."
+                   Visibility="{Binding IsChecked, ElementName=Help8, Converter={StaticResource BoolToVis}}"/>
+        <Border Style="{StaticResource SetCard}">
+            <StackPanel>
+        <CheckBox x:Name="DndManualBox" Content="Включить сейчас" Style="{StaticResource SetCheck}" Click="Dnd_Changed"/>
+        <CheckBox x:Name="DndFullscreenBox" Content="Автоматически, пока открыта игра или видео на весь экран" Style="{StaticResource SetCheck}" Click="Dnd_Changed"/>
+        <CheckBox x:Name="DndHidePillBox" Content="…и прятать саму капсулу" Style="{StaticResource SetCheck}" Click="Dnd_Changed" Margin="16,5,0,5"/>
+        <WrapPanel Margin="0,4,0,2">
+            <CheckBox x:Name="DndScheduleBox" Content="По расписанию с" Style="{StaticResource SettingsCheck}" FontSize="12.5" Margin="0,0,0,0" Click="Dnd_Changed" VerticalAlignment="Center"/>
+            <TextBox x:Name="DndFromBox" Width="60" Style="{StaticResource SetBox}" Padding="6,3" Margin="8,0,6,0" VerticalAlignment="Center" LostFocus="DndTime_LostFocus"/>
+            <TextBlock Text="до" Style="{StaticResource SetHint}" VerticalAlignment="Center"/>
+            <TextBox x:Name="DndToBox" Width="60" Style="{StaticResource SetBox}" Padding="6,3" Margin="6,0,0,0" VerticalAlignment="Center" LostFocus="DndTime_LostFocus"/>
+        </WrapPanel>
+            </StackPanel>
+        </Border>
+
+        <TextBlock Text="САМА СЛЕДИТ И СООБЩАЕТ" Style="{StaticResource SetGroup}" Margin="4,14,0,6"/>
+        <Border Style="{StaticResource SetCard}">
+            <StackPanel>
+        <TextBlock Style="{StaticResource SetHint}" Margin="0,0,0,6" TextWrapping="Wrap" Text="Капсулка говорит сама — голосом, но не в полноэкранной игре или видео и не в «Не беспокоить» (тогда только карточка). Если она занята разговором — скажет после."/>
+        <CheckBox x:Name="WatchClaudeBox" Style="{StaticResource SetCheck}" Click="Setting_Changed">
+            <StackPanel>
+                <TextBlock Text="«Claude закончил работу» и «Claude ждёт ответа»" TextWrapping="Wrap"/>
+                <TextBlock Text="По уведомлениям приложения Claude — включите их в настройках Claude" FontSize="11" Foreground="{DynamicResource ThF_FF8C8C97}" TextWrapping="Wrap" Margin="0,2,0,0"/>
+            </StackPanel>
+        </CheckBox>
+        <CheckBox x:Name="WatchClaudeCpuBox" Style="{StaticResource SetCheck}" Click="Setting_Changed">
+            <StackPanel>
+                <TextBlock Text="Ещё и по нагрузке процесса Claude" TextWrapping="Wrap"/>
+                <TextBlock Text="Когда уведомлений нет: долго работал и затих, а окно Claude не открыто. Может ошибаться на паузах внутри задачи" FontSize="11" Foreground="{DynamicResource ThF_FF8C8C97}" TextWrapping="Wrap" Margin="0,2,0,0"/>
+            </StackPanel>
+        </CheckBox>
+        <CheckBox x:Name="WatchDownloadsBox" Content="«Загрузка завершена» — файл из браузера, игра в Steam" Style="{StaticResource SetCheck}" Click="Setting_Changed"/>
+            </StackPanel>
+        </Border>
+        <TextBlock Text="ЗАГРУЗКИ" Style="{StaticResource SetGroup}" Margin="4,14,0,6"/>
+        <Border Style="{StaticResource SetCard}">
+            <StackPanel>
+        <CheckBox x:Name="DownloadsBox" Style="{StaticResource SetCheck}" Click="Setting_Changed">
+            <StackPanel>
+                <TextBlock Text="Загрузки в капсуле" TextWrapping="Wrap"/>
+                <TextBlock Text="Браузеры, Steam, Epic, Battle.net, EA, Ubisoft, GOG, торренты" FontSize="11" Foreground="{DynamicResource ThF_FF8C8C97}" TextWrapping="Wrap" Margin="0,2,0,0"/>
+            </StackPanel>
+        </CheckBox>
+        <CheckBox x:Name="DownloadCardBox" Content="Карточка, когда файл из браузера докачался" Style="{StaticResource SetCheck}" Click="Setting_Changed"/>
+            </StackPanel>
+        </Border>
+        <TextBlock Text="ЗАРЯД УСТРОЙСТВ" Style="{StaticResource SetGroup}" Margin="4,14,0,6"/>
+        <Border Style="{StaticResource SetCard}">
+            <StackPanel>
+        <CheckBox x:Name="BatteryBox" Style="{StaticResource SetCheck}" Click="Setting_Changed">
+            <StackPanel>
+                <TextBlock Text="Следить за зарядом наушников и мыши" TextWrapping="Wrap"/>
+                <TextBlock Text="Видно во вкладке «Система». Bluetooth-устройства, JBL Quantum 350, гарнитуры из HeadsetControl" FontSize="11" Foreground="{DynamicResource ThF_FF8C8C97}" TextWrapping="Wrap" Margin="0,2,0,0"/>
+            </StackPanel>
+        </CheckBox>
+        <CheckBox x:Name="BatteryVoiceBox" Content="Напоминать голосом на 20, 10 и 5%" Style="{StaticResource SetCheck}" Click="Setting_Changed"/>
+            </StackPanel>
+        </Border>
+        <TextBlock Text="ИГРЫ" Style="{StaticResource SetGroup}" Margin="4,14,0,6"/>
+        <Border Style="{StaticResource SetCard}">
+            <StackPanel>
+        <CheckBox x:Name="GameHudBox" Style="{StaticResource SetCheck}" Click="Setting_Changed">
+            <StackPanel>
+                <TextBlock Text="FPS и нагрузка в капсуле" TextWrapping="Wrap"/>
+                <TextBlock Text="Пока идёт игра на весь экран" FontSize="11" Foreground="{DynamicResource ThF_FF8C8C97}" TextWrapping="Wrap" Margin="0,2,0,0"/>
+            </StackPanel>
+        </CheckBox>
+        <TextBlock x:Name="GameHudStatus" Style="{StaticResource SetHint}" Margin="0,0,0,4"/>
+            </StackPanel>
+        </Border>
+        <TextBlock Text="НОВОСТИ — ТОЛЬКО ПО ЗАПРОСУ" Style="{StaticResource SetGroup}" Margin="4,14,0,6"/>
+        <Border Style="{StaticResource SetCard}">
+            <StackPanel>
+        <TextBlock Style="{StaticResource SetHint}" Margin="0,0,0,6" TextWrapping="Wrap" Text="Сама Капсулка новости не рассказывает. Скажите «Капсулка, расскажи новости» — перескажет по вашим темам; «что нового про ИИ за неделю» — по названной теме."/>
+        <Grid Margin="0,4,0,4">
+            <Grid.ColumnDefinitions>
+                <ColumnDefinition Width="74"/>
+                <ColumnDefinition Width="*"/>
+            </Grid.ColumnDefinitions>
+            <TextBlock Text="Темы" Style="{StaticResource SetHint}" VerticalAlignment="Center"/>
+            <TextBox x:Name="NewsTopicsBox" Grid.Column="1" Style="{StaticResource SetBox}" LostFocus="Setting_Changed" ToolTip="Через запятую, например: ИИ, Германия, кайтсёрфинг. Пусто — главные новости"/>
+        </Grid>
+            </StackPanel>
+        </Border>
+        <TextBlock Text="СЛЕЖЕНИЕ И ЗАДАНИЯ ПО РАСПИСАНИЮ" Style="{StaticResource SetGroup}" Margin="4,14,0,6"/>
+        <Border Style="{StaticResource SetCard}">
+            <StackPanel>
+        <TextBlock Style="{StaticResource SetHint}" Margin="0,0,0,6" TextWrapping="Wrap" Text="Голосом: «следи за релизами Wikaar/Capsul-Dock», «следи за ценой Cyberpunk в Steam», «следи за страницей example.com/news» — проверяет сама и говорит, когда изменилось. «Каждую пятницу в пять расскажи новости про ИИ за неделю», «по будням в 8:30 включи радио», «завтра в 9 скажи погоду» — выполняет сама. Убрать — «больше не следи за …», «удали задание про …» или крестиком."/>
+        <StackPanel x:Name="AutoTasksList"/>
+            </StackPanel>
+        </Border>
+
+    </StackPanel>
+    <StackPanel x:Name="Pg_look" Tag="look" Visibility="Collapsed">
+        <TextBlock Text="ГЛАЗА" Style="{StaticResource SetGroup}" Margin="4,14,0,6"/>
+        <Border Style="{StaticResource SetCard}">
+            <StackPanel>
+        <CheckBox x:Name="EyesBox" Content="Глаза, которые следят за курсором" Style="{StaticResource SetCheck}" Click="Setting_Changed"/>
+        <WrapPanel x:Name="EyeStylesPanel" Margin="0,6,0,4"/>
+            </StackPanel>
+        </Border>
+
+        <TextBlock Text="ЦВЕТ" Style="{StaticResource SetGroup}" Margin="4,14,0,6"/>
+        <Border Style="{StaticResource SetCard}">
+            <StackPanel>
+        <WrapPanel x:Name="PillThemes" Margin="0,4,0,4"/>
+        <TextBlock Text="Неоновая окантовка" Style="{StaticResource SetHint}" Margin="0,8,0,4"/>
+        <WrapPanel x:Name="NeonColors" Margin="0,0,0,2"/>
+        <DockPanel Margin="0,2,0,4">
+            <Button DockPanel.Dock="Right" Style="{StaticResource SetButton}" Margin="6,0,0,0" Content="Свой цвет" Click="NeonCustom_Click"/>
+            <TextBox x:Name="NeonCustomBox" Style="{StaticResource SetBox}" ToolTip="Цвет в виде #RRGGBB, например #00FFC8"/>
+        </DockPanel>
+        <CheckBox x:Name="NeonPillBox" Content="Неон у свёрнутой капсулы (со свечением)" Style="{StaticResource SetCheck}" Click="Neon_Changed"/>
+        <CheckBox x:Name="NeonPanelBox" Content="Окантовка у раскрытой капсулы" Style="{StaticResource SetCheck}" Click="Neon_Changed"/>
+        <TextBlock Text="Прозрачность" Style="{StaticResource SetHint}" Margin="0,6,0,2"/>
+        <DockPanel>
+            <TextBlock x:Name="PillOpacityText" DockPanel.Dock="Right" Style="{StaticResource SetHint}" VerticalAlignment="Center" Margin="10,0,0,0" MinWidth="34"/>
+            <Slider x:Name="PillOpacitySlider" Minimum="0.4" Maximum="1" SmallChange="0.05" LargeChange="0.1"
+                    VerticalAlignment="Center" ValueChanged="PillOpacity_Changed"/>
+        </DockPanel>
+        <CheckBox x:Name="MusicGlowBox" Content="Свечение цветом обложки, пока играет музыка" Style="{StaticResource SetCheck}" Click="Look_Changed"/>
+        <CheckBox x:Name="MusicOutlineBox" Content="Окантовка в цвет обложки, пока играет музыка" Style="{StaticResource SetCheck}" Click="Look_Changed"/>
+        <CheckBox x:Name="MusicLyricsBox" Content="Текст песни под плеером на «Главной» (LRCLIB)" Style="{StaticResource SetCheck}" Click="Look_Changed"/>
+        <CheckBox x:Name="MusicTintBox" Content="Слегка окрашивать капсулу в цвет обложки" Style="{StaticResource SetCheck}" Click="Look_Changed"/>
+        <TextBlock Text="Визуализатор" Style="{StaticResource SetHint}" Margin="0,6,0,0"/>
+        <WrapPanel>
+            <RadioButton x:Name="VisSpectrum" Content="под музыку" GroupName="Vis" Style="{StaticResource SetRadio}" Click="Look_Changed"/>
+            <RadioButton x:Name="VisSimple" Content="простая анимация" GroupName="Vis" Style="{StaticResource SetRadio}" Click="Look_Changed"/>
+            <RadioButton x:Name="VisOff" Content="выкл" GroupName="Vis" Style="{StaticResource SetRadio}" Click="Look_Changed"/>
+        </WrapPanel>
+            </StackPanel>
+        </Border>
+        <StackPanel Orientation="Horizontal" Margin="4,14,0,6">
+            <TextBlock Text="NEURAL CORE — КАПСУЛЬ" Style="{StaticResource SetGroup}"/>
+            <ToggleButton x:Name="HelpCore" Style="{StaticResource HelpToggle}"/>
+        </StackPanel>
+        <TextBlock Style="{StaticResource SetHint}" Margin="4,0,4,6" TextWrapping="Wrap" Text="Отдельное окно с живым ядром Капсулки: в покое оно медленно дышит, когда слушает, думает и говорит — меняется, а во время ответа пульсирует в такт её голосу (Edge, Fish Audio, голос Windows и Gemini Live; микрофон и другие звуки ПК не учитываются). Открыть: здесь, правым кликом по капсуле или «Капсулка, покажи ядро». Закрыть: Esc или «Капсулка, закрой ядро». Звук разбирается только пока окно открыто."
+                   Visibility="{Binding IsChecked, ElementName=HelpCore, Converter={StaticResource BoolToVis}}"/>
+        <Border Style="{StaticResource SetCard}">
+            <StackPanel>
+        <CheckBox x:Name="NeuralCoreAudioBox" Style="{StaticResource SetCheck}" Click="NeuralCore_Changed">
+            <StackPanel>
+                <TextBlock Text="Пульсировать в такт голосу Капсулки" TextWrapping="Wrap"/>
+                <TextBlock Text="Выключите, если нужно меньше движения: ядро останется живым, но без реакции на звук" FontSize="11" Foreground="{DynamicResource ThF_FF8C8C97}" TextWrapping="Wrap" Margin="0,2,0,0"/>
+            </StackPanel>
+        </CheckBox>
+        <CheckBox x:Name="NeuralCoreAutoOpenBox" Style="{StaticResource SetCheck}" Click="NeuralCore_Changed" Margin="0,6,0,0">
+            <StackPanel>
+                <TextBlock Text="Открывать ядро на «Капсулка»" TextWrapping="Wrap"/>
+                <TextBlock Text="Окно появляется само, не забирая фокус, и остаётся открытым. Текст запроса и ответа не показывается — только ядро" FontSize="11" Foreground="{DynamicResource ThF_FF8C8C97}" TextWrapping="Wrap" Margin="0,2,0,0"/>
+            </StackPanel>
+        </CheckBox>
+        <TextBlock Text="Пока Капсулка отвечает, за ядром:" Margin="0,10,0,4" Foreground="{DynamicResource ThF_FF8C8C97}" FontSize="12"/>
+        <RadioButton x:Name="CoreFxRain" Content="зелёный дождь Матрицы" GroupName="CoreEffect" Style="{StaticResource SetRadio}" Click="NeuralCore_Changed"/>
+        <RadioButton x:Name="CoreFxRainCore" Content="дождь в цвете ядра" GroupName="CoreEffect" Style="{StaticResource SetRadio}" Click="NeuralCore_Changed"/>
+        <RadioButton x:Name="CoreFxRing" Content="кольца символов вокруг ядра" GroupName="CoreEffect" Style="{StaticResource SetRadio}" Click="NeuralCore_Changed"/>
+        <RadioButton x:Name="CoreFxOff" Content="ничего — только ядро" GroupName="CoreEffect" Style="{StaticResource SetRadio}" Click="NeuralCore_Changed"/>
+        <WrapPanel Margin="0,6,0,0">
+            <Button Style="{StaticResource SetButton}" Content="Открыть Neural Core" Click="NeuralCoreOpen_Click"/>
+        </WrapPanel>
+            </StackPanel>
+        </Border>
+        <Expander Style="{StaticResource SetMore}" Header="Дополнительно">
+            <StackPanel>
+            <StackPanel Orientation="Horizontal" Margin="4,14,0,6">
+                <TextBlock Text="ПИЛЮЛЯ" Style="{StaticResource SetGroup}"/>
+                <ToggleButton x:Name="Help1" Style="{StaticResource HelpToggle}"/>
+            </StackPanel>
+            <TextBlock Style="{StaticResource SetHint}" Margin="4,0,4,6" Text="Колёсико над пилюлей — громкость. Переместить: правый клик → «Открепить и переместить»."
+                       Visibility="{Binding IsChecked, ElementName=Help1, Converter={StaticResource BoolToVis}}"/>
+            <Border Style="{StaticResource SetCard}">
+                <StackPanel>
+            <WrapPanel>
+                <RadioButton x:Name="ModeBoth" Content="Глаза и часы" Style="{StaticResource SetRadio}" Click="Setting_Changed"/>
+                <RadioButton x:Name="ModeEyes" Content="Только глаза" Style="{StaticResource SetRadio}" Click="Setting_Changed"/>
+                <RadioButton x:Name="ModeClock" Content="Только часы" Style="{StaticResource SetRadio}" Click="Setting_Changed"/>
+            </WrapPanel>
+            <CheckBox x:Name="MusicPillBox" Content="Играющий трек в пилюле (свёрнутой капсуле)" Style="{StaticResource SetCheck}" Click="Setting_Changed"/>
+            <CheckBox x:Name="WeatherPillBox" Content="Погода в пилюле" Style="{StaticResource SetCheck}" Click="Setting_Changed"/>
+            <CheckBox x:Name="AlwaysOnTopBox" Content="Поверх всех окон и игр" Style="{StaticResource SetCheck}" Click="Setting_Changed"/>
+            <TextBlock Style="{StaticResource SetHint}" Margin="28,0,4,4" TextWrapping="Wrap"
+                       Text="Капсула не прячется в играх и на весь экран. Работает в оконном и «полноэкранном оконном» режиме игры; в эксклюзивном полноэкранном режиме Windows не даёт ничему рисоваться поверх."/>
+            <WrapPanel Margin="0,6,0,0">
+                <Button Style="{StaticResource SetButton}" Content="Вернуть пилюлю по центру" Click="ResetPill_Click"/>
+            </WrapPanel>
+                </StackPanel>
+            </Border>
+            <TextBlock Text="ОСТРОВ ВНЕ ДОКА" Style="{StaticResource SetGroup}" Margin="4,14,0,6"/>
+            <Border Style="{StaticResource SetCard}">
+                <StackPanel>
+            <CheckBox x:Name="OpenOnHoverBox" Style="{StaticResource SetCheck}" Click="Setting_Changed">
+                <StackPanel>
+                    <TextBlock Text="Раскрывать при наведении" TextWrapping="Wrap"/>
+                    <TextBlock Text="Иначе — по клику" FontSize="11" Foreground="{DynamicResource ThF_FF8C8C97}" TextWrapping="Wrap" Margin="0,2,0,0"/>
+                </StackPanel>
+            </CheckBox>
+            <CheckBox x:Name="AutoHideBox" Content="Прятать остров за верхний край" Style="{StaticResource SetCheck}" Click="Setting_Changed"/>
+                </StackPanel>
+            </Border>
+            <TextBlock Text="ГОРЯЧАЯ КЛАВИША ОСТРОВА" Style="{StaticResource SetGroup}" Margin="4,14,0,6"/>
+            <Border Style="{StaticResource SetCard}">
+                <StackPanel>
+            <DockPanel Margin="0,4,0,0">
+                <Button DockPanel.Dock="Right" Style="{StaticResource SetButton}" Margin="6,0,0,0" Content="Применить" Click="ApplyHotkey_Click"/>
+                <TextBox x:Name="HotkeyBox" Style="{StaticResource SetBox}"/>
+            </DockPanel>
+            <TextBlock x:Name="HotkeyStatus" Style="{StaticResource SetHint}" Margin="0,6,0,2" Text="Например: Ctrl+Alt+C, Win+Shift+I, Alt+Q (Ctrl+Alt+Пробел занят Launchpad дока)"/>
+                </StackPanel>
+            </Border>
+            </StackPanel>
+        </Expander>
+    </StackPanel>
+    <StackPanel x:Name="Pg_general" Tag="general" Visibility="Collapsed">
+        <StackPanel x:Name="Slot_general"/>
+        <TextBlock Text="ТЕМА" Style="{StaticResource SetGroup}" Margin="4,14,0,6"/>
+        <Border Style="{StaticResource SetCard}">
+            <StackPanel>
+        <WrapPanel>
+            <RadioButton x:Name="ThemeDark" Content="тёмная" GroupName="UiTheme" Style="{StaticResource SetRadio}" Click="UiTheme_Click"/>
+            <RadioButton x:Name="ThemeLight" Content="светлая" GroupName="UiTheme" Style="{StaticResource SetRadio}" Click="UiTheme_Click"/>
+        </WrapPanel>
+        <DockPanel x:Name="ThemeRestartRow" Visibility="Collapsed" Margin="0,6,0,2">
+            <Button DockPanel.Dock="Right" Style="{StaticResource SetButton}" Margin="6,0,0,0" Content="Перезапустить" Click="ThemeRestart_Click"/>
+            <TextBlock Style="{StaticResource SetHint}" VerticalAlignment="Center" Text="Тема применится после перезапуска острова"/>
+        </DockPanel>
+            </StackPanel>
+        </Border>
+        <TextBlock Text="ПОГОДА" Style="{StaticResource SetGroup}" Margin="4,14,0,6"/>
+        <Border Style="{StaticResource SetCard}">
+            <StackPanel>
+        <TextBlock x:Name="WeatherCityText" Style="{StaticResource Hint}" FontSize="13.5" Foreground="{StaticResource TextMain}" Margin="0,4,0,8"/>
+        <DockPanel>
+            <Button DockPanel.Dock="Right" Style="{StaticResource SetButton}" Margin="6,0,0,0" Content="Найти город" Click="CitySearch_Click"/>
+            <TextBox x:Name="CitySearchBox" Style="{StaticResource SetBox}" KeyDown="CitySearchBox_KeyDown"/>
+        </DockPanel>
+        <StackPanel x:Name="CityResults" Margin="0,8,0,0"/>
+        <TextBlock Style="{StaticResource SetHint}" Margin="0,4,0,2" Text="Прогноз — MET Norway (api.met.no)."/>
+            </StackPanel>
+        </Border>
+
+        <StackPanel x:Name="Slot_general_mid"/>
+        <TextBlock Text="POMODORO, МИНУТ" Style="{StaticResource SetGroup}" Margin="4,14,0,6"/>
+        <Border Style="{StaticResource SetCard}">
+            <StackPanel>
+        <Grid Margin="0,4,0,2">
+            <Grid.ColumnDefinitions>
+                <ColumnDefinition Width="*"/>
+                <ColumnDefinition Width="Auto"/>
+            </Grid.ColumnDefinitions>
+            <Grid.RowDefinitions>
+                <RowDefinition Height="Auto"/>
+                <RowDefinition Height="Auto"/>
+                <RowDefinition Height="Auto"/>
+            </Grid.RowDefinitions>
+            <TextBlock Text="Работа" Style="{StaticResource Hint}" Foreground="{StaticResource TextMain}" VerticalAlignment="Center"/>
+            <TextBox x:Name="PomodoroWorkBox" Grid.Column="1" Width="56" Style="{StaticResource SetBox}" Padding="6,3" Margin="0,3" LostFocus="Pomodoro_LostFocus"/>
+            <TextBlock Grid.Row="1" Text="Перерыв" Style="{StaticResource Hint}" Foreground="{StaticResource TextMain}" VerticalAlignment="Center"/>
+            <TextBox x:Name="PomodoroBreakBox" Grid.Row="1" Grid.Column="1" Width="56" Style="{StaticResource SetBox}" Padding="6,3" Margin="0,3" LostFocus="Pomodoro_LostFocus"/>
+            <TextBlock Grid.Row="2" Text="Длинный перерыв" Style="{StaticResource Hint}" Foreground="{StaticResource TextMain}" VerticalAlignment="Center"/>
+            <TextBox x:Name="PomodoroLongBox" Grid.Row="2" Grid.Column="1" Width="56" Style="{StaticResource SetBox}" Padding="6,3" Margin="0,3" LostFocus="Pomodoro_LostFocus"/>
+        </Grid>
+            </StackPanel>
+        </Border>
+
+        <Expander Style="{StaticResource SetMore}" Header="Дополнительно">
+            <StackPanel>
+            <StackPanel Orientation="Horizontal" Margin="4,14,0,6">
+                <TextBlock Text="КОПИЯ ТОЛЬКО КАПСУЛЫ" Style="{StaticResource SetGroup}"/>
+                <ToggleButton x:Name="Help9" Style="{StaticResource HelpToggle}"/>
+            </StackPanel>
+            <TextBlock Style="{StaticResource SetHint}" Margin="4,0,4,6" Text="Все настройки, заметки и ярлыки Капсулы в доке — в одном файле, для переустановки Windows или переноса на другой компьютер. Подходит и копия из самой Капсулы."
+                       Visibility="{Binding IsChecked, ElementName=Help9, Converter={StaticResource BoolToVis}}"/>
+            <Border Style="{StaticResource SetCard}">
+                <StackPanel>
+            <WrapPanel Margin="0,6,0,0">
+                <Button Style="{StaticResource SetButton}" Content="Сохранить копию…" Click="BackupExport_Click"/>
+                <Button Style="{StaticResource SetButton}" Content="Восстановить из копии…" Click="BackupImport_Click"/>
+            </WrapPanel>
+            <TextBlock x:Name="BackupStatusText" Style="{StaticResource SetHint}" Margin="0,0,0,2" TextWrapping="Wrap"/>
+                </StackPanel>
+            </Border>
+            <TextBlock Text="ЖУРНАЛ ОШИБОК" Style="{StaticResource SetGroup}" Margin="4,14,0,6"/>
+            <Border Style="{StaticResource SetCard}">
+                <StackPanel>
+            <TextBlock x:Name="LogStatusText" Style="{StaticResource SetHint}" Margin="0,4,0,2" TextWrapping="Wrap"/>
+            <WrapPanel Margin="0,6,0,0">
+                <Button Style="{StaticResource SetButton}" Content="Скопировать" Click="LogCopy_Click"/>
+                <Button Style="{StaticResource SetButton}" Content="Открыть" Click="LogOpen_Click"/>
+                <Button Style="{StaticResource SetButton}" Content="Очистить" Click="LogClear_Click"/>
+            </WrapPanel>
+                </StackPanel>
+            </Border>
+    
+            <StackPanel x:Name="Slot_general_more"/>
+            </StackPanel>
+        </Expander>
+    </StackPanel>
+    <StackPanel x:Name="Pg_dock" Tag="dock" Visibility="Collapsed">
+        <StackPanel x:Name="Slot_dock"/>
+    </StackPanel>
+    <StackPanel x:Name="Pg_caps" Tag="caps" Visibility="Collapsed">
+        <StackPanel x:Name="Slot_caps"/>
+    </StackPanel>
+    <StackPanel x:Name="Pg_widgets" Tag="widgets" Visibility="Collapsed">
+        <StackPanel x:Name="Slot_widgets"/>
+    </StackPanel>
+    <StackPanel x:Name="Pg_calendar" Tag="calendar" Visibility="Collapsed">
+        <StackPanel x:Name="Slot_calendar"/>
+        <TextBlock Text="GOOGLE: АККАУНТ" Style="{StaticResource SetGroup}" Margin="4,14,0,6"/>
+        <Border Style="{StaticResource SetCard}">
+            <StackPanel>
+        <TextBlock x:Name="GoogleStatus" Style="{StaticResource Hint}" FontSize="13.5" Foreground="{StaticResource TextMain}" TextWrapping="Wrap" Margin="0,4,0,8"/>
+        <Grid Margin="0,4,0,4">
+            <Grid.ColumnDefinitions>
+                <ColumnDefinition Width="74"/>
+                <ColumnDefinition Width="*"/>
+            </Grid.ColumnDefinitions>
+            <TextBlock Text="Client ID" Style="{StaticResource SetHint}" VerticalAlignment="Center"/>
+            <TextBox x:Name="GoogleIdBox" Grid.Column="1" Style="{StaticResource SetBox}" FontFamily="Cascadia Mono, Consolas"/>
+        </Grid>
+        <Grid Margin="0,4,0,4">
+            <Grid.ColumnDefinitions>
+                <ColumnDefinition Width="74"/>
+                <ColumnDefinition Width="*"/>
+            </Grid.ColumnDefinitions>
+            <TextBlock Text="Секрет" Style="{StaticResource SetHint}" VerticalAlignment="Center"/>
+            <PasswordBox x:Name="GoogleSecretBox" Grid.Column="1" Style="{StaticResource SetPassword}"/>
+        </Grid>
+        <Grid Margin="0,4,0,4">
+            <Grid.ColumnDefinitions>
+                <ColumnDefinition Width="74"/>
+                <ColumnDefinition Width="*"/>
+            </Grid.ColumnDefinitions>
+            <TextBlock Text="Календарь" Style="{StaticResource SetHint}" VerticalAlignment="Center" ToolTip="Сюда Капс пишет по фразе «запиши в календарь …»"/>
+            <TextBox x:Name="GoogleCalendarBox" Grid.Column="1" Style="{StaticResource SetBox}" LostFocus="GoogleCalendar_Changed"
+                     ToolTip="Имя календаря Google для записей голосом («запиши в календарь …»)"/>
+        </Grid>
+        <WrapPanel Margin="0,6,0,0">
+            <Button x:Name="GoogleSignInButton" Style="{StaticResource SetButton}" Content="Войти через Google" Click="GoogleSignIn_Click" Margin="0,0,8,0"/>
+            <Button x:Name="GoogleSignOutButton" Style="{StaticResource SetButton}" Content="Выйти" Click="GoogleSignOut_Click" Margin="0,0,8,0"/>
+            <Button Style="{StaticResource SetButton}" Content="Открыть Google Cloud" Click="GoogleConsole_Click"/>
+        </WrapPanel>
+        <TextBlock Style="{StaticResource SetHint}" Margin="0,10,0,2" TextWrapping="Wrap" LineHeight="17"
+                   Text="Один раз: console.cloud.google.com → новый проект → «APIs &amp; Services» → включи Google Calendar API и Google Tasks API → «OAuth consent screen»: External, добавь свою почту в тестовые пользователи, затем «Publish app» (иначе вход сбрасывается раз в 7 дней) → «Credentials» → Create credentials → OAuth client ID → тип «Desktop app». Client ID и секрет вставь сюда. Каждый пользователь Капсулы подключает своё приложение — ключи никуда не уходят."/>
+            </StackPanel>
+        </Border>
+        <TextBlock Text="GOOGLE: В КАПСУЛЕ" Style="{StaticResource SetGroup}" Margin="4,14,0,6"/>
+        <Border Style="{StaticResource SetCard}">
+            <StackPanel>
+        <CheckBox x:Name="GoogleInPillBox" Content="Ближайшее событие в капсуле (за час до начала)" Style="{StaticResource SetCheck}" Click="GoogleOption_Changed"/>
+        <CheckBox x:Name="GoogleAlertsBox" Content="Карточка за 10 минут до события" Style="{StaticResource SetCheck}" Click="GoogleOption_Changed"/>
+        <CheckBox x:Name="GoogleVoiceBox" Content="…и голосом" Style="{StaticResource SetCheck}" Click="GoogleOption_Changed" Margin="16,5,0,5"/>
+        <CheckBox x:Name="GoogleSyncBox" Style="{StaticResource SetCheck}" Click="GoogleOption_Changed">
+            <StackPanel>
+                <TextBlock Text="Напоминания Капсулы — ещё и в Google Задачи" TextWrapping="Wrap"/>
+                <TextBlock Text="«Напомни завтра в 9 позвонить маме» появится и в Google Задачах на телефоне" FontSize="11" Foreground="{DynamicResource ThF_FF8C8C97}" TextWrapping="Wrap" Margin="0,2,0,0"/>
+            </StackPanel>
+        </CheckBox>
+        <TextBlock Style="{StaticResource SetHint}" Margin="0,6,0,2" TextWrapping="Wrap"
+                   Text="Голосом: «что у меня сегодня (завтра) в календаре», «какое следующее событие», «добавь задачу купить хлеб на завтра», «какие у меня задачи», «отметь задачу купить хлеб»."/>
+            </StackPanel>
+        </Border>
+
+    </StackPanel>
+    <StackPanel x:Name="Pg_devices" Tag="devices" Visibility="Collapsed">
+        <StackPanel x:Name="Slot_devices"/>
+    </StackPanel>
+    <StackPanel x:Name="Pg_plugins" Tag="plugins" Visibility="Collapsed">
+        <StackPanel x:Name="Slot_plugins"/>
+    </StackPanel>
+    <StackPanel x:Name="Pg_about" Tag="about" Visibility="Collapsed">
+        <TextBlock Text="ОБНОВЛЕНИЯ" Style="{StaticResource SetGroup}" Margin="4,14,0,6"/>
+        <Border Style="{StaticResource SetCard}">
+            <StackPanel>
+        <TextBlock x:Name="UpdateStatusText" Style="{StaticResource SetHint}" Margin="0,4,0,4" TextWrapping="Wrap"/>
+        <WrapPanel>
+            <Button x:Name="UpdateCheckButton" Style="{StaticResource SetButton}" Content="Проверить обновления" Click="UpdateCheck_Click"/>
+            <Button x:Name="UpdateInstallButton" Style="{StaticResource SetButton}" Content="Обновить" Visibility="Collapsed" Click="UpdateInstall_Click" Background="{DynamicResource ThB_FF3A4580}"/>
+            <Button x:Name="UpdateNotesButton" Style="{StaticResource SetButton}" Content="Что нового" Visibility="Collapsed" Click="UpdateNotes_Click"/>
+        </WrapPanel>
+        <CheckBox x:Name="AutoUpdateBox" Style="{StaticResource SetCheck}" Click="AutoUpdate_Click">
+            <StackPanel>
+                <TextBlock Text="Проверять автоматически" TextWrapping="Wrap"/>
+                <TextBlock Text="Раз в сутки" FontSize="11" Foreground="{DynamicResource ThF_FF8C8C97}" TextWrapping="Wrap" Margin="0,2,0,0"/>
+            </StackPanel>
+        </CheckBox>
+            </StackPanel>
+        </Border>
+        <DockPanel Margin="4,14,0,0">
+            <Button DockPanel.Dock="Right" Style="{StaticResource SetButton}" Margin="0" Content="Выйти из Capsul Dock" Click="Quit_Click"/>
+            <TextBlock x:Name="VersionText" Style="{StaticResource SetHint}" VerticalAlignment="Center"/>
+        </DockPanel>
+        <StackPanel x:Name="Slot_about"/>
+    </StackPanel>
+    </StackPanel>
+</UserControl>

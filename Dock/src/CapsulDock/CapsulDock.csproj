@@ -1,0 +1,61 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <PropertyGroup>
+    <OutputType>WinExe</OutputType>
+    <TargetFramework>net10.0-windows10.0.19041.0</TargetFramework>
+    <SupportedOSPlatformVersion>10.0.17763.0</SupportedOSPlatformVersion>
+    <UseWPF>true</UseWPF>
+    <UseWindowsForms>true</UseWindowsForms>
+    <ImplicitUsings>disable</ImplicitUsings>
+    <Nullable>enable</Nullable>
+    <PlatformTarget>x64</PlatformTarget>
+    <RuntimeIdentifier>win-x64</RuntimeIdentifier>
+    <SelfContained>false</SelfContained>
+    <ApplicationManifest>app.manifest</ApplicationManifest>
+    <AssemblyName>CapsulDock</AssemblyName>
+    <RootNamespace>CapsulDock</RootNamespace>
+    <Product>Capsul Dock</Product>
+    <!-- новая версия здесь на main сама выпускает релиз (release.yml; уже выпущенная версия пропускается) -->
+    <Version>0.36.1</Version>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <PackageReference Include="NAudio.Wasapi" Version="2.2.1" />
+    <!-- github.com/cairoshell/ManagedShell (Apache-2.0): список окон, трей, скрытие панели задач Windows -->
+    <PackageReference Include="ManagedShell" Version="0.0.372" />
+    <!-- ядро Капсулы (папка Capsul): встроенные ИИ и музыка, история, показатели ПК, офлайн-распознавание речи -->
+    <PackageReference Include="Microsoft.Web.WebView2" Version="1.0.4370.26" />
+    <PackageReference Include="Microsoft.Data.Sqlite" Version="10.0.16" />
+    <PackageReference Include="LibreHardwareMonitorLib" Version="0.9.6" />
+    <PackageReference Include="Vosk" Version="0.3.38" />
+    <PackageReference Include="System.Security.Cryptography.ProtectedData" Version="10.0.16" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <!-- контракт DLL-плагинов: CapsulDock.PluginApi.dll ложится рядом с CapsulDock.exe, плагины ссылаются на неё -->
+    <ProjectReference Include="..\CapsulDock.PluginApi\CapsulDock.PluginApi.csproj" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <!-- описание программы — чтобы в исследованиях было с чем сравнивать «себя» -->
+    <EmbeddedResource Include="..\..\README.md" LogicalName="Capsul.About.md" />
+    <!-- силуэт вращающегося мозга по кадрам ролика (посчитан заранее из Assets\brain.mp4) -->
+    <EmbeddedResource Include="Assets\brain-rim.bin" LogicalName="Capsul.BrainRim.bin" />
+  </ItemGroup>
+  <ItemGroup>
+    <!-- ролик ядра-мозга (сделан автором в KlingAI, без звука, края с отметками обрезаны) — рядом с программой -->
+    <Content Include="Assets\brain.mp4" CopyToOutputDirectory="PreserveNewest" />
+    <None Include="Capsul\Controls\BrainVideo.fx" />
+  </ItemGroup>
+
+  <!-- шейдер ролика мозга: fxc из Windows SDK (есть на windows-latest в GitHub Actions) -->
+  <Target Name="CompileBrainShader" BeforeTargets="BeforeBuild" Inputs="Capsul\Controls\BrainVideo.fx" Outputs="$(IntermediateOutputPath)BrainVideo.ps">
+    <MakeDir Directories="$(IntermediateOutputPath)" />
+    <Exec Command="powershell -NoProfile -ExecutionPolicy Bypass -Command &quot;$f = Get-ChildItem -Path ('C:\Program Files (x86)\Windows Kits\10\bin') -Recurse -Filter fxc.exe | Where-Object { $_.FullName -like '*\x64\*' } | Sort-Object FullName | Select-Object -Last 1; if (-not $f) { Write-Error 'fxc.exe not found (Windows SDK required)'; exit 1 }; &amp; $f.FullName /nologo /T ps_2_0 /E main /O3 /Fo '$(IntermediateOutputPath)BrainVideo.ps' 'Capsul\Controls\BrainVideo.fx'; exit $LASTEXITCODE&quot;" />
+  </Target>
+  <Target Name="EmbedBrainShader" AfterTargets="CompileBrainShader" BeforeTargets="BeforeBuild">
+    <ItemGroup>
+      <EmbeddedResource Include="$(IntermediateOutputPath)BrainVideo.ps" LogicalName="Capsul.BrainVideo.ps" />
+    </ItemGroup>
+  </Target>
+</Project>

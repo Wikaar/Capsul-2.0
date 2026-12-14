@@ -1,0 +1,32 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <!--
+    Помощник датчиков для Capsul Dock: запускается задачей планировщика с правами администратора (чтобы видеть температуру CPU
+    через драйвер PawnIO), сам Док остаётся обычным процессом. Только читает датчики и отдаёт показания по именованному каналу
+    текущему пользователю; команд не принимает.
+  -->
+  <PropertyGroup>
+    <OutputType>WinExe</OutputType>
+    <TargetFramework>net10.0-windows10.0.19041.0</TargetFramework>
+    <SupportedOSPlatformVersion>10.0.17763.0</SupportedOSPlatformVersion>
+    <ImplicitUsings>disable</ImplicitUsings>
+    <Nullable>enable</Nullable>
+    <PlatformTarget>x64</PlatformTarget>
+    <RuntimeIdentifier>win-x64</RuntimeIdentifier>
+    <SelfContained>false</SelfContained>
+    <ApplicationManifest>app.manifest</ApplicationManifest>
+    <AssemblyName>CapsulSensors</AssemblyName>
+    <RootNamespace>CapsulSensors</RootNamespace>
+    <Product>Capsul Dock — датчики</Product>
+    <Version>1.1.0</Version>
+    <!-- Публикуется одним файлом в sensors\ рядом с Доком: при включении он копируется в Program Files
+         (писать туда может только администратор), и задача с наивысшими правами запускает уже эту копию. -->
+    <PublishSingleFile>true</PublishSingleFile>
+    <EnableCompressionInSingleFile>true</EnableCompressionInSingleFile>
+    <IncludeNativeLibrariesForSelfExtract>false</IncludeNativeLibrariesForSelfExtract>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <PackageReference Include="LibreHardwareMonitorLib" Version="0.9.6" />
+  </ItemGroup>
+</Project>

@@ -1,0 +1,81 @@
+name: Отставание встроенной Капсулы
+
+# Сравнивает коммит, с которого скопирована встроенная Капсула (src/CapsulDock/Capsul/UPSTREAM),
+# с main репозитория Wikaar/Wikar-Dynamic-Capsul и пишет в сводку, на сколько коммитов и версий она отстала.
+# Сборку не роняет: только предупреждение.
+
+on:
+  workflow_dispatch:
+  schedule:
+    - cron: '0 6 * * 1' # по понедельникам, 06:00 UTC
+
+permissions:
+  contents: read
+
+jobs:
+  upstream:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Сравнить с Wikar-Dynamic-Capsul
+        continue-on-error: true
+        env:
+          GH_TOKEN: ${{ github.token }}
+          UPSTREAM_REPO: Wikaar/Wikar-Dynamic-Capsul
+        shell: bash
+        run: |
+          set -uo pipefail
+          line=$(head -n1 src/CapsulDock/Capsul/UPSTREAM)
+          sha=$(echo "$line" | grep -oE '\b[0-9a-f]{7,40}\b' | head -n1)
+          ver=$(echo "$line" | grep -oE 'v[0-9]+\.[0-9]+\.[0-9]+' | head -n1)
+          echo "UPSTREAM: $line"
+
+          summary() { echo "$1" >> "$GITHUB_STEP_SUMMARY"; }
+          summary "## Встроенная Капсула и Wikar-Dynamic-Capsul"
+          summary ""
+          summary "Файл UPSTREAM: \`$line\`"
+          summary ""
+
+          if [ -z "$sha" ]; then
+            echo "::warning::В UPSTREAM не найден коммит — сравнить не с чем"
+            summary "⚠️ В файле UPSTREAM не найден коммит — сравнить не с чем."
+            exit 0
+          fi
+
+          if ! cmp=$(gh api "repos/$UPSTREAM_REPO/compare/$sha...main" 2>err.txt); then
+            echo "::warning::Не удалось сравнить с $UPSTREAM_REPO: $(head -c 300 err.txt)"
+            summary "⚠️ Не удалось сравнить с $UPSTREAM_REPO (репозиторий закрыт или коммит не найден): \`$(head -c 300 err.txt)\`"
+            exit 0
+          fi
+          ahead=$(echo "$cmp" | jq '.ahead_by')
+          head_sha=$(echo "$cmp" | jq -r '.commits[-1].sha // empty' | cut -c1-7)
+
+          # версии апстрима новее встроенной (по тегам vX.Y.Z)
+          tags=$(gh api "repos/$UPSTREAM_REPO/tags?per_page=100" --jq '.[].name' 2>/dev/null | grep -E '^v[0-9]+\.[0-9]+\.[0-9]+$' | sort -V || true)
+          latest=$(echo "$tags" | tail -n1)
+          newer=0
+          newer_list=""
+          if [ -n "$ver" ] && [ -n "$tags" ]; then
+            newer_list=$(printf '%s\n%s\n' "$tags" "$ver" | sort -V -u | awk -v v="$ver" '$0==v{f=1;next} f{print}')
+            newer=$(echo "$newer_list" | grep -c . || true)
+          fi
+
+          summary "| | |"
+          summary "|---|---|"
+          summary "| Встроенная версия | ${ver:-не указана} (\`$sha\`) |"
+          summary "| Последняя версия апстрима | ${latest:-нет тегов} |"
+          summary "| Коммитов в main апстрима после неё | $ahead |"
+          summary "| Новых версий | $newer |"
+          if [ "$newer" -gt 0 ]; then
+            summary ""
+            summary "Новые версии: $(echo "$newer_list" | tail -n 30 | tr '\n' ' ')"
+          fi
+          summary ""
+          summary "Учтите: часть новых функций Капсулы уже перенесена в Док вручную, поэтому отставание по коммитам — верхняя граница."
+
+          if [ "$ahead" -gt 0 ]; then
+            echo "::warning::Встроенная Капсула отстала от $UPSTREAM_REPO на $ahead коммит(ов) и $newer версий (последняя ${latest:-?})"
+          else
+            echo "Встроенная Капсула не отстаёт от main апстрима"
+          fi
