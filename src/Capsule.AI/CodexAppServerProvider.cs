@@ -14,6 +14,7 @@ namespace Capsule.AI;
 public sealed class CodexAppServerProvider : IChatProvider, IAsyncDisposable
 {
     private readonly SemaphoreSlim _gate = new(1, 1);
+    private readonly SemaphoreSlim _writeGate = new(1, 1);
     private readonly ConcurrentDictionary<int, TaskCompletionSource<JsonObject>> _pending = new();
     private Process? _process;
     private StreamWriter? _stdin;
@@ -134,11 +135,20 @@ public sealed class CodexAppServerProvider : IChatProvider, IAsyncDisposable
                 approvalPolicy = "never",
                 sandbox = "read-only"
             }, cancellationToken);
-            _activeTurnId = started["turn"]?["id"]?.GetValue<string>();
-            using var registration = cancellationToken.Register(() => _turnCompletion.TrySetCanceled(cancellationToken));
-            var finalText = await _turnCompletion.Task.WaitAsync(TimeSpan.FromMinutes(5), cancellationToken);
-            StatusChanged?.Invoke("CODEX READY");
-            return new ChatResponse(finalText, Name, "Codex", null);
+            _activeTurnId = started["turn"]?["id"] is JsonValue turnIdNode && turnIdNode.TryGetValue<string>(out var turnId) ? turnId : null;
+            var turnCompletion = _turnCompletion;
+            using var registration = cancellationToken.Register(() => turnCompletion.TrySetCanceled(cancellationToken));
+            try
+            {
+                var finalText = await turnCompletion.Task.WaitAsync(TimeSpan.FromMinutes(5), cancellationToken);
+                StatusChanged?.Invoke("CODEX READY");
+                return new ChatResponse(finalText, Name, "Codex", null);
+            }
+            catch (Exception ex) when (ex is OperationCanceledException or TimeoutException)
+            {
+                await TryInterruptTurnAsync();
+                throw;
+            }
         }
         finally
         {
@@ -146,6 +156,19 @@ public sealed class CodexAppServerProvider : IChatProvider, IAsyncDisposable
             _turnCompletion = null;
             _gate.Release();
         }
+    }
+
+    private async Task TryInterruptTurnAsync()
+    {
+        // A cancelled or timed-out turn keeps running inside Codex unless it is interrupted; its late
+        // completion must not be mistaken for the answer to the next request.
+        if (string.IsNullOrWhiteSpace(_threadId) || string.IsNullOrWhiteSpace(_activeTurnId)) return;
+        try
+        {
+            using var timeout = new CancellationTokenSource(TimeSpan.FromSeconds(5));
+            await SendRequestAsync("turn/interrupt", new { threadId = _threadId, turnId = _activeTurnId }, timeout.Token);
+        }
+        catch { }
     }
 
     private static string BuildPrompt(ChatRequest request)
@@ -167,8 +190,11 @@ public sealed class CodexAppServerProvider : IChatProvider, IAsyncDisposable
         var id = Interlocked.Increment(ref _nextId);
         var tcs = new TaskCompletionSource<JsonObject>(TaskCreationOptions.RunContinuationsAsynchronously);
         _pending[id] = tcs;
-        await WriteMessageAsync(new { method, id, @params = parameters }, cancellationToken);
-        try { return await tcs.Task.WaitAsync(TimeSpan.FromSeconds(45), cancellationToken); }
+        try
+        {
+            await WriteMessageAsync(new { method, id, @params = parameters }, cancellationToken);
+            return await tcs.Task.WaitAsync(TimeSpan.FromSeconds(45), cancellationToken);
+        }
         finally { _pending.TryRemove(id, out _); }
     }
 
@@ -178,8 +204,15 @@ public sealed class CodexAppServerProvider : IChatProvider, IAsyncDisposable
     private async Task WriteMessageAsync(object message, CancellationToken cancellationToken)
     {
         var writer = _stdin ?? throw new InvalidOperationException("Codex App Server is not running.");
-        await writer.WriteLineAsync(JsonSerializer.Serialize(message).AsMemory(), cancellationToken);
-        await writer.FlushAsync(cancellationToken);
+        var line = JsonSerializer.Serialize(message);
+        // Requests from callers and replies from the output reader can be written concurrently.
+        await _writeGate.WaitAsync(cancellationToken);
+        try
+        {
+            await writer.WriteLineAsync(line.AsMemory(), cancellationToken);
+            await writer.FlushAsync(cancellationToken);
+        }
+        finally { _writeGate.Release(); }
     }
 
     private async Task ReadOutputAsync(Process process, CancellationToken cancellationToken)
@@ -201,41 +234,10 @@ public sealed class CodexAppServerProvider : IChatProvider, IAsyncDisposable
                 try { message = JsonNode.Parse(line)?.AsObject() ?? new JsonObject(); }
                 catch { continue; }
 
-                if (message["id"] is JsonNode idNode && _pending.TryGetValue(idNode.GetValue<int>(), out var pending))
+                try { await HandleMessageAsync(message); }
+                catch (Exception ex) when (ex is InvalidOperationException or FormatException or JsonException)
                 {
-                    if (message["error"] is JsonNode error)
-                        pending.TrySetException(new InvalidOperationException(error["message"]?.GetValue<string>() ?? error.ToJsonString()));
-                    else
-                        pending.TrySetResult(message["result"]?.DeepClone()?.AsObject() ?? new JsonObject());
-                }
-
-                var method = message["method"]?.GetValue<string>();
-                var parameters = message["params"] as JsonObject;
-                if (method == "account/login/completed")
-                    _loginCompletion?.TrySetResult(parameters?["success"]?.GetValue<bool>() == true);
-                else if (method == "item/agentMessage/delta" && parameters?["delta"] is JsonNode deltaNode)
-                {
-                    var delta = deltaNode.GetValue<string>();
-                    _turnText.Append(delta);
-                    TextDeltaReceived?.Invoke(delta);
-                }
-                else if (method == "item/completed")
-                {
-                    var item = parameters?["item"] as JsonObject;
-                    if (item?["type"]?.GetValue<string>() == "agentMessage" && item["text"] is JsonNode textNode)
-                    {
-                        _turnText.Clear();
-                        _turnText.Append(textNode.GetValue<string>());
-                    }
-                }
-                else if (method == "turn/completed")
-                {
-                    var turn = parameters?["turn"] as JsonObject;
-                    var status = turn?["status"]?.GetValue<string>();
-                    if (status == "completed" && _turnText.Length > 0)
-                        _turnCompletion?.TrySetResult(_turnText.ToString());
-                    else
-                        _turnCompletion?.TrySetException(new InvalidOperationException(turn?["error"]?["message"]?.GetValue<string>() ?? $"Codex turn ended with status: {status ?? "unknown"}."));
+                    // One malformed message must not stop the reader: every later reply would hang.
                 }
             }
         }
@@ -245,6 +247,91 @@ public sealed class CodexAppServerProvider : IChatProvider, IAsyncDisposable
             _loginCompletion?.TrySetException(ex);
             _turnCompletion?.TrySetException(ex);
         }
+    }
+
+    private async Task HandleMessageAsync(JsonObject message)
+    {
+        var method = AsString(message["method"]);
+        var hasId = message.TryGetPropertyValue("id", out var idNode) && idNode is not null;
+
+        if (method is null)
+        {
+            // A reply to one of our requests. Server-initiated requests also carry an id, so they
+            // must never be matched against our pending request table.
+            if (hasId && TryGetInt(idNode, out var id) && _pending.TryGetValue(id, out var pending))
+            {
+                if (message["error"] is JsonNode error)
+                    pending.TrySetException(new InvalidOperationException(AsString(error["message"]) ?? error.ToJsonString()));
+                else
+                    pending.TrySetResult(message["result"] is JsonObject result ? result.DeepClone().AsObject() : new JsonObject());
+            }
+            return;
+        }
+
+        if (hasId)
+        {
+            // Capsule does not implement any server-to-client request (approvals run with policy "never").
+            // Answer it so the app-server does not wait forever for a reply.
+            await WriteMessageAsync(new
+            {
+                id = idNode!.DeepClone(),
+                error = new { code = -32601, message = $"Capsule does not handle '{method}'." }
+            }, CancellationToken.None);
+            return;
+        }
+
+        var parameters = message["params"] as JsonObject;
+        if (method == "account/login/completed")
+        {
+            _loginCompletion?.TrySetResult(parameters?["success"] is JsonValue success && success.TryGetValue<bool>(out var ok) && ok);
+            return;
+        }
+
+        if (!IsActiveTurn(parameters)) return;
+        if (method == "item/agentMessage/delta" && AsString(parameters?["delta"]) is { } delta)
+        {
+            _turnText.Append(delta);
+            TextDeltaReceived?.Invoke(delta);
+        }
+        else if (method == "item/completed")
+        {
+            var item = parameters?["item"] as JsonObject;
+            if (AsString(item?["type"]) == "agentMessage" && AsString(item?["text"]) is { } text)
+            {
+                _turnText.Clear();
+                _turnText.Append(text);
+            }
+        }
+        else if (method == "turn/completed")
+        {
+            var turn = parameters?["turn"] as JsonObject;
+            var status = AsString(turn?["status"]);
+            if (status == "completed" && _turnText.Length > 0)
+                _turnCompletion?.TrySetResult(_turnText.ToString());
+            else
+                _turnCompletion?.TrySetException(new InvalidOperationException(AsString(turn?["error"]?["message"]) ?? $"Codex turn ended with status: {status ?? "unknown"}."));
+        }
+    }
+
+    private bool IsActiveTurn(JsonObject? parameters)
+    {
+        // Events of an older (cancelled or timed-out) turn must not complete the current one.
+        var active = _activeTurnId;
+        if (string.IsNullOrWhiteSpace(active)) return true;
+        var turnId = AsString(parameters?["turnId"]) ?? AsString(parameters?["turn"]?["id"]);
+        return turnId is null || turnId == active;
+    }
+
+    private static string? AsString(JsonNode? node) =>
+        node is JsonValue value && value.TryGetValue<string>(out var text) ? text : null;
+
+    private static bool TryGetInt(JsonNode? node, out int value)
+    {
+        value = 0;
+        if (node is not JsonValue json) return false;
+        if (json.TryGetValue(out value)) return true;
+        if (json.TryGetValue<long>(out var wide) && wide is >= int.MinValue and <= int.MaxValue) { value = (int)wide; return true; }
+        return json.TryGetValue<string>(out var text) && int.TryParse(text, out value);
     }
 
     internal static ProcessStartInfo CreateStartInfo()
@@ -298,7 +385,7 @@ public sealed class CodexAppServerProvider : IChatProvider, IAsyncDisposable
         _disposed = true;
         await _gate.WaitAsync();
         try { await StopProcessAsync(); }
-        finally { _gate.Release(); _gate.Dispose(); }
+        finally { _gate.Release(); _gate.Dispose(); _writeGate.Dispose(); }
     }
 }
 

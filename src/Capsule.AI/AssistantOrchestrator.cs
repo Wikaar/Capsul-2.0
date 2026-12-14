@@ -13,17 +13,15 @@ public sealed class AssistantOrchestrator
         {
             _state.Set(Capsule.Core.AssistantState.Thinking);
             var result = await _providers.GetRequired(provider).CompleteAsync(request, cancellationToken);
-            _state.Set(Capsule.Core.AssistantState.Speaking);
+            // The orchestrator does not play audio, so it must not report Speaking: the caller that starts
+            // speech output owns that state. Previously Speaking was set and immediately overwritten.
+            _state.Set(Capsule.Core.AssistantState.Standby);
             return result;
         }
         catch
         {
             _state.Set(Capsule.Core.AssistantState.Error);
             throw;
-        }
-        finally
-        {
-            if (_state.Current != Capsule.Core.AssistantState.Error) _state.Set(Capsule.Core.AssistantState.Standby);
         }
     }
 }

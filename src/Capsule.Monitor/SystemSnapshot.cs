@@ -16,7 +16,6 @@ public sealed class BasicSystemMonitor : ISystemMonitor
     {
         cancellationToken.ThrowIfCancellationRequested();
         var info = GC.GetGCMemoryInfo();
-        var process = System.Diagnostics.Process.GetCurrentProcess();
         var used = GC.GetTotalMemory(false);
         var total = info.TotalAvailableMemoryBytes;
         return Task.FromResult(new SystemSnapshot(DateTimeOffset.UtcNow, null, used, total));

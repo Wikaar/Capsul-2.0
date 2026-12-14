@@ -28,6 +28,7 @@ internal static class Program
         PersonalVoiceDictionaryNormalization();
         WakeWordPhraseValidation();
         FishAudioVoiceIdParsing();
+        await ApplicationCloseRejectsEmptyName();
         Console.WriteLine("All Capsule smoke tests passed.");
     }
 
@@ -256,6 +257,14 @@ internal static class Program
             throw new InvalidOperationException("A wake phrase longer than 64 characters must be rejected.");
         }
         catch (ArgumentOutOfRangeException) { }
+    }
+
+    private static async Task ApplicationCloseRejectsEmptyName()
+    {
+        // ".exe" has an empty file name; matching "" would request closure of every visible window.
+        var result = await new WindowsApplicationControl().CloseAsync(".exe");
+        Assert(result.Contains("\"invalid_name\"", StringComparison.Ordinal),
+            "Closing an application with an empty name must not match any window.");
     }
 
     private static void FishAudioVoiceIdParsing()
