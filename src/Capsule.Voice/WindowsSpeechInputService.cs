@@ -170,14 +170,14 @@ public sealed class WindowsSpeechInputService : IDisposable
     private async Task EnsureModelAsync(string cultureName, CancellationToken cancellationToken)
     {
         if (_model is not null && _loadedModelCulture?.Equals(cultureName, StringComparison.OrdinalIgnoreCase) == true) return;
-        if (!Models.TryGetValue(cultureName, out var descriptor))
+        if (!Models.ContainsKey(cultureName))
             throw new NotSupportedException($"Vosk model is not configured for {cultureName}. Supported: {string.Join(", ", Models.Keys)}.");
 
         _model?.Dispose();
         _model = null;
         var modelPath = Environment.GetEnvironmentVariable("CAPSULE_VOSK_MODEL_PATH");
         if (string.IsNullOrWhiteSpace(modelPath))
-            modelPath = await DownloadModelIfNeededAsync(descriptor.ModelName, descriptor.Url, cancellationToken);
+            modelPath = await EnsureCachedModelAsync(cultureName, cancellationToken, text => StatusChanged?.Invoke(text));
         if (!Directory.Exists(modelPath))
             throw new DirectoryNotFoundException($"Vosk model folder was not found: {modelPath}");
 
@@ -194,40 +194,41 @@ public sealed class WindowsSpeechInputService : IDisposable
         _cultureName = cultureName;
     }
 
-    private async Task<string> DownloadModelIfNeededAsync(string modelName, string url, CancellationToken cancellationToken)
+    private static readonly SemaphoreSlim ModelInstall = new(1, 1);
+
+    public static string CachedModelPath(string culture) => Path.Combine(
+        Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),
+        "Capsule", "Models", Models[culture].ModelName);
+
+    public static async Task<string> EnsureCachedModelAsync(string culture, CancellationToken token, Action<string>? report = null)
     {
-        var modelsRoot = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "Capsule", "Models");
-        var modelPath = Path.Combine(modelsRoot, modelName);
-        if (Directory.Exists(Path.Combine(modelPath, "conf"))) return modelPath;
-        Directory.CreateDirectory(modelsRoot);
-        var zipPath = Path.Combine(modelsRoot, modelName + ".zip.part");
-        var finalZip = Path.Combine(modelsRoot, modelName + ".zip");
-        var staging = Path.Combine(modelsRoot, modelName + ".extracting");
+        var (modelName, url) = Models[culture];
+        string target = CachedModelPath(culture);
+        string staging = target + "." + Guid.NewGuid().ToString("N");
+        await ModelInstall.WaitAsync(token);
         try
         {
-            StatusChanged?.Invoke($"DOWNLOADING VOSK MODEL · {modelName}");
-            using var response = await Http.GetAsync(url, HttpCompletionOption.ResponseHeadersRead, cancellationToken);
-            response.EnsureSuccessStatusCode();
-            await using (var output = File.Create(zipPath))
-                await response.Content.CopyToAsync(output, cancellationToken);
-            File.Move(zipPath, finalZip, overwrite: true);
-            StatusChanged?.Invoke("EXTRACTING VOSK SPEECH MODEL");
-            if (Directory.Exists(staging)) Directory.Delete(staging, recursive: true);
+            if (Directory.Exists(Path.Combine(target, "conf"))) return target;
             Directory.CreateDirectory(staging);
-            System.IO.Compression.ZipFile.ExtractToDirectory(finalZip, staging);
-            var extracted = Directory.GetDirectories(staging).FirstOrDefault()
-                ?? throw new InvalidDataException("The downloaded Vosk archive did not contain a model folder.");
-            if (Directory.Exists(modelPath)) Directory.Delete(modelPath, recursive: true);
-            Directory.Move(extracted, modelPath);
-            File.Delete(finalZip);
-            Directory.Delete(staging, recursive: true);
-            return modelPath;
+            string archive = Path.Combine(staging, "model.zip");
+            report?.Invoke($"DOWNLOADING VOSK MODEL · {modelName}");
+            using var response = await Http.GetAsync(url, HttpCompletionOption.ResponseHeadersRead, token).ConfigureAwait(false);
+            response.EnsureSuccessStatusCode();
+            await using (var output = File.Create(archive))
+                await response.Content.CopyToAsync(output, token).ConfigureAwait(false);
+            report?.Invoke("EXTRACTING VOSK SPEECH MODEL");
+            await Task.Run(() => System.IO.Compression.ZipFile.ExtractToDirectory(archive, staging), token).ConfigureAwait(false);
+            token.ThrowIfCancellationRequested();
+            string extracted = Path.Combine(staging, modelName);
+            if (!Directory.Exists(Path.Combine(extracted, "conf")) || !File.Exists(Path.Combine(extracted, "am", "final.mdl")))
+                throw new InvalidDataException("Incomplete Vosk model.");
+            Directory.Move(extracted, target);
+            return target;
         }
-        catch
+        finally
         {
-            if (File.Exists(zipPath)) File.Delete(zipPath);
-            if (Directory.Exists(staging)) Directory.Delete(staging, recursive: true);
-            throw;
+            try { if (Directory.Exists(staging)) Directory.Delete(staging, recursive: true); }
+            finally { ModelInstall.Release(); }
         }
     }
 

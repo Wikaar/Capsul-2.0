@@ -32,6 +32,7 @@ public partial class CapsulSettings : UserControl
         Current = this;
         Unloaded += (_, _) =>
         {
+            _download?.Cancel();
             if (ReferenceEquals(Current, this)) Current = null;
         };
     }
@@ -266,7 +267,6 @@ public partial class CapsulSettings : UserControl
     {
         AppSettings s = App.Settings;
         VoiceEnabledBox.IsChecked = s.VoiceEnabled;
-        VoiceFollowUpBox.IsChecked = s.VoiceFollowUp;
         VoiceAckBox.IsChecked = s.VoiceAcknowledge;
         VoiceGreetBox.IsChecked = s.VoiceGreet;
         DuckMusicBox.IsChecked = s.DuckMusic;
@@ -274,7 +274,6 @@ public partial class CapsulSettings : UserControl
         DuckLevelSlider.Value = s.DuckLevel;
         DuckLevelText.Text = DuckLevelLabel(s.DuckLevel);
         DuckOptions.IsEnabled = s.DuckMusic;
-        VoiceHotkeyBox.Text = s.VoiceHotkey;
 
         FillVoicePicker(VoicePickButton, VoicePopup, VoicesPanel, SpeechService.Voices, s.VoiceName, id =>
         {
@@ -349,14 +348,44 @@ public partial class CapsulSettings : UserControl
         };
     }
 
+    private System.Threading.CancellationTokenSource? _download;
+
+    private async void InstallSpeech_Click(object sender, RoutedEventArgs e)
+    {
+        if (_download != null) { _download.Cancel(); return; }
+        using var cancel = new System.Threading.CancellationTokenSource();
+        _download = cancel;
+        InstallSpeech.Content = "Отменить загрузку";
+        VoiceStatus.Text = "Загружаю модель Vosk…";
+        try
+        {
+            await Capsule.Voice.WindowsSpeechInputService.EnsureCachedModelAsync("ru-RU", cancel.Token);
+            if (cancel.IsCancellationRequested || !IsLoaded) return;
+            if (App.Settings.VoiceEnabled) App.Voice.Start();
+            UpdateVoiceStatus();
+        }
+        catch (OperationCanceledException) { VoiceStatus.Text = "Загрузка отменена."; }
+        catch (Exception ex)
+        {
+            App.LogError(ex);
+            VoiceStatus.Text = "Не удалось установить Vosk. Проверьте подключение и свободное место.";
+        }
+        finally
+        {
+            _download = null;
+            InstallSpeech.Content = "Скачать русскую модель Vosk";
+        }
+    }
+
     public void UpdateVoiceStatus()
     {
+        InstallSpeech.Visibility = VoiceService.ModelAvailable ? Visibility.Collapsed : Visibility.Visible;
         VoiceService v = App.Voice;
         VoiceStatus.Text = v.Problem ?? (v.State switch
         {
             VoiceState.Off when App.Settings.VoiceEnabled => "Запускаю распознавание…",
             VoiceState.Off => "Выключено. Микрофон не используется.",
-            _ => $"Слушаю микрофон. Скажи «Капсулка» или нажми {App.Settings.VoiceHotkey}."
+            _ => $"Скажите «{AssistantName.Name}» в начале команды."
                  + (GeminiLiveService.Available ? " Разговор — Gemini Live."
                     : CloudStt.Available ? " Команды распознаёт Whisper (Groq)." : " Команды распознаются офлайн — с ключом Groq будет точнее."),
         });
@@ -367,7 +396,6 @@ public partial class CapsulSettings : UserControl
         if (_loadingSettings) return;
         AppSettings s = App.Settings;
         bool enable = VoiceEnabledBox.IsChecked == true;
-        s.VoiceFollowUp = VoiceFollowUpBox.IsChecked == true;
         s.VoiceAcknowledge = VoiceAckBox.IsChecked == true;
         bool greet = VoiceGreetBox.IsChecked == true;
         if (greet && !s.VoiceGreet) App.Speech.PrecacheButler();
@@ -381,7 +409,6 @@ public partial class CapsulSettings : UserControl
             s.VoiceEnabled = enable;
             if (enable) App.Voice.Start();
             else App.Voice.Stop();
-            App.Pill.SetVoiceHotkey(s.VoiceHotkey, out _);
         }
         s.Save();
         UpdateVoiceStatus();
@@ -396,19 +423,6 @@ public partial class CapsulSettings : UserControl
         if (_loadingSettings || !IsLoaded) return;
         App.Settings.DuckLevel = Math.Round(e.NewValue, 2);
         App.Settings.Save();
-    }
-
-    private void VoiceHotkey_Click(object sender, RoutedEventArgs e)
-    {
-        string text = VoiceHotkeyBox.Text.Trim();
-        if (!App.Settings.VoiceEnabled)
-        {
-            App.Settings.VoiceHotkey = text;
-            App.Settings.Save();
-            VoiceStatus.Text = "Клавиша сохранена — заработает, когда включишь помощника.";
-            return;
-        }
-        VoiceStatus.Text = App.Pill.SetVoiceHotkey(text, out string error) ? $"Готово: {text} — говорить без слова." : error;
     }
 
     private async void VoiceTest_Click(object sender, RoutedEventArgs e)
@@ -565,7 +579,7 @@ public partial class CapsulSettings : UserControl
         s.Save();
         LiveStatus.Text = !s.LiveEnabled ? "Выключено: Капсулка работает в обычном режиме."
             : GeminiLiveService.Key.Length == 0 ? "Нужен ключ Gemini — вставь его выше и нажми «Сохранить ключ»."
-            : !s.VoiceEnabled ? "Включено. Ещё включи «Слушать слово «Капсулка»» выше."
+            : !s.VoiceEnabled ? "Включено. Ещё включи «Пробуждение по имени» выше."
             : "Включено. Скажи «Капсулка» — и разговаривай.";
     }
 

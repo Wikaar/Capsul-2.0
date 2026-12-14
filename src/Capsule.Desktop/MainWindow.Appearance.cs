@@ -57,7 +57,17 @@ public partial class MainWindow
 
     public Action<string>? OpenSettings { get; init; }
     public Action? OpenDashboard { get; init; }
-    public Action? Listen { get; init; }
+    public Func<CancellationToken, Task<bool>>? WaitForName { get; init; }
+    public Func<string>? AssistantName { get; init; }
+    public Func<bool>? IsWaiting { get; init; }
+
+    private void UpdateHint()
+    {
+        StartHint.Text = IsWaiting?.Invoke() == true
+            ? (_isRussian ? $"Напишите сообщение или скажите «{AssistantName?.Invoke()}»." : $"Type a message or say “{AssistantName?.Invoke()}”.")
+            : (_isRussian ? "Напишите сообщение. Голос включается в настройках помощника." : "Type a message. Enable voice in assistant settings.");
+    }
+    public Action? ResumeWake { get; init; }
 
     private void CollapseTools()
     {
@@ -71,6 +81,7 @@ public partial class MainWindow
         CollapseTools();
         if (ActualWidth < 900) ShowMode(false);
         WorkspaceGrid.Visibility = ProviderButton.Visibility = ModeButton.Visibility = Visibility.Collapsed;
+        _pendingName?.Cancel();
         PageHost.Content = page;
         PageScroll.Visibility = BackButton.Visibility = Visibility.Visible;
         PageScroll.ScrollToLeftEnd();
@@ -79,6 +90,7 @@ public partial class MainWindow
     public void ShowChat()
     {
         PageHost.Content = null;
+        UpdateHint();
         PageScroll.Visibility = BackButton.Visibility = Visibility.Collapsed;
         WorkspaceGrid.Visibility = ProviderButton.Visibility = ModeButton.Visibility = Visibility.Visible;
         MessageInput.Focus();
@@ -86,11 +98,32 @@ public partial class MainWindow
 
     private void BackToChat(object sender, RoutedEventArgs e) => ShowChat();
     private void ShowDashboard(object sender, RoutedEventArgs e) => OpenDashboard?.Invoke();
-    private void VoiceCommand(object sender, RoutedEventArgs e)
+    private CancellationTokenSource? _pendingName;
+    private bool _awaitingName;
+    private bool _ownsVoice;
+    private async Task<bool> AcquireVoiceAsync()
     {
-        CollapseTools();
-        if (Listen != null) Listen();
-        else MicButton_Click(sender, e);
+        if (_closed || _awaitingName || _ownsVoice || WaitForName == null) return false;
+        _awaitingName = true;
+        StatusText.Text = _isRussian ? $"Скажите «{AssistantName?.Invoke()}»" : $"Say “{AssistantName?.Invoke()}”";
+        try
+        {
+            using var request = CancellationTokenSource.CreateLinkedTokenSource(_windowLifetime.Token);
+            _pendingName = request;
+            _ownsVoice = await WaitForName(request.Token);
+            if (!_ownsVoice && !_closed) StatusText.Text = _isRussian ? "Ожидание имени" : "Waiting for name";
+            if (_closed) ReleaseVoice();
+            return _ownsVoice;
+        }
+        catch (Exception ex) { _logError(ex); return false; }
+        finally { _pendingName = null; _awaitingName = false; }
+    }
+
+    private void ReleaseVoice()
+    {
+        if (!_ownsVoice) return;
+        _ownsVoice = false;
+        ResumeWake?.Invoke();
     }
 
     private Action? _activity;
@@ -107,7 +140,12 @@ public partial class MainWindow
 
     public void ReportVoice(AssistantState state, string text)
     {
+        UpdateHint();
+        if (_ownsVoice || _awaitingName || _closed) return;
         SetVisualState(state);
+        VoiceText.Text = text;
+        VoiceText.Visibility = state != AssistantState.Standby && !string.IsNullOrWhiteSpace(text)
+            ? Visibility.Visible : Visibility.Collapsed;
         StatusText.Text = string.IsNullOrWhiteSpace(text) ? StandbyLabel.Text : text;
     }
 
@@ -221,7 +259,6 @@ public partial class MainWindow
         }
         BackButton.Content = _isRussian ? "←  К диалогу" : "←  Chat";
         DashboardButton.Content = _isRussian ? "Инструменты" : "Tools";
-        VoiceCommandButton.Content = _isRussian ? "Говорить" : "Speak";
         ExtraButton.Content = _isRussian ? "Ещё…" : "More…";
         Label(SettingsButton, _isRussian ? "Настройки" : "Settings");
         Label(MinButton, _isRussian ? "Свернуть" : "Minimize");

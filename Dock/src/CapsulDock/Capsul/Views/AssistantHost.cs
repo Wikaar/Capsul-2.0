@@ -20,7 +20,6 @@ public sealed class AssistantHost : Window
     private readonly DispatcherTimer _clockTimer = new() { Interval = TimeSpan.FromSeconds(1) };
     private HotkeyService? _hotkey;
     private HotkeyService? _commandHotkey;
-    private HotkeyService? _voiceHotkey;
 
     public AssistantHost()
     {
@@ -51,9 +50,6 @@ public sealed class AssistantHost : Window
         _commandHotkey = new HotkeyService(this, 0xB002);
         _commandHotkey.Pressed += OpenCommandBar;
         _commandHotkey.Register(App.Settings.CommandHotkey, out _);
-        _voiceHotkey = new HotkeyService(this, 0xB003);
-        _voiceHotkey.Pressed += () => App.Voice.ListenNow();
-        if (App.Settings.VoiceEnabled) _voiceHotkey.Register(App.Settings.VoiceHotkey, out _);
 
         _clockTimer.Start();
     }
@@ -63,7 +59,6 @@ public sealed class AssistantHost : Window
         _clockTimer.Stop();
         _hotkey?.Dispose();
         _commandHotkey?.Dispose();
-        _voiceHotkey?.Dispose();
         base.OnClosed(e);
     }
 
@@ -82,25 +77,6 @@ public sealed class AssistantHost : Window
     }
 
     public void OpenCommandBar() => CapsulDock.App.GetAssistant()?.ShowPage(new CommandWindow());
-
-    public bool SetVoiceHotkey(string text, out string error)
-    {
-        error = "";
-        if (_voiceHotkey == null) return false;
-        if (string.IsNullOrWhiteSpace(text) || !App.Settings.VoiceEnabled)
-        {
-            _voiceHotkey.Unregister();
-            return true;
-        }
-        if (!_voiceHotkey.Register(text, out error))
-        {
-            _voiceHotkey.Register(App.Settings.VoiceHotkey, out _);
-            return false;
-        }
-        App.Settings.VoiceHotkey = text;
-        App.Settings.Save();
-        return true;
-    }
 
     public bool SetHotkey(string text, out string error)
     {

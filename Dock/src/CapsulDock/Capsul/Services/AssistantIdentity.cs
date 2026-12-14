@@ -18,7 +18,7 @@ public static class AssistantIdentity
 
     /// <summary>Применить имя из настроек к слову-активатору.</summary>
     public static void Apply() =>
-        AssistantName.Configure(App.Settings.AssistantName, App.Settings.AssistantKeepBuiltInName);
+        AssistantName.Configure(App.Settings.AssistantName, false);
 
     /// <summary>Начало подсказки мозгу: имя и пол.</summary>
     public static string PromptIntro()

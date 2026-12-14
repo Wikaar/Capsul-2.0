@@ -39,8 +39,6 @@ internal sealed class ChatSettingsPage : UserControl
     private readonly TextBox _endpoint;
     private readonly TextBox _model;
     private readonly CheckBox _agentTools;
-    private readonly TextBox _wakeWord;
-    private readonly CheckBox _wakeWordEnabled;
     private readonly TextBox _primaryCulture;
     private readonly TextBox _secondaryCulture;
     private readonly CheckBox _autoDetect;
@@ -91,19 +89,6 @@ internal sealed class ChatSettingsPage : UserControl
         };
         root.Children.Add(_agentTools);
 
-        root.Children.Add(Heading(T("VOICE · WAKE WORD", "ГОЛОС · КОДОВАЯ ФРАЗА")));
-        root.Children.Add(Label(T("Wake phrase (recognized locally by Vosk)", "Кодовая фраза (распознаётся локально Vosk)")));
-        _wakeWord = AddInput(root, current.WakeWordName);
-        _wakeWordEnabled = new CheckBox
-        {
-            Content = T("Allow local wake-word listening (start manually with WAKE)", "Разрешить локальное ожидание фразы (запускается кнопкой WAKE)"),
-            IsChecked = current.WakeWordEnabled,
-            IsEnabled = true,
-            Margin = new Thickness(0, 8, 0, 12),
-            Foreground = System.Windows.Media.Brushes.White
-        };
-        root.Children.Add(_wakeWordEnabled);
-
         root.Children.Add(Heading(T("SPEECH LANGUAGES", "ЯЗЫКИ РЕЧИ")));
         root.Children.Add(Label(T("Primary culture (example: ru-RU)", "Основной язык (например, ru-RU)")));
         _primaryCulture = AddInput(root, current.PrimarySpeechCulture);
@@ -134,7 +119,7 @@ internal sealed class ChatSettingsPage : UserControl
         root.Children.Add(_dictionary);
         root.Children.Add(new TextBlock
         {
-            Text = T("Wake phrase and dictation run locally through Windows Speech. The microphone remains active while WAKE mode is on; after detection, Capsule listens for 12 seconds. RU / EN switches installed recognizers.", "Кодовая фраза и диктовка распознаются локально через Windows Speech. В режиме WAKE микрофон активен; после фразы Capsule слушает команду 12 секунд. RU / EN переключает установленные распознаватели."),
+            Text = T("Select dictation, then say your assistant’s name. Review the text before sending.", "Выберите диктовку, затем назовите помощника по имени. Проверьте текст перед отправкой."),
             TextWrapping = TextWrapping.Wrap, Opacity = 0.7, Margin = new Thickness(0, 12, 0, 12)
         });
 
@@ -179,10 +164,9 @@ internal sealed class ChatSettingsPage : UserControl
                 MessageBoxButton.OK, MessageBoxImage.Warning);
             return;
         }
-        if (string.IsNullOrWhiteSpace(_provider.Text) || string.IsNullOrWhiteSpace(_model.Text)
-            || string.IsNullOrWhiteSpace(_wakeWord.Text))
+        if (string.IsNullOrWhiteSpace(_provider.Text) || string.IsNullOrWhiteSpace(_model.Text))
         {
-            MessageBox.Show(Window.GetWindow(this), _language == "ru" ? "Укажите провайдера, модель и кодовую фразу." : "Provider, model and wake phrase are required.",
+            MessageBox.Show(Window.GetWindow(this), _language == "ru" ? "Укажите провайдера и модель." : "Provider and model are required.",
                 _language == "ru" ? "Не заполнены настройки" : "Missing settings",
                 MessageBoxButton.OK, MessageBoxImage.Warning);
             return;
@@ -223,8 +207,8 @@ internal sealed class ChatSettingsPage : UserControl
         Result = new CapsuleSettings(_provider.Text.Trim(), uri.ToString().TrimEnd('/'), _model.Text.Trim())
         {
             EnableAgentTools = _agentTools.IsChecked == true,
-            WakeWordName = _wakeWord.Text.Trim(),
-            WakeWordEnabled = _wakeWordEnabled.IsChecked == true,
+            WakeWordName = _initialSettings.WakeWordName,
+            WakeWordEnabled = false,
             PrimarySpeechCulture = _primaryCulture.Text.Trim(),
             SecondarySpeechCulture = _secondaryCulture.Text.Trim(),
             AutoDetectSpeechLanguage = _autoDetect.IsChecked == true,

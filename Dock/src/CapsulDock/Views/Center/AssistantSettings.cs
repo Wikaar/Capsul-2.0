@@ -22,10 +22,9 @@ internal static class AssistantSettings
     {
         // ---------- микрофон ----------
         b.Section("Микрофон");
-        var mic = UI.Check("Микрофон включён — помощник слушает слово-активатор", !S.MicMuted, v => WikarIsland.App.Voice.SetMuted(!v));
+        var mic = UI.Check("Разрешить распознавание с микрофона", !S.MicMuted, v => WikarIsland.App.Voice.SetMuted(!v));
         b.Add(mic);
-        b.Add(UI.Hint("Выключить можно и в разделе «Управление», в трее, кнопкой в чате или голосом: «выключи микрофон». " +
-                               "Включить — там же или горячей клавишей помощника (" + S.VoiceHotkey + ")."));
+        b.Add(UI.Hint("Для голосовых команд включите пробуждение по имени. В чате можно писать без микрофона."));
         void SyncMic() => owner.Dispatcher.BeginInvoke(() =>
         {
             if (mic.IsChecked != !S.MicMuted) mic.IsChecked = !S.MicMuted;
@@ -39,28 +38,25 @@ internal static class AssistantSettings
         var nameNote = UI.Hint("");
         void NameNote()
         {
-            string n = name.Text.Trim();
-            nameNote.Text = n.Length == 0 || AssistantName.IsBuiltInName(n)
-                ? "Сейчас — «Капсулка» (и Капсуль, Капсула, Капс). Своё имя станет словом-активатором."
-                : $"Слово-активатор — «{n}». Офлайн-распознавание может не знать редкое имя: если помощник не откликается, " +
-                  "выберите имя попроще или оставьте отклик на «Капсулка» ниже. Имя берётся и в подсказку мозгу.";
+            nameNote.Text = $"Скажите «{AssistantName.Name}» в начале команды. Другие имена не сработают.";
         }
         NameNote();
         var applyName = UI.Button("Сохранить имя", () =>
         {
-            S.AssistantName = name.Text.Trim();
+            string value = name.Text.Trim();
+            if (value.Length > 48 || (value.Length > 0 && !value.Any(char.IsLetter)))
+            {
+                nameNote.Text = "Введите имя до 48 знаков или оставьте поле пустым.";
+                return;
+            }
+            S.AssistantName = value;
             S.Save();
             AssistantIdentity.Apply();
             NameNote();
+            WikarIsland.Views.CapsulSettings.Current?.UpdateVoiceStatus();
         });
         b.Add(UI.Row("Имя помощника", name, applyName));
         b.Add(nameNote);
-        b.Add(UI.Check("Откликаться и на «Капсулка»", S.AssistantKeepBuiltInName, v =>
-        {
-            S.AssistantKeepBuiltInName = v;
-            S.Save();
-            AssistantIdentity.Apply();
-        }));
 
         var genderNote = UI.Hint("");
         b.Add(UI.Row("Пол", UI.Choice(new[] { ("", "Как в файле личности"), ("male", "Мужской"), ("female", "Женский") }, S.AssistantGender, v =>

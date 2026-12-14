@@ -67,7 +67,7 @@ public sealed partial class VoiceService : IDisposable
     private System.Threading.Timer? _watch;
     private readonly MemoryStream _utterance = new(); // звук текущей фразы (16 кГц моно) — для онлайн-распознавания
     private const int MaxUtteranceBytes = SampleRate * 2 * 20;
-    private const int FollowUpSeconds = 10;
+
 
     // Gemini Live: после слова «Капсулка» звук идёт в Gemini потоком, ответ звучит сразу
     private GeminiLiveService? _live;
@@ -113,7 +113,7 @@ public sealed partial class VoiceService : IDisposable
                 string de = Path.Combine(AppContext.BaseDirectory, "vosk", "model-de");
                 if (Directory.Exists(de)) return de;
             }
-            return ru;
+            return Directory.Exists(ru) ? ru : Capsule.Voice.WindowsSpeechInputService.CachedModelPath("ru-RU");
         }
     }
 
@@ -135,8 +135,8 @@ public sealed partial class VoiceService : IDisposable
         if (wasOn) Start();
     }
 
-    // имя помощника — слово-активатор: своё из настроек или Капсулка, Капсуль, Капсула, Капс (Capsule, Kapsel)
-    private static Regex WakeWord() => AssistantName.Wake;
+    // Проверяем начало итоговой фразы после локального распознавания.
+    private static Regex WakeWord() => AssistantName.Address;
 
     // перебить говорящую Капсулку: имя или «стоп», «хватит», «замолчи»
     [GeneratedRegex(@"\b(?:стоп|хватит|замолчи|замолчите)\b", RegexOptions.IgnoreCase)]
@@ -149,7 +149,7 @@ public sealed partial class VoiceService : IDisposable
         if (State != VoiceState.Off || _starting) return;
         if (!ModelAvailable)
         {
-            Problem = "Нет модели распознавания (папка vosk рядом с программой). Поставь свежую сборку целиком.";
+            Problem = "Для голосовых команд скачайте модель распознавания в разделе «Помощник».";
             Changed?.Invoke();
             return;
         }
@@ -209,6 +209,7 @@ public sealed partial class VoiceService : IDisposable
 
     public void Stop()
     {
+        Interlocked.Exchange(ref _nameRequest, null)?.TrySetResult(false);
         Interlocked.Increment(ref _generation);
         EndLive(silent: true);
         lock (_deviceGate)
@@ -237,21 +238,24 @@ public sealed partial class VoiceService : IDisposable
         _model = null;
     }
 
-    /// <summary>Горячая клавиша: слушать команду сразу, без слова.</summary>
-    public void ListenNow()
+    private TaskCompletionSource<bool>? _nameRequest;
+
+    // A selected Live or dictation mode may take the microphone only after a local name match.
+    internal async Task<bool> WaitForNameAsync(CancellationToken token)
     {
-        if (State == VoiceState.Off) return;
-        if (Muted) SetMuted(false); // горячая клавиша включает выключенный микрофон
-        if (_liveMode)
+        if (State != VoiceState.Waiting || Muted || _liveMode) return false;
+        var request = new TaskCompletionSource<bool>(TaskCreationOptions.RunContinuationsAsynchronously);
+        if (Interlocked.CompareExchange(ref _nameRequest, request, null) != null) return false;
+        try
         {
-            _live?.StopSpeaking();
-            return;
+            if (!await request.Task.WaitAsync(TimeSpan.FromSeconds(20), token) ||
+                token.IsCancellationRequested || State != VoiceState.Waiting || Muted) return false;
+            Stop();
+            return true;
         }
-        if (State is VoiceState.Speaking or VoiceState.Thinking) App.Speech.Stop();
-        if (TryStartLive(greetNow: true)) return;
-        if (State is VoiceState.Speaking or VoiceState.Thinking) App.Speech.Stop();
-        BeginCommand(chime: true, seconds: 7);
-        Greet(); // по горячей клавише ждут ответа сразу
+        catch (TimeoutException) { return false; }
+        catch (OperationCanceledException) { return false; }
+        finally { Interlocked.CompareExchange(ref _nameRequest, null, request); }
     }
 
     /// <summary>
@@ -284,8 +288,7 @@ public sealed partial class VoiceService : IDisposable
             if (gen != _dispatchGen) return;
             ResetRecognizer();
             _deaf = false;
-            BeginCommand(chime: false, seconds: 8);
-            _followUp = false; // ждём именно ответа — слушаем даже при музыке
+            Set(VoiceState.Waiting, "");
         });
     }
 
@@ -511,6 +514,7 @@ public sealed partial class VoiceService : IDisposable
         App.LogVoice(muted ? "Микрофон выключен" : "Микрофон включён");
         if (muted)
         {
+            Interlocked.Exchange(ref _nameRequest, null)?.TrySetResult(false);
             EndLive(silent: true);
             _command = false;
             _heardSomething = false;
@@ -647,12 +651,8 @@ public sealed partial class VoiceService : IDisposable
     private void OnPartial(string text)
     {
         if (text.Length == 0) return;
-        if (!_command)
-        {
-            if (!WakeWord().IsMatch(text)) return;
-            if (TryStartLive()) return;
-            BeginCommand(chime: true, seconds: 8);
-        }
+        // Partial Vosk hypotheses may be revised, so never wake on one.
+        if (!_command) return;
         string shown = AfterWake(text);
         _heardSomething = shown.Length > 0;
         Set(VoiceState.Listening, shown);
@@ -662,7 +662,14 @@ public sealed partial class VoiceService : IDisposable
     {
         if (!_command)
         {
-            if (!WakeWord().IsMatch(text)) return;
+            if (Muted || State != VoiceState.Waiting || !WakeWord().IsMatch(text)) return;
+            if (Volatile.Read(ref _nameRequest) is { } pending)
+            {
+                pending.TrySetResult(true);
+                return;
+            }
+            Set(VoiceState.Listening, AfterWake(text));
+            _ui.BeginInvoke(CapsulDock.App.OnNameHeard);
             if (TryStartLive(audio)) return;
             string rest = AfterWake(text);
             if (rest.Length > 0) DispatchHeard(rest, audio);
@@ -682,11 +689,6 @@ public sealed partial class VoiceService : IDisposable
             return; // ждём команду дальше
         }
         // в режиме разговора при играющей музыке без имени не слушаем — это слова песни
-        if (_followUp && App.Media.Current?.IsPlaying == true && !WakeWord().IsMatch(text))
-        {
-            App.LogVoice($"Пропущено (играет музыка, без имени): «{text}»");
-            return;
-        }
         DispatchHeard(command, audio);
     }
 
@@ -880,8 +882,7 @@ public sealed partial class VoiceService : IDisposable
         if (!speaking && _liveWasSpeaking)
         {
             _liveModelText = "";
-            if (!App.Settings.VoiceFollowUp) _liveEnding = true;
-            else Set(VoiceState.Listening, "");
+            _liveEnding = true;
         }
         _liveWasSpeaking = speaking;
         if (speaking)
@@ -1028,12 +1029,10 @@ public sealed partial class VoiceService : IDisposable
         }
     }
 
-    private bool _followUp;
 
     private void BeginCommand(bool chime, int seconds)
     {
         _command = true;
-        _followUp = !chime; // без звонка — это режим разговора после команды, а не «Капсулка»/горячая клавиша
         _heardSomething = false;
         _commandUntil = DateTime.Now.AddSeconds(seconds);
         _greeted = false;
@@ -1085,7 +1084,6 @@ public sealed partial class VoiceService : IDisposable
                 _deaf = false;
             }
             if (State == VoiceState.Off || !_command) return;
-            _followUp = false; // ответили на обращение — слушаем команду даже при музыке
             _commandUntil = DateTime.Now.AddSeconds(8);
             Set(VoiceState.Listening, "");
         });
@@ -1148,7 +1146,8 @@ public sealed partial class VoiceService : IDisposable
         _stopAt = DateTime.Now;
         lock (_lock) _stopRecognizer?.Reset();
         App.LogVoice($"Перебили словом: «{text}»");
-        _ui.BeginInvoke(Interrupt);
+        if (WakeWord().IsMatch(text)) _ui.BeginInvoke(Interrupt);
+        else _ui.BeginInvoke(Cancel);
     }
 
     /// <summary>Капсулка замолчала — сбрасываем слушателя «стопа», чтобы хвост прошлой реплики не сработал потом.</summary>
@@ -1264,18 +1263,7 @@ public sealed partial class VoiceService : IDisposable
             ResetRecognizer();
             _deaf = false;
 
-            // ждём ответа («да» на подтверждение) или продолжения разговора — без слова «Капсулка»
-            if (reply.ExpectReply)
-            {
-                BeginCommand(chime: false, seconds: 8);
-                _followUp = false; // ждём именно ответа «да/нет» — слушаем даже при музыке
-            }
-            // режим разговора: после любой команды ещё 10 секунд слушаем следующую без слова «Капсулка»;
-            // окно продлевается после каждой команды, «спасибо» или «хватит» его закрывают
-            // пока играет музыка — не слушаем без имени: слова песни из колонок иначе становятся «командами»
-            else if (App.Settings.VoiceFollowUp && !reply.EndTalk && App.Media.Current?.IsPlaying != true)
-                BeginCommand(chime: false, seconds: AssistantService.ChatMode ? FollowUpSeconds * 2 : FollowUpSeconds);
-            else Set(VoiceState.Waiting, "");
+            Set(VoiceState.Waiting, "");
         });
     }
 

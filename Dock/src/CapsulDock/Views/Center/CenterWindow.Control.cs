@@ -27,9 +27,19 @@ public sealed partial class CenterWindow
         // ---------- микрофон и сон ----------
         b.Section("Микрофон и сон");
         var micState = UI.Hint("");
-        var mic = UI.Button("", () => WikarIsland.App.Voice.SetMuted(!s.MicMuted), left: true);
+        var mic = UI.Button("", () =>
+        {
+            if (!s.VoiceEnabled || WikarIsland.App.Voice.State == VoiceState.Off) Navigate("assistant");
+            else WikarIsland.App.Voice.SetMuted(!s.MicMuted);
+        }, left: true);
         void SyncMic()
         {
+            if (!s.VoiceEnabled || WikarIsland.App.Voice.State == VoiceState.Off)
+            {
+                mic.Content = "Настроить пробуждение";
+                micState.Text = WikarIsland.App.Voice.Problem ?? "Пробуждение по имени не активно. Можно писать в чат.";
+                return;
+            }
             mic.Content = s.MicMuted ? "Включить микрофон" : "Выключить микрофон";
             micState.Text = s.MicMuted
                 ? "Микрофон выключен: Капсулка не слушает слово-активатор, пока его не включат."

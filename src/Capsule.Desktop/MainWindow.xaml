@@ -110,7 +110,10 @@
        </StackPanel>
       </StackPanel>
      </ScrollViewer>
-     <StackPanel x:Name="Tools" Grid.Row="1" Visibility="Collapsed" Margin="0,5">
+     <StackPanel Grid.Row="1">
+     <TextBlock x:Name="VoiceText" Visibility="Collapsed" TextWrapping="Wrap" MaxHeight="76"
+                Margin="10,4" TextTrimming="CharacterEllipsis" Foreground="#A1EAFB" ToolTip="{Binding Text, RelativeSource={RelativeSource Self}}"/>
+     <StackPanel x:Name="Tools" Visibility="Collapsed" Margin="0,5">
       <WrapPanel>
       <Button x:Name="DashboardButton" Content="Инструменты" Click="ShowDashboard"/>
       <Button x:Name="MicButton" Click="MicButton_Click"/>
@@ -122,7 +125,6 @@
       <Button x:Name="MusicButton" Click="ShowCard"/>
       <Button x:Name="GeminiButton" Content="Gemini Live" Click="GeminiButton_Click"/>
       <Button x:Name="LiveButton" Click="LiveButton_Click"/>
-      <Button x:Name="WakeButton" Click="WakeButton_Click"/>
       <Button x:Name="LanguageButton" Click="LanguageButton_Click"/>
       <Button x:Name="SpeakButton" Click="SpeakButton_Click"/>
       <Button x:Name="ConnectCodexButton" Click="ConnectCodexButton_Click"/>
@@ -130,12 +132,12 @@
       <TextBlock x:Name="ProviderHint" Foreground="#ABBDD9" Margin="8" TextWrapping="Wrap"/>
      </WrapPanel>
      </StackPanel>
+     </StackPanel>
      <Border Grid.Row="2" CornerRadius="29" BorderThickness="1" BorderBrush="#657CA5" Background="#93223555" Padding="6" Margin="0,10,0,0">
       <DockPanel>
        <Button Style="{StaticResource Chrome}" x:Name="MoreButton" Content="&#xE710;" Click="ToggleTools"/>
        <Button DockPanel.Dock="Right" x:Name="CancelRequestButton" Visibility="Collapsed" Click="CancelRequest_Click"/>
        <Button DockPanel.Dock="Right" x:Name="SendButton" Click="SendButton_Click" Background="#00E5FF" Foreground="#080F20" Padding="11,4" FontSize="20"/>
-       <Button DockPanel.Dock="Right" x:Name="VoiceCommandButton" Click="VoiceCommand" Padding="8,5" Background="Transparent" BorderBrush="Transparent"/>
        <Grid>
         <TextBox x:Name="MessageInput" MinHeight="38" MaxHeight="110" FontSize="15" Background="Transparent" BorderThickness="0" Padding="6" VerticalContentAlignment="Center"
           Foreground="White" CaretBrush="#00E5FF" AcceptsReturn="True" TextWrapping="Wrap" VerticalScrollBarVisibility="Auto" PreviewKeyDown="MessageInput_PreviewKeyDown"/>

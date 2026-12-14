@@ -57,6 +57,8 @@ internal sealed class Program : IDesktopSettingsStore
                     Source = new Uri("/CapsulDock;component/" + resource, UriKind.Relative)
                 });
             WikarIsland.Services.Theme.Install(app.Resources);
+            if (window.FindName("VoiceCommandButton") != null || window.FindName("WakeButton") != null)
+                throw new InvalidOperationException("Manual voice activation must not be exposed.");
             var settings = new CenterWindow(window.CreateChatSettings);
             window.ShowPage(settings);
             foreach (string key in new[] { "assistant", "voice", "brains", "commands", "memory", "music",
@@ -137,7 +139,7 @@ internal sealed class Program : IDesktopSettingsStore
             workspace.BeginAnimation(UIElement.OpacityProperty, null);
             if (((FrameworkElement)window.FindName("NeuralPanel")).IsVisible == compact)
                 throw new InvalidOperationException($"Unexpected layout in {name}");
-            foreach (string key in new[] { "MessageInput", "SendButton", "ChatScroll", "ModeButton", "VoiceCommandButton" })
+            foreach (string key in new[] { "MessageInput", "SendButton", "ChatScroll", "ModeButton", "MoreButton" })
             {
                 var control = (FrameworkElement)window.FindName(key);
                 var pos = control.TranslatePoint(new Point(), window);

@@ -33,6 +33,15 @@ public static class AssistantName
     /// <summary>Слово-активатор в распознанной речи.</summary>
     public static Regex Wake => _wake;
 
+    // Conversational matching can be fuzzy. Only an exact address may start a session.
+    public static Regex Address { get; private set; } = AddressFor(Default);
+    public static Regex AddressFor(string? name)
+    {
+        string value = string.IsNullOrWhiteSpace(name) ? Default : name.Trim();
+        string words = string.Join(@"\s+", Regex.Split(value, @"\s+").Select(Regex.Escape));
+        return new Regex(@"^\s*" + words + @"(?=$|[\s,.:;!?…—])", Opt);
+    }
+
     /// <summary>Имя в начале команды с запятой или точкой после него: «Джарвис, открой …».</summary>
     public static Regex LeadingName => _leading;
 
@@ -47,7 +56,8 @@ public static class AssistantName
         string n = (name ?? "").Trim();
         string pattern = Pattern(n, keepBuiltIn);
         IsCustom = n.Length > 0 && !IsBuiltInName(n);
-        Name = IsCustom ? n : Default;
+        Name = n.Length == 0 ? Default : n;
+        Address = AddressFor(Name);
         _wake = new Regex(pattern, Opt);
         _leading = Leading(pattern);
         _edges = Edges(pattern);

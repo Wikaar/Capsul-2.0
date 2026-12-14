@@ -155,7 +155,6 @@ public sealed class AppSettings
 
     // голосовой помощник: своё имя (оно же слово-активатор), пол, язык ввода, микрофон
     public string AssistantName { get; set; } = "";       // пусто — «Капсулка»
-    public bool AssistantKeepBuiltInName { get; set; } = true; // откликаться и на «Капсулка»
     public string AssistantGender { get; set; } = "";     // "" — как в файле личности, male, female
     public string InputLanguage { get; set; } = "ru";     // ru или de: на каком языке говорят с помощником
     public bool MicMuted { get; set; }                    // микрофон выключен: помощник не слушает, пока не включат
@@ -165,7 +164,6 @@ public sealed class AppSettings
     public string VoiceName { get; set; } = "ru-RU-DmitryNeural";
     public int VoiceRate { get; set; } = 5;
     public double VoiceVolume { get; set; } = 0.9;
-    public bool VoiceFollowUp { get; set; } = true;
     public bool VoiceAcknowledge { get; set; } = true; // короткое «Есть, сэр» после команд без ответа
     public bool DuckMusic { get; set; } = true;       // приглушать музыку, пока Капсулка слушает и говорит
     public double DuckLevel { get; set; } = 0.25;     // громкость музыки во время ответа (доля от обычной)
@@ -286,7 +284,6 @@ public sealed class AppSettings
         set => GeminiKeyProtected = Secrets.Protect(value);
     }
 
-    public string VoiceHotkey { get; set; } = "Ctrl+Alt+K";
 
     // мозг: любой OpenAI-совместимый API
     public string AiPreset { get; set; } = "groq";

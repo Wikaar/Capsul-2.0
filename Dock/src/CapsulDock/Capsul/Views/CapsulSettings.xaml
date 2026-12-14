@@ -8,33 +8,24 @@
         <StackPanel x:Name="Slot_control"/>
     </StackPanel>
     <StackPanel x:Name="Pg_assistant" Tag="assistant" Visibility="Collapsed">
-        <StackPanel x:Name="Slot_assistant"/>
         <StackPanel Orientation="Horizontal" Margin="4,14,0,6">
-            <TextBlock Text="КАПСУЛКА" Style="{StaticResource SetGroup}"/>
+            <TextBlock Text="ПРОБУЖДЕНИЕ ПО ИМЕНИ" Style="{StaticResource SetGroup}"/>
             <ToggleButton x:Name="Help2" Style="{StaticResource HelpToggle}"/>
         </StackPanel>
-        <TextBlock Style="{StaticResource SetHint}" Margin="4,0,4,6" Text="Скажи «Капсулка, …» (или Капсуль, Капсула, Капс): открой браузер, включи на ютубе…, открой диспетчер задач, микшер громкости, сделай дискорд потише, запусти Valheim, запусти World of Warcraft, громкость 30, следующий трек, таймер на 10 минут, напомни через час…, какая погода, освободи память, закрой всё кроме Discord, выключи компьютер. Всё остальное — разговор с ИИ. Чтобы прервать ответ, нажмите «Остановить голос»."
+        <TextBlock Style="{StaticResource SetHint}" Margin="4,0,4,6" Text="Назовите имя помощника в начале фразы: открой браузер, включи на ютубе…, открой диспетчер задач, микшер громкости, сделай дискорд потише, запусти Valheim, запусти World of Warcraft, громкость 30, следующий трек, таймер на 10 минут, напомни через час…, какая погода, освободи память, закрой всё кроме Discord, выключи компьютер. Всё остальное — разговор с ИИ. Чтобы прервать ответ, нажмите «Остановить голос»."
                    Visibility="{Binding IsChecked, ElementName=Help2, Converter={StaticResource BoolToVis}}"/>
         <Border Style="{StaticResource SetCard}">
             <StackPanel>
-        <CheckBox x:Name="VoiceEnabledBox" Content="Слушать слово «Капсулка»" Style="{StaticResource SetCheck}" Click="Voice_Changed"/>
+        <Button x:Name="InstallSpeech" Style="{StaticResource SetButton}" HorizontalAlignment="Left"
+                Content="Скачать русскую модель Vosk" Click="InstallSpeech_Click"/>
+        <CheckBox x:Name="VoiceEnabledBox" Content="Пробуждение по имени" Style="{StaticResource SetCheck}" Click="Voice_Changed"/>
         <TextBlock x:Name="VoiceStatus" Style="{StaticResource SetHint}" Margin="0,0,0,4"/>
-        <TextBlock Text="Говорить без слова — горячая клавиша" Style="{StaticResource SetHint}" Margin="0,4,0,2"/>
-        <DockPanel Margin="0,0,0,4">
-            <Button DockPanel.Dock="Right" Style="{StaticResource SetButton}" Margin="6,0,0,0" Content="Применить" Click="VoiceHotkey_Click"/>
-            <TextBox x:Name="VoiceHotkeyBox" Style="{StaticResource SetBox}"/>
-        </DockPanel>
             </StackPanel>
         </Border>
+        <StackPanel x:Name="Slot_assistant"/>
         <TextBlock Text="РАЗГОВОР" Style="{StaticResource SetGroup}" Margin="4,14,0,6"/>
         <Border Style="{StaticResource SetCard}">
             <StackPanel>
-        <CheckBox x:Name="VoiceFollowUpBox" Style="{StaticResource SetCheck}" Click="Voice_Changed">
-            <StackPanel>
-                <TextBlock Text="Режим разговора" TextWrapping="Wrap"/>
-                <TextBlock Text="После команды ещё 10 секунд слушать без слова «Капсулка»; «спасибо» или «хватит» — закончить" FontSize="11" Foreground="{DynamicResource ThF_FF8C8C97}" TextWrapping="Wrap" Margin="0,2,0,0"/>
-            </StackPanel>
-        </CheckBox>
         <CheckBox x:Name="VoiceAckBox" Style="{StaticResource SetCheck}" Click="Voice_Changed">
             <StackPanel>
                 <TextBlock Text="Подтверждать команды голосом" TextWrapping="Wrap"/>
@@ -49,7 +40,7 @@
         </CheckBox>
         <CheckBox x:Name="LiveBargeInBox" Style="{StaticResource SetCheck}" Click="Live_Changed">
             <StackPanel>
-                <TextBlock Text="Перебивать словами «стоп», «хватит» или «Капсулка»" TextWrapping="Wrap"/>
+                <TextBlock Text="Перебивать по имени или словами «стоп», «хватит»" TextWrapping="Wrap"/>
                 <TextBlock Text="Работает и с колонками: пока Капсулка говорит, её слушает офлайн-распознавание — она замолкает и ждёт новую команду" FontSize="11" Foreground="{DynamicResource ThF_FF8C8C97}" TextWrapping="Wrap" Margin="0,2,0,0"/>
             </StackPanel>
         </CheckBox>
@@ -620,7 +611,7 @@
         </CheckBox>
         <CheckBox x:Name="NeuralCoreAutoOpenBox" Style="{StaticResource SetCheck}" Click="NeuralCore_Changed" Margin="0,6,0,0">
             <StackPanel>
-                <TextBlock Text="Открывать помощника на «Капсулка»" TextWrapping="Wrap"/>
+                <TextBlock Text="Показывать окно при обращении по имени" TextWrapping="Wrap"/>
                 <TextBlock Text="Окно появляется само, не забирая фокус, и остаётся открытым. Текст запроса и ответа не показывается — только ядро" FontSize="11" Foreground="{DynamicResource ThF_FF8C8C97}" TextWrapping="Wrap" Margin="0,2,0,0"/>
             </StackPanel>
         </CheckBox>

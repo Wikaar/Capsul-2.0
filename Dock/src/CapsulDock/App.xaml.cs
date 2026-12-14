@@ -549,13 +549,30 @@ public partial class App : Application
         window?.ShowMode(compact);
     }
 
-    private static void Listen()
+    internal static void OnNameHeard()
     {
-        if (!WikarIsland.App.Started || !WikarIsland.App.Settings.VoiceEnabled || WikarIsland.App.Voice.State == WikarIsland.Services.VoiceState.Off)
+        if (!WikarIsland.App.Started || !WikarIsland.App.Settings.NeuralCoreAutoOpen) return;
+        var window = GetAssistant(false);
+        window?.ShowChat();
+        SyncVoice();
+    }
+
+    private static async System.Threading.Tasks.Task<bool> WaitForName(System.Threading.CancellationToken token)
+    {
+        if (!WikarIsland.App.Started || !WikarIsland.App.Settings.VoiceEnabled ||
+            WikarIsland.App.Voice.State == WikarIsland.Services.VoiceState.Off)
+        {
             ShowSettings("assistant");
-        else if (WikarIsland.App.Settings.MicMuted)
-            ShowSettings("control");
-        else WikarIsland.App.Voice.ListenNow();
+            return false;
+        }
+        if (WikarIsland.App.Settings.MicMuted) { ShowSettings("control"); return false; }
+        return await WikarIsland.App.Voice.WaitForNameAsync(token);
+    }
+
+    private static void ResumeWake()
+    {
+        if (WikarIsland.App.Started && WikarIsland.App.Settings.VoiceEnabled)
+            WikarIsland.App.Voice.Start();
     }
 
     internal static void SyncVoice()
@@ -568,8 +585,6 @@ public partial class App : Application
             WikarIsland.Services.VoiceState.Speaking => Capsule.Core.AssistantState.Speaking,
             _ => Capsule.Core.AssistantState.Standby
         };
-        if (state == Capsule.Core.AssistantState.Listening && WikarIsland.App.Settings.NeuralCoreAutoOpen && (_assistant == null || _assistant.WindowState == WindowState.Minimized))
-            GetAssistant(false);
         if (_assistant != null) _assistant.ReportVoice(state, voice.Text);
         else AssistantState.Set(state);
     }
@@ -585,7 +600,10 @@ public partial class App : Application
                 {
                     ReadCard = ReadDesktopCard, WorkAreaForWindow = AssistantWorkArea,
                     ShowActivated = activate, OpenSettings = key => ShowSettings(key),
-                    Listen = Listen, OpenDashboard = () =>
+                    WaitForName = WaitForName, ResumeWake = ResumeWake,
+                    IsWaiting = () => WikarIsland.App.Started && !WikarIsland.App.Settings.MicMuted &&
+                        WikarIsland.App.Voice.State != WikarIsland.Services.VoiceState.Off,
+                    AssistantName = () => WikarIsland.Services.AssistantName.Name, OpenDashboard = () =>
                     {
                         if (WikarIsland.App.Started) WikarIsland.App.Panel.ShowTab("home", true);
                         else ShowSettings("control");
@@ -657,7 +675,7 @@ public partial class App : Application
         };
         menu.Opening += (_, _) =>
         {
-            mic.Enabled = WikarIsland.App.Started;
+            mic.Enabled = WikarIsland.App.Started && WikarIsland.App.Voice.State != WikarIsland.Services.VoiceState.Off;
             mic.Text = WikarIsland.App.Started && WikarIsland.App.Settings.MicMuted ? "Включить микрофон" : "Выключить микрофон";
         };
         menu.Items.Add(mic);

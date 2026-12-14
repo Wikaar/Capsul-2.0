@@ -8,6 +8,20 @@ namespace CapsulDock.Tests;
 public class AssistantNameTests
 {
     [Theory]
+    [InlineData(null, "Капсулка, сколько времени?", true)]
+    [InlineData("", "капсула", false)]
+    [InlineData("Капсула", "Капсула", true)]
+    [InlineData("Алиса", "  АЛИСА включи музыку", true)]
+    [InlineData("Алиса", "алисам", false)]
+    [InlineData("Алиса", "Капсулка, открой", false)]
+    [InlineData("Алиса", "скажи Алиса", false)]
+    [InlineData("Звёздный свет", "Звёздный  свет!", true)]
+    [InlineData("Джарвис", "стоп", false)]
+    [InlineData("Джарвис", "", false)]
+    public void WakeRequiresExactLeadingName(string? name, string phrase, bool expected) =>
+        Assert.Equal(expected, AssistantName.AddressFor(name).IsMatch(phrase));
+
+    [Theory]
     [InlineData("капсулка открой браузер")]
     [InlineData("Капсула, который час")]
     [InlineData("капс")]
