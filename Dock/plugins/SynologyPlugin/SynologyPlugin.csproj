@@ -15,8 +15,6 @@
       <Private>false</Private>
       <ExcludeAssets>runtime</ExcludeAssets>
     </ProjectReference>
-    <!-- пароль NAS хранится зашифрованным DPAPI (только для вашей учётной записи Windows) -->
-    <PackageReference Include="System.Security.Cryptography.ProtectedData" Version="10.0.16" />
   </ItemGroup>
 
 </Project>
