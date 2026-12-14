@@ -1,0 +1,2862 @@
+{
+  "generated_from": "Capsule.slnx",
+  "nodes": [
+    {
+      "id": "proj:Capsule.Desktop",
+      "label": "Capsule.Desktop",
+      "type": "project",
+      "group": "Capsule.Desktop",
+      "path": "src/Capsule.Desktop",
+      "output": "WinExe",
+      "framework": "net10.0-windows",
+      "degree": 15
+    },
+    {
+      "id": "pkg:NAudio",
+      "label": "NAudio",
+      "type": "package",
+      "group": "external",
+      "version": "2.2.1",
+      "degree": 2
+    },
+    {
+      "id": "pkg:System.Speech",
+      "label": "System.Speech",
+      "type": "package",
+      "group": "external",
+      "version": "10.0.0",
+      "degree": 1
+    },
+    {
+      "id": "proj:Capsule.Core",
+      "label": "Capsule.Core",
+      "type": "project",
+      "group": "Capsule.Core",
+      "path": "src/Capsule.Core",
+      "output": "Library",
+      "framework": "(Directory.Build.props)",
+      "degree": 9
+    },
+    {
+      "id": "proj:Capsule.AI",
+      "label": "Capsule.AI",
+      "type": "project",
+      "group": "Capsule.AI",
+      "path": "src/Capsule.AI",
+      "output": "Library",
+      "framework": "(Directory.Build.props)",
+      "degree": 9
+    },
+    {
+      "id": "proj:Capsule.Voice",
+      "label": "Capsule.Voice",
+      "type": "project",
+      "group": "Capsule.Voice",
+      "path": "src/Capsule.Voice",
+      "output": "Library",
+      "framework": "net10.0-windows",
+      "degree": 12
+    },
+    {
+      "id": "pkg:NAudio.Wasapi",
+      "label": "NAudio.Wasapi",
+      "type": "package",
+      "group": "external",
+      "version": "2.2.1",
+      "degree": 1
+    },
+    {
+      "id": "pkg:Vosk",
+      "label": "Vosk",
+      "type": "package",
+      "group": "external",
+      "version": "0.3.38",
+      "degree": 1
+    },
+    {
+      "id": "proj:Capsule.Neural",
+      "label": "Capsule.Neural",
+      "type": "project",
+      "group": "Capsule.Neural",
+      "path": "src/Capsule.Neural",
+      "output": "Library",
+      "framework": "net10.0-windows",
+      "degree": 4
+    },
+    {
+      "id": "proj:Capsule.Memory",
+      "label": "Capsule.Memory",
+      "type": "project",
+      "group": "Capsule.Memory",
+      "path": "src/Capsule.Memory",
+      "output": "Library",
+      "framework": "(Directory.Build.props)",
+      "degree": 5
+    },
+    {
+      "id": "proj:Capsule.Agents",
+      "label": "Capsule.Agents",
+      "type": "project",
+      "group": "Capsule.Agents",
+      "path": "src/Capsule.Agents",
+      "output": "Library",
+      "framework": "(Directory.Build.props)",
+      "degree": 5
+    },
+    {
+      "id": "proj:Capsule.Monitor",
+      "label": "Capsule.Monitor",
+      "type": "project",
+      "group": "Capsule.Monitor",
+      "path": "src/Capsule.Monitor",
+      "output": "Library",
+      "framework": "(Directory.Build.props)",
+      "degree": 6
+    },
+    {
+      "id": "proj:Capsule.Infrastructure",
+      "label": "Capsule.Infrastructure",
+      "type": "project",
+      "group": "Capsule.Infrastructure",
+      "path": "src/Capsule.Infrastructure",
+      "output": "Library",
+      "framework": "(Directory.Build.props)",
+      "degree": 5
+    },
+    {
+      "id": "proj:Capsule.SmokeTests",
+      "label": "Capsule.SmokeTests",
+      "type": "test",
+      "group": "Capsule.SmokeTests",
+      "path": "tests/Capsule.SmokeTests",
+      "output": "Exe",
+      "framework": "net10.0-windows",
+      "degree": 8
+    },
+    {
+      "id": "file:src/Capsule.Desktop/App.xaml",
+      "label": "App.xaml",
+      "type": "file",
+      "group": "Capsule.Desktop",
+      "path": "src/Capsule.Desktop/App.xaml",
+      "loc": 9,
+      "degree": 2
+    },
+    {
+      "id": "file:src/Capsule.Desktop/App.xaml.cs",
+      "label": "App.xaml.cs",
+      "type": "file",
+      "group": "Capsule.Desktop",
+      "path": "src/Capsule.Desktop/App.xaml.cs",
+      "loc": 4,
+      "degree": 3
+    },
+    {
+      "id": "type:Capsule.Desktop.App",
+      "label": "App",
+      "type": "class",
+      "group": "Capsule.Desktop",
+      "namespace": "Capsule.Desktop",
+      "file": "src/Capsule.Desktop/App.xaml.cs",
+      "line": 3,
+      "visibility": "public",
+      "modifiers": [
+        "public",
+        "partial"
+      ],
+      "loc": 1,
+      "degree": 3
+    },
+    {
+      "id": "file:src/Capsule.Desktop/CapsuleSettings.cs",
+      "label": "CapsuleSettings.cs",
+      "type": "file",
+      "group": "Capsule.Desktop",
+      "path": "src/Capsule.Desktop/CapsuleSettings.cs",
+      "loc": 287,
+      "degree": 4
+    },
+    {
+      "id": "type:Capsule.Desktop.CapsuleSettings",
+      "label": "CapsuleSettings",
+      "type": "record",
+      "group": "Capsule.Desktop",
+      "namespace": "Capsule.Desktop",
+      "file": "src/Capsule.Desktop/CapsuleSettings.cs",
+      "line": 10,
+      "visibility": "public",
+      "modifiers": [
+        "public",
+        "sealed"
+      ],
+      "loc": 20,
+      "degree": 5
+    },
+    {
+      "id": "type:Capsule.Desktop.CapsuleSettingsStore",
+      "label": "CapsuleSettingsStore",
+      "type": "class",
+      "group": "Capsule.Desktop",
+      "namespace": "Capsule.Desktop",
+      "file": "src/Capsule.Desktop/CapsuleSettings.cs",
+      "line": 31,
+      "visibility": "internal",
+      "modifiers": [
+        "internal",
+        "static"
+      ],
+      "loc": 26,
+      "degree": 3
+    },
+    {
+      "id": "type:Capsule.Desktop.SettingsWindow",
+      "label": "SettingsWindow",
+      "type": "class",
+      "group": "Capsule.Desktop",
+      "namespace": "Capsule.Desktop",
+      "file": "src/Capsule.Desktop/CapsuleSettings.cs",
+      "line": 58,
+      "visibility": "internal",
+      "modifiers": [
+        "internal",
+        "sealed"
+      ],
+      "loc": 229,
+      "degree": 5
+    },
+    {
+      "id": "file:src/Capsule.Desktop/MainWindow.xaml",
+      "label": "MainWindow.xaml",
+      "type": "file",
+      "group": "Capsule.Desktop",
+      "path": "src/Capsule.Desktop/MainWindow.xaml",
+      "loc": 91,
+      "degree": 2
+    },
+    {
+      "id": "file:src/Capsule.Desktop/MainWindow.xaml.cs",
+      "label": "MainWindow.xaml.cs",
+      "type": "file",
+      "group": "Capsule.Desktop",
+      "path": "src/Capsule.Desktop/MainWindow.xaml.cs",
+      "loc": 959,
+      "degree": 3
+    },
+    {
+      "id": "type:Capsule.Desktop.MainWindow",
+      "label": "MainWindow",
+      "type": "class",
+      "group": "Capsule.Desktop",
+      "namespace": "Capsule.Desktop",
+      "file": "src/Capsule.Desktop/MainWindow.xaml.cs",
+      "line": 22,
+      "visibility": "public",
+      "modifiers": [
+        "public",
+        "partial"
+      ],
+      "loc": 936,
+      "degree": 30
+    },
+    {
+      "id": "file:src/Capsule.Core/AssistantContracts.cs",
+      "label": "AssistantContracts.cs",
+      "type": "file",
+      "group": "Capsule.Core",
+      "path": "src/Capsule.Core/AssistantContracts.cs",
+      "loc": 42,
+      "degree": 10
+    },
+    {
+      "id": "type:Capsule.Core.AssistantState",
+      "label": "AssistantState",
+      "type": "enum",
+      "group": "Capsule.Core",
+      "namespace": "Capsule.Core",
+      "file": "src/Capsule.Core/AssistantContracts.cs",
+      "line": 3,
+      "visibility": "public",
+      "modifiers": [
+        "public"
+      ],
+      "loc": 1,
+      "degree": 6
+    },
+    {
+      "id": "type:Capsule.Core.ChatToolCall",
+      "label": "ChatToolCall",
+      "type": "record",
+      "group": "Capsule.Core",
+      "namespace": "Capsule.Core",
+      "file": "src/Capsule.Core/AssistantContracts.cs",
+      "line": 5,
+      "visibility": "public",
+      "modifiers": [
+        "public",
+        "sealed"
+      ],
+      "loc": 1,
+      "degree": 7
+    },
+    {
+      "id": "type:Capsule.Core.ChatToolDefinition",
+      "label": "ChatToolDefinition",
+      "type": "record",
+      "group": "Capsule.Core",
+      "namespace": "Capsule.Core",
+      "file": "src/Capsule.Core/AssistantContracts.cs",
+      "line": 6,
+      "visibility": "public",
+      "modifiers": [
+        "public",
+        "sealed"
+      ],
+      "loc": 1,
+      "degree": 5
+    },
+    {
+      "id": "type:Capsule.Core.ChatMessage",
+      "label": "ChatMessage",
+      "type": "record",
+      "group": "Capsule.Core",
+      "namespace": "Capsule.Core",
+      "file": "src/Capsule.Core/AssistantContracts.cs",
+      "line": 7,
+      "visibility": "public",
+      "modifiers": [
+        "public",
+        "sealed"
+      ],
+      "loc": 7,
+      "degree": 8
+    },
+    {
+      "id": "type:Capsule.Core.ChatRequest",
+      "label": "ChatRequest",
+      "type": "record",
+      "group": "Capsule.Core",
+      "namespace": "Capsule.Core",
+      "file": "src/Capsule.Core/AssistantContracts.cs",
+      "line": 14,
+      "visibility": "public",
+      "modifiers": [
+        "public",
+        "sealed"
+      ],
+      "loc": 4,
+      "degree": 11
+    },
+    {
+      "id": "type:Capsule.Core.ChatResponse",
+      "label": "ChatResponse",
+      "type": "record",
+      "group": "Capsule.Core",
+      "namespace": "Capsule.Core",
+      "file": "src/Capsule.Core/AssistantContracts.cs",
+      "line": 18,
+      "visibility": "public",
+      "modifiers": [
+        "public",
+        "sealed"
+      ],
+      "loc": 5,
+      "degree": 8
+    },
+    {
+      "id": "type:Capsule.Core.IChatProvider",
+      "label": "IChatProvider",
+      "type": "interface",
+      "group": "Capsule.Core",
+      "namespace": "Capsule.Core",
+      "file": "src/Capsule.Core/AssistantContracts.cs",
+      "line": 24,
+      "visibility": "public",
+      "modifiers": [
+        "public"
+      ],
+      "loc": 5,
+      "degree": 8
+    },
+    {
+      "id": "type:Capsule.Core.ITextToSpeechProvider",
+      "label": "ITextToSpeechProvider",
+      "type": "interface",
+      "group": "Capsule.Core",
+      "namespace": "Capsule.Core",
+      "file": "src/Capsule.Core/AssistantContracts.cs",
+      "line": 30,
+      "visibility": "public",
+      "modifiers": [
+        "public"
+      ],
+      "loc": 5,
+      "degree": 2
+    },
+    {
+      "id": "type:Capsule.Core.IAssistantState",
+      "label": "IAssistantState",
+      "type": "interface",
+      "group": "Capsule.Core",
+      "namespace": "Capsule.Core",
+      "file": "src/Capsule.Core/AssistantContracts.cs",
+      "line": 36,
+      "visibility": "public",
+      "modifiers": [
+        "public"
+      ],
+      "loc": 6,
+      "degree": 4
+    },
+    {
+      "id": "file:src/Capsule.Core/AssistantState.cs",
+      "label": "AssistantState.cs",
+      "type": "file",
+      "group": "Capsule.Core",
+      "path": "src/Capsule.Core/AssistantState.cs",
+      "loc": 16,
+      "degree": 2
+    },
+    {
+      "id": "type:Capsule.Core.AssistantStateService",
+      "label": "AssistantStateService",
+      "type": "class",
+      "group": "Capsule.Core",
+      "namespace": "Capsule.Core",
+      "file": "src/Capsule.Core/AssistantState.cs",
+      "line": 3,
+      "visibility": "public",
+      "modifiers": [
+        "public",
+        "sealed"
+      ],
+      "loc": 13,
+      "degree": 3
+    },
+    {
+      "id": "file:src/Capsule.Core/ModuleInfo.cs",
+      "label": "ModuleInfo.cs",
+      "type": "file",
+      "group": "Capsule.Core",
+      "path": "src/Capsule.Core/ModuleInfo.cs",
+      "loc": 8,
+      "degree": 2
+    },
+    {
+      "id": "type:Capsule.Core.ModuleInfo",
+      "label": "ModuleInfo",
+      "type": "class",
+      "group": "Capsule.Core",
+      "namespace": "Capsule.Core",
+      "file": "src/Capsule.Core/ModuleInfo.cs",
+      "line": 4,
+      "visibility": "public",
+      "modifiers": [
+        "public",
+        "static"
+      ],
+      "loc": 4,
+      "degree": 1
+    },
+    {
+      "id": "file:src/Capsule.AI/AssistantOrchestrator.cs",
+      "label": "AssistantOrchestrator.cs",
+      "type": "file",
+      "group": "Capsule.AI",
+      "path": "src/Capsule.AI/AssistantOrchestrator.cs",
+      "loc": 29,
+      "degree": 2
+    },
+    {
+      "id": "type:Capsule.AI.AssistantOrchestrator",
+      "label": "AssistantOrchestrator",
+      "type": "class",
+      "group": "Capsule.AI",
+      "namespace": "Capsule.AI",
+      "file": "src/Capsule.AI/AssistantOrchestrator.cs",
+      "line": 3,
+      "visibility": "public",
+      "modifiers": [
+        "public",
+        "sealed"
+      ],
+      "loc": 27,
+      "degree": 6
+    },
+    {
+      "id": "file:src/Capsule.AI/CodexAppServerProvider.cs",
+      "label": "CodexAppServerProvider.cs",
+      "type": "file",
+      "group": "Capsule.AI",
+      "path": "src/Capsule.AI/CodexAppServerProvider.cs",
+      "loc": 305,
+      "degree": 2
+    },
+    {
+      "id": "type:Capsule.AI.CodexAppServerProvider",
+      "label": "CodexAppServerProvider",
+      "type": "class",
+      "group": "Capsule.AI",
+      "namespace": "Capsule.AI",
+      "file": "src/Capsule.AI/CodexAppServerProvider.cs",
+      "line": 14,
+      "visibility": "public",
+      "modifiers": [
+        "public",
+        "sealed"
+      ],
+      "loc": 290,
+      "degree": 9
+    },
+    {
+      "id": "file:src/Capsule.AI/GeminiCliProvider.cs",
+      "label": "GeminiCliProvider.cs",
+      "type": "file",
+      "group": "Capsule.AI",
+      "path": "src/Capsule.AI/GeminiCliProvider.cs",
+      "loc": 442,
+      "degree": 6
+    },
+    {
+      "id": "type:Capsule.AI.GeminiCliModelTier",
+      "label": "GeminiCliModelTier",
+      "type": "enum",
+      "group": "Capsule.AI",
+      "namespace": "Capsule.AI",
+      "file": "src/Capsule.AI/GeminiCliProvider.cs",
+      "line": 18,
+      "visibility": "public",
+      "modifiers": [
+        "public"
+      ],
+      "loc": 5,
+      "degree": 4
+    },
+    {
+      "id": "type:Capsule.AI.GeminiCliOptions",
+      "label": "GeminiCliOptions",
+      "type": "record",
+      "group": "Capsule.AI",
+      "namespace": "Capsule.AI",
+      "file": "src/Capsule.AI/GeminiCliProvider.cs",
+      "line": 24,
+      "visibility": "public",
+      "modifiers": [
+        "public",
+        "sealed"
+      ],
+      "loc": 12,
+      "degree": 5
+    },
+    {
+      "id": "type:Capsule.AI.GeminiStreamChunk",
+      "label": "GeminiStreamChunk",
+      "type": "record",
+      "group": "Capsule.AI",
+      "namespace": "Capsule.AI",
+      "file": "src/Capsule.AI/GeminiCliProvider.cs",
+      "line": 37,
+      "visibility": "public",
+      "modifiers": [
+        "public",
+        "sealed"
+      ],
+      "loc": 7,
+      "degree": 2
+    },
+    {
+      "id": "type:Capsule.AI.GeminiCompletionResult",
+      "label": "GeminiCompletionResult",
+      "type": "record",
+      "group": "Capsule.AI",
+      "namespace": "Capsule.AI",
+      "file": "src/Capsule.AI/GeminiCliProvider.cs",
+      "line": 45,
+      "visibility": "public",
+      "modifiers": [
+        "public",
+        "sealed"
+      ],
+      "loc": 6,
+      "degree": 2
+    },
+    {
+      "id": "type:Capsule.AI.GeminiCliProvider",
+      "label": "GeminiCliProvider",
+      "type": "class",
+      "group": "Capsule.AI",
+      "namespace": "Capsule.AI",
+      "file": "src/Capsule.AI/GeminiCliProvider.cs",
+      "line": 56,
+      "visibility": "public",
+      "modifiers": [
+        "public",
+        "sealed"
+      ],
+      "loc": 386,
+      "degree": 10
+    },
+    {
+      "id": "file:src/Capsule.AI/ModuleInfo.cs",
+      "label": "ModuleInfo.cs",
+      "type": "file",
+      "group": "Capsule.AI",
+      "path": "src/Capsule.AI/ModuleInfo.cs",
+      "loc": 8,
+      "degree": 2
+    },
+    {
+      "id": "type:Capsule.AI.ModuleInfo",
+      "label": "ModuleInfo",
+      "type": "class",
+      "group": "Capsule.AI",
+      "namespace": "Capsule.AI",
+      "file": "src/Capsule.AI/ModuleInfo.cs",
+      "line": 4,
+      "visibility": "public",
+      "modifiers": [
+        "public",
+        "static"
+      ],
+      "loc": 4,
+      "degree": 1
+    },
+    {
+      "id": "file:src/Capsule.AI/OpenAiCompatibleProvider.cs",
+      "label": "OpenAiCompatibleProvider.cs",
+      "type": "file",
+      "group": "Capsule.AI",
+      "path": "src/Capsule.AI/OpenAiCompatibleProvider.cs",
+      "loc": 124,
+      "degree": 2
+    },
+    {
+      "id": "type:Capsule.AI.OpenAiCompatibleProvider",
+      "label": "OpenAiCompatibleProvider",
+      "type": "class",
+      "group": "Capsule.AI",
+      "namespace": "Capsule.AI",
+      "file": "src/Capsule.AI/OpenAiCompatibleProvider.cs",
+      "line": 8,
+      "visibility": "public",
+      "modifiers": [
+        "public",
+        "sealed"
+      ],
+      "loc": 116,
+      "degree": 11
+    },
+    {
+      "id": "file:src/Capsule.AI/ProviderRegistry.cs",
+      "label": "ProviderRegistry.cs",
+      "type": "file",
+      "group": "Capsule.AI",
+      "path": "src/Capsule.AI/ProviderRegistry.cs",
+      "loc": 11,
+      "degree": 2
+    },
+    {
+      "id": "type:Capsule.AI.ProviderRegistry",
+      "label": "ProviderRegistry",
+      "type": "class",
+      "group": "Capsule.AI",
+      "namespace": "Capsule.AI",
+      "file": "src/Capsule.AI/ProviderRegistry.cs",
+      "line": 3,
+      "visibility": "public",
+      "modifiers": [
+        "public",
+        "sealed"
+      ],
+      "loc": 9,
+      "degree": 5
+    },
+    {
+      "id": "file:src/Capsule.Voice/FishAudioProvider.cs",
+      "label": "FishAudioProvider.cs",
+      "type": "file",
+      "group": "Capsule.Voice",
+      "path": "src/Capsule.Voice/FishAudioProvider.cs",
+      "loc": 89,
+      "degree": 2
+    },
+    {
+      "id": "type:Capsule.Voice.FishAudioProvider",
+      "label": "FishAudioProvider",
+      "type": "class",
+      "group": "Capsule.Voice",
+      "namespace": "Capsule.Voice",
+      "file": "src/Capsule.Voice/FishAudioProvider.cs",
+      "line": 8,
+      "visibility": "public",
+      "modifiers": [
+        "public",
+        "sealed"
+      ],
+      "loc": 81,
+      "degree": 7
+    },
+    {
+      "id": "file:src/Capsule.Voice/GeminiLiveSession.cs",
+      "label": "GeminiLiveSession.cs",
+      "type": "file",
+      "group": "Capsule.Voice",
+      "path": "src/Capsule.Voice/GeminiLiveSession.cs",
+      "loc": 236,
+      "degree": 3
+    },
+    {
+      "id": "type:Capsule.Voice.GeminiLiveToolCall",
+      "label": "GeminiLiveToolCall",
+      "type": "record",
+      "group": "Capsule.Voice",
+      "namespace": "Capsule.Voice",
+      "file": "src/Capsule.Voice/GeminiLiveSession.cs",
+      "line": 7,
+      "visibility": "public",
+      "modifiers": [
+        "public",
+        "sealed"
+      ],
+      "loc": 1,
+      "degree": 4
+    },
+    {
+      "id": "type:Capsule.Voice.GeminiLiveSession",
+      "label": "GeminiLiveSession",
+      "type": "class",
+      "group": "Capsule.Voice",
+      "namespace": "Capsule.Voice",
+      "file": "src/Capsule.Voice/GeminiLiveSession.cs",
+      "line": 10,
+      "visibility": "public",
+      "modifiers": [
+        "public",
+        "sealed"
+      ],
+      "loc": 227,
+      "degree": 5
+    },
+    {
+      "id": "file:src/Capsule.Voice/GeminiLiveVoiceBridge.cs",
+      "label": "GeminiLiveVoiceBridge.cs",
+      "type": "file",
+      "group": "Capsule.Voice",
+      "path": "src/Capsule.Voice/GeminiLiveVoiceBridge.cs",
+      "loc": 119,
+      "degree": 2
+    },
+    {
+      "id": "type:Capsule.Voice.GeminiLiveVoiceBridge",
+      "label": "GeminiLiveVoiceBridge",
+      "type": "class",
+      "group": "Capsule.Voice",
+      "namespace": "Capsule.Voice",
+      "file": "src/Capsule.Voice/GeminiLiveVoiceBridge.cs",
+      "line": 6,
+      "visibility": "public",
+      "modifiers": [
+        "public",
+        "sealed"
+      ],
+      "loc": 114,
+      "degree": 5
+    },
+    {
+      "id": "file:src/Capsule.Voice/ModuleInfo.cs",
+      "label": "ModuleInfo.cs",
+      "type": "file",
+      "group": "Capsule.Voice",
+      "path": "src/Capsule.Voice/ModuleInfo.cs",
+      "loc": 8,
+      "degree": 2
+    },
+    {
+      "id": "type:Capsule.Voice.ModuleInfo",
+      "label": "ModuleInfo",
+      "type": "class",
+      "group": "Capsule.Voice",
+      "namespace": "Capsule.Voice",
+      "file": "src/Capsule.Voice/ModuleInfo.cs",
+      "line": 4,
+      "visibility": "public",
+      "modifiers": [
+        "public",
+        "static"
+      ],
+      "loc": 4,
+      "degree": 1
+    },
+    {
+      "id": "file:src/Capsule.Voice/VoiceProfiles.cs",
+      "label": "VoiceProfiles.cs",
+      "type": "file",
+      "group": "Capsule.Voice",
+      "path": "src/Capsule.Voice/VoiceProfiles.cs",
+      "loc": 70,
+      "degree": 4
+    },
+    {
+      "id": "type:Capsule.Voice.WakeWordProfile",
+      "label": "WakeWordProfile",
+      "type": "record",
+      "group": "Capsule.Voice",
+      "namespace": "Capsule.Voice",
+      "file": "src/Capsule.Voice/VoiceProfiles.cs",
+      "line": 10,
+      "visibility": "public",
+      "modifiers": [
+        "public",
+        "sealed"
+      ],
+      "loc": 5,
+      "degree": 1
+    },
+    {
+      "id": "type:Capsule.Voice.VoiceLanguageProfile",
+      "label": "VoiceLanguageProfile",
+      "type": "record",
+      "group": "Capsule.Voice",
+      "namespace": "Capsule.Voice",
+      "file": "src/Capsule.Voice/VoiceProfiles.cs",
+      "line": 21,
+      "visibility": "public",
+      "modifiers": [
+        "public",
+        "sealed"
+      ],
+      "loc": 5,
+      "degree": 1
+    },
+    {
+      "id": "type:Capsule.Voice.PersonalVoiceDictionary",
+      "label": "PersonalVoiceDictionary",
+      "type": "class",
+      "group": "Capsule.Voice",
+      "namespace": "Capsule.Voice",
+      "file": "src/Capsule.Voice/VoiceProfiles.cs",
+      "line": 31,
+      "visibility": "public",
+      "modifiers": [
+        "public",
+        "sealed"
+      ],
+      "loc": 39,
+      "degree": 4
+    },
+    {
+      "id": "file:src/Capsule.Voice/WindowsSpeechInputService.cs",
+      "label": "WindowsSpeechInputService.cs",
+      "type": "file",
+      "group": "Capsule.Voice",
+      "path": "src/Capsule.Voice/WindowsSpeechInputService.cs",
+      "loc": 533,
+      "degree": 2
+    },
+    {
+      "id": "type:Capsule.Voice.WindowsSpeechInputService",
+      "label": "WindowsSpeechInputService",
+      "type": "class",
+      "group": "Capsule.Voice",
+      "namespace": "Capsule.Voice",
+      "file": "src/Capsule.Voice/WindowsSpeechInputService.cs",
+      "line": 10,
+      "visibility": "public",
+      "modifiers": [
+        "public",
+        "sealed"
+      ],
+      "loc": 522,
+      "degree": 5
+    },
+    {
+      "id": "file:src/Capsule.Neural/ModuleInfo.cs",
+      "label": "ModuleInfo.cs",
+      "type": "file",
+      "group": "Capsule.Neural",
+      "path": "src/Capsule.Neural/ModuleInfo.cs",
+      "loc": 8,
+      "degree": 2
+    },
+    {
+      "id": "type:Capsule.Neural.ModuleInfo",
+      "label": "ModuleInfo",
+      "type": "class",
+      "group": "Capsule.Neural",
+      "namespace": "Capsule.Neural",
+      "file": "src/Capsule.Neural/ModuleInfo.cs",
+      "line": 4,
+      "visibility": "public",
+      "modifiers": [
+        "public",
+        "static"
+      ],
+      "loc": 4,
+      "degree": 1
+    },
+    {
+      "id": "file:src/Capsule.Neural/NeuralCoreControl.cs",
+      "label": "NeuralCoreControl.cs",
+      "type": "file",
+      "group": "Capsule.Neural",
+      "path": "src/Capsule.Neural/NeuralCoreControl.cs",
+      "loc": 321,
+      "degree": 3
+    },
+    {
+      "id": "type:Capsule.Neural.NeuralCoreControl",
+      "label": "NeuralCoreControl",
+      "type": "class",
+      "group": "Capsule.Neural",
+      "namespace": "Capsule.Neural",
+      "file": "src/Capsule.Neural/NeuralCoreControl.cs",
+      "line": 13,
+      "visibility": "public",
+      "modifiers": [
+        "public",
+        "sealed"
+      ],
+      "loc": 308,
+      "degree": 6
+    },
+    {
+      "id": "type:Capsule.Neural.Particle",
+      "label": "Particle",
+      "type": "record",
+      "group": "Capsule.Neural",
+      "namespace": "Capsule.Neural",
+      "file": "src/Capsule.Neural/NeuralCoreControl.cs",
+      "line": 319,
+      "visibility": "private",
+      "modifiers": [
+        "private",
+        "readonly"
+      ],
+      "loc": 1,
+      "nested_in": "type:Capsule.Neural.NeuralCoreControl",
+      "degree": 2
+    },
+    {
+      "id": "file:src/Capsule.Memory/ConversationStore.cs",
+      "label": "ConversationStore.cs",
+      "type": "file",
+      "group": "Capsule.Memory",
+      "path": "src/Capsule.Memory/ConversationStore.cs",
+      "loc": 46,
+      "degree": 2
+    },
+    {
+      "id": "type:Capsule.Memory.ConversationStore",
+      "label": "ConversationStore",
+      "type": "class",
+      "group": "Capsule.Memory",
+      "namespace": "Capsule.Memory",
+      "file": "src/Capsule.Memory/ConversationStore.cs",
+      "line": 7,
+      "visibility": "public",
+      "modifiers": [
+        "public",
+        "sealed"
+      ],
+      "loc": 39,
+      "degree": 5
+    },
+    {
+      "id": "file:src/Capsule.Memory/ModuleInfo.cs",
+      "label": "ModuleInfo.cs",
+      "type": "file",
+      "group": "Capsule.Memory",
+      "path": "src/Capsule.Memory/ModuleInfo.cs",
+      "loc": 8,
+      "degree": 2
+    },
+    {
+      "id": "type:Capsule.Memory.ModuleInfo",
+      "label": "ModuleInfo",
+      "type": "class",
+      "group": "Capsule.Memory",
+      "namespace": "Capsule.Memory",
+      "file": "src/Capsule.Memory/ModuleInfo.cs",
+      "line": 4,
+      "visibility": "public",
+      "modifiers": [
+        "public",
+        "static"
+      ],
+      "loc": 4,
+      "degree": 1
+    },
+    {
+      "id": "file:src/Capsule.Agents/ModuleInfo.cs",
+      "label": "ModuleInfo.cs",
+      "type": "file",
+      "group": "Capsule.Agents",
+      "path": "src/Capsule.Agents/ModuleInfo.cs",
+      "loc": 8,
+      "degree": 2
+    },
+    {
+      "id": "type:Capsule.Agents.ModuleInfo",
+      "label": "ModuleInfo",
+      "type": "class",
+      "group": "Capsule.Agents",
+      "namespace": "Capsule.Agents",
+      "file": "src/Capsule.Agents/ModuleInfo.cs",
+      "line": 4,
+      "visibility": "public",
+      "modifiers": [
+        "public",
+        "static"
+      ],
+      "loc": 4,
+      "degree": 1
+    },
+    {
+      "id": "file:src/Capsule.Agents/ToolContracts.cs",
+      "label": "ToolContracts.cs",
+      "type": "file",
+      "group": "Capsule.Agents",
+      "path": "src/Capsule.Agents/ToolContracts.cs",
+      "loc": 30,
+      "degree": 4
+    },
+    {
+      "id": "type:Capsule.Agents.AgentTool",
+      "label": "AgentTool",
+      "type": "record",
+      "group": "Capsule.Agents",
+      "namespace": "Capsule.Agents",
+      "file": "src/Capsule.Agents/ToolContracts.cs",
+      "line": 3,
+      "visibility": "public",
+      "modifiers": [
+        "public",
+        "sealed"
+      ],
+      "loc": 1,
+      "degree": 6
+    },
+    {
+      "id": "type:Capsule.Agents.IAgentToolRegistry",
+      "label": "IAgentToolRegistry",
+      "type": "interface",
+      "group": "Capsule.Agents",
+      "namespace": "Capsule.Agents",
+      "file": "src/Capsule.Agents/ToolContracts.cs",
+      "line": 5,
+      "visibility": "public",
+      "modifiers": [
+        "public"
+      ],
+      "loc": 6,
+      "degree": 3
+    },
+    {
+      "id": "type:Capsule.Agents.AgentToolRegistry",
+      "label": "AgentToolRegistry",
+      "type": "class",
+      "group": "Capsule.Agents",
+      "namespace": "Capsule.Agents",
+      "file": "src/Capsule.Agents/ToolContracts.cs",
+      "line": 12,
+      "visibility": "public",
+      "modifiers": [
+        "public",
+        "sealed"
+      ],
+      "loc": 18,
+      "degree": 6
+    },
+    {
+      "id": "file:src/Capsule.Agents/WindowsApplicationControl.cs",
+      "label": "WindowsApplicationControl.cs",
+      "type": "file",
+      "group": "Capsule.Agents",
+      "path": "src/Capsule.Agents/WindowsApplicationControl.cs",
+      "loc": 126,
+      "degree": 2
+    },
+    {
+      "id": "type:Capsule.Agents.WindowsApplicationControl",
+      "label": "WindowsApplicationControl",
+      "type": "class",
+      "group": "Capsule.Agents",
+      "namespace": "Capsule.Agents",
+      "file": "src/Capsule.Agents/WindowsApplicationControl.cs",
+      "line": 10,
+      "visibility": "public",
+      "modifiers": [
+        "public",
+        "sealed"
+      ],
+      "loc": 116,
+      "degree": 2
+    },
+    {
+      "id": "file:src/Capsule.Monitor/ModuleInfo.cs",
+      "label": "ModuleInfo.cs",
+      "type": "file",
+      "group": "Capsule.Monitor",
+      "path": "src/Capsule.Monitor/ModuleInfo.cs",
+      "loc": 8,
+      "degree": 2
+    },
+    {
+      "id": "type:Capsule.Monitor.ModuleInfo",
+      "label": "ModuleInfo",
+      "type": "class",
+      "group": "Capsule.Monitor",
+      "namespace": "Capsule.Monitor",
+      "file": "src/Capsule.Monitor/ModuleInfo.cs",
+      "line": 4,
+      "visibility": "public",
+      "modifiers": [
+        "public",
+        "static"
+      ],
+      "loc": 4,
+      "degree": 1
+    },
+    {
+      "id": "file:src/Capsule.Monitor/NvidiaSmiMonitor.cs",
+      "label": "NvidiaSmiMonitor.cs",
+      "type": "file",
+      "group": "Capsule.Monitor",
+      "path": "src/Capsule.Monitor/NvidiaSmiMonitor.cs",
+      "loc": 86,
+      "degree": 2
+    },
+    {
+      "id": "type:Capsule.Monitor.NvidiaSmiMonitor",
+      "label": "NvidiaSmiMonitor",
+      "type": "class",
+      "group": "Capsule.Monitor",
+      "namespace": "Capsule.Monitor",
+      "file": "src/Capsule.Monitor/NvidiaSmiMonitor.cs",
+      "line": 7,
+      "visibility": "public",
+      "modifiers": [
+        "public",
+        "static"
+      ],
+      "loc": 80,
+      "degree": 3
+    },
+    {
+      "id": "file:src/Capsule.Monitor/SystemSnapshot.cs",
+      "label": "SystemSnapshot.cs",
+      "type": "file",
+      "group": "Capsule.Monitor",
+      "path": "src/Capsule.Monitor/SystemSnapshot.cs",
+      "loc": 25,
+      "degree": 4
+    },
+    {
+      "id": "type:Capsule.Monitor.SystemSnapshot",
+      "label": "SystemSnapshot",
+      "type": "record",
+      "group": "Capsule.Monitor",
+      "namespace": "Capsule.Monitor",
+      "file": "src/Capsule.Monitor/SystemSnapshot.cs",
+      "line": 3,
+      "visibility": "public",
+      "modifiers": [
+        "public",
+        "sealed"
+      ],
+      "loc": 3,
+      "degree": 4
+    },
+    {
+      "id": "type:Capsule.Monitor.ISystemMonitor",
+      "label": "ISystemMonitor",
+      "type": "interface",
+      "group": "Capsule.Monitor",
+      "namespace": "Capsule.Monitor",
+      "file": "src/Capsule.Monitor/SystemSnapshot.cs",
+      "line": 7,
+      "visibility": "public",
+      "modifiers": [
+        "public"
+      ],
+      "loc": 4,
+      "degree": 4
+    },
+    {
+      "id": "type:Capsule.Monitor.BasicSystemMonitor",
+      "label": "BasicSystemMonitor",
+      "type": "class",
+      "group": "Capsule.Monitor",
+      "namespace": "Capsule.Monitor",
+      "file": "src/Capsule.Monitor/SystemSnapshot.cs",
+      "line": 13,
+      "visibility": "public",
+      "modifiers": [
+        "public",
+        "sealed"
+      ],
+      "loc": 12,
+      "degree": 4
+    },
+    {
+      "id": "file:src/Capsule.Monitor/WindowsSystemMonitor.cs",
+      "label": "WindowsSystemMonitor.cs",
+      "type": "file",
+      "group": "Capsule.Monitor",
+      "path": "src/Capsule.Monitor/WindowsSystemMonitor.cs",
+      "loc": 92,
+      "degree": 4
+    },
+    {
+      "id": "type:Capsule.Monitor.WindowsSystemMonitor",
+      "label": "WindowsSystemMonitor",
+      "type": "class",
+      "group": "Capsule.Monitor",
+      "namespace": "Capsule.Monitor",
+      "file": "src/Capsule.Monitor/WindowsSystemMonitor.cs",
+      "line": 9,
+      "visibility": "public",
+      "modifiers": [
+        "public",
+        "sealed"
+      ],
+      "loc": 84,
+      "degree": 10
+    },
+    {
+      "id": "type:Capsule.Monitor.FileTime",
+      "label": "FileTime",
+      "type": "struct",
+      "group": "Capsule.Monitor",
+      "namespace": "Capsule.Monitor",
+      "file": "src/Capsule.Monitor/WindowsSystemMonitor.cs",
+      "line": 65,
+      "visibility": "private",
+      "modifiers": [
+        "private"
+      ],
+      "loc": 5,
+      "nested_in": "type:Capsule.Monitor.WindowsSystemMonitor",
+      "degree": 2
+    },
+    {
+      "id": "type:Capsule.Monitor.MemoryStatusEx",
+      "label": "MemoryStatusEx",
+      "type": "struct",
+      "group": "Capsule.Monitor",
+      "namespace": "Capsule.Monitor",
+      "file": "src/Capsule.Monitor/WindowsSystemMonitor.cs",
+      "line": 72,
+      "visibility": "private",
+      "modifiers": [
+        "private"
+      ],
+      "loc": 12,
+      "nested_in": "type:Capsule.Monitor.WindowsSystemMonitor",
+      "degree": 2
+    },
+    {
+      "id": "file:src/Capsule.Infrastructure/ModuleInfo.cs",
+      "label": "ModuleInfo.cs",
+      "type": "file",
+      "group": "Capsule.Infrastructure",
+      "path": "src/Capsule.Infrastructure/ModuleInfo.cs",
+      "loc": 8,
+      "degree": 2
+    },
+    {
+      "id": "type:Capsule.Infrastructure.ModuleInfo",
+      "label": "ModuleInfo",
+      "type": "class",
+      "group": "Capsule.Infrastructure",
+      "namespace": "Capsule.Infrastructure",
+      "file": "src/Capsule.Infrastructure/ModuleInfo.cs",
+      "line": 4,
+      "visibility": "public",
+      "modifiers": [
+        "public",
+        "static"
+      ],
+      "loc": 4,
+      "degree": 1
+    },
+    {
+      "id": "file:src/Capsule.Infrastructure/UserDataPaths.cs",
+      "label": "UserDataPaths.cs",
+      "type": "file",
+      "group": "Capsule.Infrastructure",
+      "path": "src/Capsule.Infrastructure/UserDataPaths.cs",
+      "loc": 11,
+      "degree": 2
+    },
+    {
+      "id": "type:Capsule.Infrastructure.UserDataPaths",
+      "label": "UserDataPaths",
+      "type": "class",
+      "group": "Capsule.Infrastructure",
+      "namespace": "Capsule.Infrastructure",
+      "file": "src/Capsule.Infrastructure/UserDataPaths.cs",
+      "line": 3,
+      "visibility": "public",
+      "modifiers": [
+        "public",
+        "static"
+      ],
+      "loc": 8,
+      "degree": 2
+    },
+    {
+      "id": "file:src/Capsule.Infrastructure/WindowsSecretProtector.cs",
+      "label": "WindowsSecretProtector.cs",
+      "type": "file",
+      "group": "Capsule.Infrastructure",
+      "path": "src/Capsule.Infrastructure/WindowsSecretProtector.cs",
+      "loc": 77,
+      "degree": 3
+    },
+    {
+      "id": "type:Capsule.Infrastructure.WindowsSecretProtector",
+      "label": "WindowsSecretProtector",
+      "type": "class",
+      "group": "Capsule.Infrastructure",
+      "namespace": "Capsule.Infrastructure",
+      "file": "src/Capsule.Infrastructure/WindowsSecretProtector.cs",
+      "line": 7,
+      "visibility": "public",
+      "modifiers": [
+        "public",
+        "static"
+      ],
+      "loc": 70,
+      "degree": 7
+    },
+    {
+      "id": "type:Capsule.Infrastructure.DataBlob",
+      "label": "DataBlob",
+      "type": "struct",
+      "group": "Capsule.Infrastructure",
+      "namespace": "Capsule.Infrastructure",
+      "file": "src/Capsule.Infrastructure/WindowsSecretProtector.cs",
+      "line": 58,
+      "visibility": "private",
+      "modifiers": [
+        "private"
+      ],
+      "loc": 5,
+      "nested_in": "type:Capsule.Infrastructure.WindowsSecretProtector",
+      "degree": 2
+    },
+    {
+      "id": "file:tests/Capsule.SmokeTests/Program.cs",
+      "label": "Program.cs",
+      "type": "file",
+      "group": "Capsule.SmokeTests",
+      "path": "tests/Capsule.SmokeTests/Program.cs",
+      "loc": 269,
+      "degree": 18
+    },
+    {
+      "id": "type:Capsule.SmokeTests.Program",
+      "label": "Program",
+      "type": "class",
+      "group": "Capsule.SmokeTests",
+      "namespace": "Capsule.SmokeTests",
+      "file": "tests/Capsule.SmokeTests/Program.cs",
+      "line": 14,
+      "visibility": "internal",
+      "modifiers": [
+        "internal",
+        "static"
+      ],
+      "loc": 254,
+      "degree": 17
+    },
+    {
+      "id": "type:Capsule.SmokeTests.StubHandler",
+      "label": "StubHandler",
+      "type": "class",
+      "group": "Capsule.SmokeTests",
+      "namespace": "Capsule.SmokeTests",
+      "file": "tests/Capsule.SmokeTests/Program.cs",
+      "line": 260,
+      "visibility": "private",
+      "modifiers": [
+        "private",
+        "sealed"
+      ],
+      "loc": 7,
+      "nested_in": "type:Capsule.SmokeTests.Program",
+      "degree": 3
+    },
+    {
+      "id": "ext:Application",
+      "label": "Application",
+      "type": "external_type",
+      "group": "external",
+      "degree": 1
+    },
+    {
+      "id": "ext:Window",
+      "label": "Window",
+      "type": "external_type",
+      "group": "external",
+      "degree": 2
+    },
+    {
+      "id": "ext:IAsyncDisposable",
+      "label": "IAsyncDisposable",
+      "type": "external_type",
+      "group": "external",
+      "degree": 3
+    },
+    {
+      "id": "ext:IDisposable",
+      "label": "IDisposable",
+      "type": "external_type",
+      "group": "external",
+      "degree": 5
+    },
+    {
+      "id": "ext:FrameworkElement",
+      "label": "FrameworkElement",
+      "type": "external_type",
+      "group": "external",
+      "degree": 1
+    },
+    {
+      "id": "ext:HttpMessageHandler",
+      "label": "HttpMessageHandler",
+      "type": "external_type",
+      "group": "external",
+      "degree": 1
+    },
+    {
+      "id": "svc:Codex CLI (app-server)",
+      "label": "Codex CLI (app-server)",
+      "type": "external_service",
+      "group": "external",
+      "degree": 1
+    },
+    {
+      "id": "svc:Gemini CLI",
+      "label": "Gemini CLI",
+      "type": "external_service",
+      "group": "external",
+      "degree": 1
+    },
+    {
+      "id": "svc:OpenAI-compatible /chat/completions",
+      "label": "OpenAI-compatible /chat/completions",
+      "type": "external_service",
+      "group": "external",
+      "degree": 1
+    },
+    {
+      "id": "svc:Fish Audio API",
+      "label": "Fish Audio API",
+      "type": "external_service",
+      "group": "external",
+      "degree": 1
+    },
+    {
+      "id": "svc:Gemini Live API",
+      "label": "Gemini Live API",
+      "type": "external_service",
+      "group": "external",
+      "degree": 1
+    },
+    {
+      "id": "svc:nvidia-smi",
+      "label": "nvidia-smi",
+      "type": "external_service",
+      "group": "external",
+      "degree": 1
+    },
+    {
+      "id": "svc:Windows DPAPI",
+      "label": "Windows DPAPI",
+      "type": "external_service",
+      "group": "external",
+      "degree": 1
+    }
+  ],
+  "edges": [
+    {
+      "source": "proj:Capsule.Desktop",
+      "target": "proj:Capsule.Core",
+      "relation": "references"
+    },
+    {
+      "source": "proj:Capsule.Desktop",
+      "target": "proj:Capsule.AI",
+      "relation": "references"
+    },
+    {
+      "source": "proj:Capsule.Desktop",
+      "target": "proj:Capsule.Voice",
+      "relation": "references"
+    },
+    {
+      "source": "proj:Capsule.Desktop",
+      "target": "proj:Capsule.Neural",
+      "relation": "references"
+    },
+    {
+      "source": "proj:Capsule.Desktop",
+      "target": "proj:Capsule.Memory",
+      "relation": "references"
+    },
+    {
+      "source": "proj:Capsule.Desktop",
+      "target": "proj:Capsule.Agents",
+      "relation": "references"
+    },
+    {
+      "source": "proj:Capsule.Desktop",
+      "target": "proj:Capsule.Monitor",
+      "relation": "references"
+    },
+    {
+      "source": "proj:Capsule.Desktop",
+      "target": "proj:Capsule.Infrastructure",
+      "relation": "references"
+    },
+    {
+      "source": "proj:Capsule.Desktop",
+      "target": "pkg:NAudio",
+      "relation": "depends_on",
+      "version": "2.2.1"
+    },
+    {
+      "source": "proj:Capsule.Desktop",
+      "target": "pkg:System.Speech",
+      "relation": "depends_on",
+      "version": "10.0.0"
+    },
+    {
+      "source": "proj:Capsule.AI",
+      "target": "proj:Capsule.Core",
+      "relation": "references"
+    },
+    {
+      "source": "proj:Capsule.Voice",
+      "target": "proj:Capsule.Core",
+      "relation": "references"
+    },
+    {
+      "source": "proj:Capsule.Voice",
+      "target": "pkg:NAudio",
+      "relation": "depends_on",
+      "version": "2.2.1"
+    },
+    {
+      "source": "proj:Capsule.Voice",
+      "target": "pkg:NAudio.Wasapi",
+      "relation": "depends_on",
+      "version": "2.2.1"
+    },
+    {
+      "source": "proj:Capsule.Voice",
+      "target": "pkg:Vosk",
+      "relation": "depends_on",
+      "version": "0.3.38"
+    },
+    {
+      "source": "proj:Capsule.Neural",
+      "target": "proj:Capsule.Core",
+      "relation": "references"
+    },
+    {
+      "source": "proj:Capsule.Memory",
+      "target": "proj:Capsule.Core",
+      "relation": "references"
+    },
+    {
+      "source": "proj:Capsule.SmokeTests",
+      "target": "proj:Capsule.Core",
+      "relation": "references"
+    },
+    {
+      "source": "proj:Capsule.SmokeTests",
+      "target": "proj:Capsule.AI",
+      "relation": "references"
+    },
+    {
+      "source": "proj:Capsule.SmokeTests",
+      "target": "proj:Capsule.Memory",
+      "relation": "references"
+    },
+    {
+      "source": "proj:Capsule.SmokeTests",
+      "target": "proj:Capsule.Agents",
+      "relation": "references"
+    },
+    {
+      "source": "proj:Capsule.SmokeTests",
+      "target": "proj:Capsule.Voice",
+      "relation": "references"
+    },
+    {
+      "source": "proj:Capsule.SmokeTests",
+      "target": "proj:Capsule.Monitor",
+      "relation": "references"
+    },
+    {
+      "source": "proj:Capsule.SmokeTests",
+      "target": "proj:Capsule.Infrastructure",
+      "relation": "references"
+    },
+    {
+      "source": "proj:Capsule.Desktop",
+      "target": "file:src/Capsule.Desktop/App.xaml",
+      "relation": "contains"
+    },
+    {
+      "source": "proj:Capsule.Desktop",
+      "target": "file:src/Capsule.Desktop/App.xaml.cs",
+      "relation": "contains"
+    },
+    {
+      "source": "file:src/Capsule.Desktop/App.xaml.cs",
+      "target": "type:Capsule.Desktop.App",
+      "relation": "defines"
+    },
+    {
+      "source": "proj:Capsule.Desktop",
+      "target": "file:src/Capsule.Desktop/CapsuleSettings.cs",
+      "relation": "contains"
+    },
+    {
+      "source": "file:src/Capsule.Desktop/CapsuleSettings.cs",
+      "target": "type:Capsule.Desktop.CapsuleSettings",
+      "relation": "defines"
+    },
+    {
+      "source": "file:src/Capsule.Desktop/CapsuleSettings.cs",
+      "target": "type:Capsule.Desktop.CapsuleSettingsStore",
+      "relation": "defines"
+    },
+    {
+      "source": "file:src/Capsule.Desktop/CapsuleSettings.cs",
+      "target": "type:Capsule.Desktop.SettingsWindow",
+      "relation": "defines"
+    },
+    {
+      "source": "proj:Capsule.Desktop",
+      "target": "file:src/Capsule.Desktop/MainWindow.xaml",
+      "relation": "contains"
+    },
+    {
+      "source": "proj:Capsule.Desktop",
+      "target": "file:src/Capsule.Desktop/MainWindow.xaml.cs",
+      "relation": "contains"
+    },
+    {
+      "source": "file:src/Capsule.Desktop/MainWindow.xaml.cs",
+      "target": "type:Capsule.Desktop.MainWindow",
+      "relation": "defines"
+    },
+    {
+      "source": "proj:Capsule.Core",
+      "target": "file:src/Capsule.Core/AssistantContracts.cs",
+      "relation": "contains"
+    },
+    {
+      "source": "file:src/Capsule.Core/AssistantContracts.cs",
+      "target": "type:Capsule.Core.AssistantState",
+      "relation": "defines"
+    },
+    {
+      "source": "file:src/Capsule.Core/AssistantContracts.cs",
+      "target": "type:Capsule.Core.ChatToolCall",
+      "relation": "defines"
+    },
+    {
+      "source": "file:src/Capsule.Core/AssistantContracts.cs",
+      "target": "type:Capsule.Core.ChatToolDefinition",
+      "relation": "defines"
+    },
+    {
+      "source": "file:src/Capsule.Core/AssistantContracts.cs",
+      "target": "type:Capsule.Core.ChatMessage",
+      "relation": "defines"
+    },
+    {
+      "source": "file:src/Capsule.Core/AssistantContracts.cs",
+      "target": "type:Capsule.Core.ChatRequest",
+      "relation": "defines"
+    },
+    {
+      "source": "file:src/Capsule.Core/AssistantContracts.cs",
+      "target": "type:Capsule.Core.ChatResponse",
+      "relation": "defines"
+    },
+    {
+      "source": "file:src/Capsule.Core/AssistantContracts.cs",
+      "target": "type:Capsule.Core.IChatProvider",
+      "relation": "defines"
+    },
+    {
+      "source": "file:src/Capsule.Core/AssistantContracts.cs",
+      "target": "type:Capsule.Core.ITextToSpeechProvider",
+      "relation": "defines"
+    },
+    {
+      "source": "file:src/Capsule.Core/AssistantContracts.cs",
+      "target": "type:Capsule.Core.IAssistantState",
+      "relation": "defines"
+    },
+    {
+      "source": "proj:Capsule.Core",
+      "target": "file:src/Capsule.Core/AssistantState.cs",
+      "relation": "contains"
+    },
+    {
+      "source": "file:src/Capsule.Core/AssistantState.cs",
+      "target": "type:Capsule.Core.AssistantStateService",
+      "relation": "defines"
+    },
+    {
+      "source": "proj:Capsule.Core",
+      "target": "file:src/Capsule.Core/ModuleInfo.cs",
+      "relation": "contains"
+    },
+    {
+      "source": "file:src/Capsule.Core/ModuleInfo.cs",
+      "target": "type:Capsule.Core.ModuleInfo",
+      "relation": "defines"
+    },
+    {
+      "source": "proj:Capsule.AI",
+      "target": "file:src/Capsule.AI/AssistantOrchestrator.cs",
+      "relation": "contains"
+    },
+    {
+      "source": "file:src/Capsule.AI/AssistantOrchestrator.cs",
+      "target": "type:Capsule.AI.AssistantOrchestrator",
+      "relation": "defines"
+    },
+    {
+      "source": "proj:Capsule.AI",
+      "target": "file:src/Capsule.AI/CodexAppServerProvider.cs",
+      "relation": "contains"
+    },
+    {
+      "source": "file:src/Capsule.AI/CodexAppServerProvider.cs",
+      "target": "type:Capsule.AI.CodexAppServerProvider",
+      "relation": "defines"
+    },
+    {
+      "source": "proj:Capsule.AI",
+      "target": "file:src/Capsule.AI/GeminiCliProvider.cs",
+      "relation": "contains"
+    },
+    {
+      "source": "file:src/Capsule.AI/GeminiCliProvider.cs",
+      "target": "type:Capsule.AI.GeminiCliModelTier",
+      "relation": "defines"
+    },
+    {
+      "source": "file:src/Capsule.AI/GeminiCliProvider.cs",
+      "target": "type:Capsule.AI.GeminiCliOptions",
+      "relation": "defines"
+    },
+    {
+      "source": "file:src/Capsule.AI/GeminiCliProvider.cs",
+      "target": "type:Capsule.AI.GeminiStreamChunk",
+      "relation": "defines"
+    },
+    {
+      "source": "file:src/Capsule.AI/GeminiCliProvider.cs",
+      "target": "type:Capsule.AI.GeminiCompletionResult",
+      "relation": "defines"
+    },
+    {
+      "source": "file:src/Capsule.AI/GeminiCliProvider.cs",
+      "target": "type:Capsule.AI.GeminiCliProvider",
+      "relation": "defines"
+    },
+    {
+      "source": "proj:Capsule.AI",
+      "target": "file:src/Capsule.AI/ModuleInfo.cs",
+      "relation": "contains"
+    },
+    {
+      "source": "file:src/Capsule.AI/ModuleInfo.cs",
+      "target": "type:Capsule.AI.ModuleInfo",
+      "relation": "defines"
+    },
+    {
+      "source": "proj:Capsule.AI",
+      "target": "file:src/Capsule.AI/OpenAiCompatibleProvider.cs",
+      "relation": "contains"
+    },
+    {
+      "source": "file:src/Capsule.AI/OpenAiCompatibleProvider.cs",
+      "target": "type:Capsule.AI.OpenAiCompatibleProvider",
+      "relation": "defines"
+    },
+    {
+      "source": "proj:Capsule.AI",
+      "target": "file:src/Capsule.AI/ProviderRegistry.cs",
+      "relation": "contains"
+    },
+    {
+      "source": "file:src/Capsule.AI/ProviderRegistry.cs",
+      "target": "type:Capsule.AI.ProviderRegistry",
+      "relation": "defines"
+    },
+    {
+      "source": "proj:Capsule.Voice",
+      "target": "file:src/Capsule.Voice/FishAudioProvider.cs",
+      "relation": "contains"
+    },
+    {
+      "source": "file:src/Capsule.Voice/FishAudioProvider.cs",
+      "target": "type:Capsule.Voice.FishAudioProvider",
+      "relation": "defines"
+    },
+    {
+      "source": "proj:Capsule.Voice",
+      "target": "file:src/Capsule.Voice/GeminiLiveSession.cs",
+      "relation": "contains"
+    },
+    {
+      "source": "file:src/Capsule.Voice/GeminiLiveSession.cs",
+      "target": "type:Capsule.Voice.GeminiLiveToolCall",
+      "relation": "defines"
+    },
+    {
+      "source": "file:src/Capsule.Voice/GeminiLiveSession.cs",
+      "target": "type:Capsule.Voice.GeminiLiveSession",
+      "relation": "defines"
+    },
+    {
+      "source": "proj:Capsule.Voice",
+      "target": "file:src/Capsule.Voice/GeminiLiveVoiceBridge.cs",
+      "relation": "contains"
+    },
+    {
+      "source": "file:src/Capsule.Voice/GeminiLiveVoiceBridge.cs",
+      "target": "type:Capsule.Voice.GeminiLiveVoiceBridge",
+      "relation": "defines"
+    },
+    {
+      "source": "proj:Capsule.Voice",
+      "target": "file:src/Capsule.Voice/ModuleInfo.cs",
+      "relation": "contains"
+    },
+    {
+      "source": "file:src/Capsule.Voice/ModuleInfo.cs",
+      "target": "type:Capsule.Voice.ModuleInfo",
+      "relation": "defines"
+    },
+    {
+      "source": "proj:Capsule.Voice",
+      "target": "file:src/Capsule.Voice/VoiceProfiles.cs",
+      "relation": "contains"
+    },
+    {
+      "source": "file:src/Capsule.Voice/VoiceProfiles.cs",
+      "target": "type:Capsule.Voice.WakeWordProfile",
+      "relation": "defines"
+    },
+    {
+      "source": "file:src/Capsule.Voice/VoiceProfiles.cs",
+      "target": "type:Capsule.Voice.VoiceLanguageProfile",
+      "relation": "defines"
+    },
+    {
+      "source": "file:src/Capsule.Voice/VoiceProfiles.cs",
+      "target": "type:Capsule.Voice.PersonalVoiceDictionary",
+      "relation": "defines"
+    },
+    {
+      "source": "proj:Capsule.Voice",
+      "target": "file:src/Capsule.Voice/WindowsSpeechInputService.cs",
+      "relation": "contains"
+    },
+    {
+      "source": "file:src/Capsule.Voice/WindowsSpeechInputService.cs",
+      "target": "type:Capsule.Voice.WindowsSpeechInputService",
+      "relation": "defines"
+    },
+    {
+      "source": "proj:Capsule.Neural",
+      "target": "file:src/Capsule.Neural/ModuleInfo.cs",
+      "relation": "contains"
+    },
+    {
+      "source": "file:src/Capsule.Neural/ModuleInfo.cs",
+      "target": "type:Capsule.Neural.ModuleInfo",
+      "relation": "defines"
+    },
+    {
+      "source": "proj:Capsule.Neural",
+      "target": "file:src/Capsule.Neural/NeuralCoreControl.cs",
+      "relation": "contains"
+    },
+    {
+      "source": "file:src/Capsule.Neural/NeuralCoreControl.cs",
+      "target": "type:Capsule.Neural.NeuralCoreControl",
+      "relation": "defines"
+    },
+    {
+      "source": "file:src/Capsule.Neural/NeuralCoreControl.cs",
+      "target": "type:Capsule.Neural.Particle",
+      "relation": "defines"
+    },
+    {
+      "source": "proj:Capsule.Memory",
+      "target": "file:src/Capsule.Memory/ConversationStore.cs",
+      "relation": "contains"
+    },
+    {
+      "source": "file:src/Capsule.Memory/ConversationStore.cs",
+      "target": "type:Capsule.Memory.ConversationStore",
+      "relation": "defines"
+    },
+    {
+      "source": "proj:Capsule.Memory",
+      "target": "file:src/Capsule.Memory/ModuleInfo.cs",
+      "relation": "contains"
+    },
+    {
+      "source": "file:src/Capsule.Memory/ModuleInfo.cs",
+      "target": "type:Capsule.Memory.ModuleInfo",
+      "relation": "defines"
+    },
+    {
+      "source": "proj:Capsule.Agents",
+      "target": "file:src/Capsule.Agents/ModuleInfo.cs",
+      "relation": "contains"
+    },
+    {
+      "source": "file:src/Capsule.Agents/ModuleInfo.cs",
+      "target": "type:Capsule.Agents.ModuleInfo",
+      "relation": "defines"
+    },
+    {
+      "source": "proj:Capsule.Agents",
+      "target": "file:src/Capsule.Agents/ToolContracts.cs",
+      "relation": "contains"
+    },
+    {
+      "source": "file:src/Capsule.Agents/ToolContracts.cs",
+      "target": "type:Capsule.Agents.AgentTool",
+      "relation": "defines"
+    },
+    {
+      "source": "file:src/Capsule.Agents/ToolContracts.cs",
+      "target": "type:Capsule.Agents.IAgentToolRegistry",
+      "relation": "defines"
+    },
+    {
+      "source": "file:src/Capsule.Agents/ToolContracts.cs",
+      "target": "type:Capsule.Agents.AgentToolRegistry",
+      "relation": "defines"
+    },
+    {
+      "source": "proj:Capsule.Agents",
+      "target": "file:src/Capsule.Agents/WindowsApplicationControl.cs",
+      "relation": "contains"
+    },
+    {
+      "source": "file:src/Capsule.Agents/WindowsApplicationControl.cs",
+      "target": "type:Capsule.Agents.WindowsApplicationControl",
+      "relation": "defines"
+    },
+    {
+      "source": "proj:Capsule.Monitor",
+      "target": "file:src/Capsule.Monitor/ModuleInfo.cs",
+      "relation": "contains"
+    },
+    {
+      "source": "file:src/Capsule.Monitor/ModuleInfo.cs",
+      "target": "type:Capsule.Monitor.ModuleInfo",
+      "relation": "defines"
+    },
+    {
+      "source": "proj:Capsule.Monitor",
+      "target": "file:src/Capsule.Monitor/NvidiaSmiMonitor.cs",
+      "relation": "contains"
+    },
+    {
+      "source": "file:src/Capsule.Monitor/NvidiaSmiMonitor.cs",
+      "target": "type:Capsule.Monitor.NvidiaSmiMonitor",
+      "relation": "defines"
+    },
+    {
+      "source": "proj:Capsule.Monitor",
+      "target": "file:src/Capsule.Monitor/SystemSnapshot.cs",
+      "relation": "contains"
+    },
+    {
+      "source": "file:src/Capsule.Monitor/SystemSnapshot.cs",
+      "target": "type:Capsule.Monitor.SystemSnapshot",
+      "relation": "defines"
+    },
+    {
+      "source": "file:src/Capsule.Monitor/SystemSnapshot.cs",
+      "target": "type:Capsule.Monitor.ISystemMonitor",
+      "relation": "defines"
+    },
+    {
+      "source": "file:src/Capsule.Monitor/SystemSnapshot.cs",
+      "target": "type:Capsule.Monitor.BasicSystemMonitor",
+      "relation": "defines"
+    },
+    {
+      "source": "proj:Capsule.Monitor",
+      "target": "file:src/Capsule.Monitor/WindowsSystemMonitor.cs",
+      "relation": "contains"
+    },
+    {
+      "source": "file:src/Capsule.Monitor/WindowsSystemMonitor.cs",
+      "target": "type:Capsule.Monitor.WindowsSystemMonitor",
+      "relation": "defines"
+    },
+    {
+      "source": "file:src/Capsule.Monitor/WindowsSystemMonitor.cs",
+      "target": "type:Capsule.Monitor.FileTime",
+      "relation": "defines"
+    },
+    {
+      "source": "file:src/Capsule.Monitor/WindowsSystemMonitor.cs",
+      "target": "type:Capsule.Monitor.MemoryStatusEx",
+      "relation": "defines"
+    },
+    {
+      "source": "proj:Capsule.Infrastructure",
+      "target": "file:src/Capsule.Infrastructure/ModuleInfo.cs",
+      "relation": "contains"
+    },
+    {
+      "source": "file:src/Capsule.Infrastructure/ModuleInfo.cs",
+      "target": "type:Capsule.Infrastructure.ModuleInfo",
+      "relation": "defines"
+    },
+    {
+      "source": "proj:Capsule.Infrastructure",
+      "target": "file:src/Capsule.Infrastructure/UserDataPaths.cs",
+      "relation": "contains"
+    },
+    {
+      "source": "file:src/Capsule.Infrastructure/UserDataPaths.cs",
+      "target": "type:Capsule.Infrastructure.UserDataPaths",
+      "relation": "defines"
+    },
+    {
+      "source": "proj:Capsule.Infrastructure",
+      "target": "file:src/Capsule.Infrastructure/WindowsSecretProtector.cs",
+      "relation": "contains"
+    },
+    {
+      "source": "file:src/Capsule.Infrastructure/WindowsSecretProtector.cs",
+      "target": "type:Capsule.Infrastructure.WindowsSecretProtector",
+      "relation": "defines"
+    },
+    {
+      "source": "file:src/Capsule.Infrastructure/WindowsSecretProtector.cs",
+      "target": "type:Capsule.Infrastructure.DataBlob",
+      "relation": "defines"
+    },
+    {
+      "source": "proj:Capsule.SmokeTests",
+      "target": "file:tests/Capsule.SmokeTests/Program.cs",
+      "relation": "contains"
+    },
+    {
+      "source": "file:tests/Capsule.SmokeTests/Program.cs",
+      "target": "type:Capsule.SmokeTests.Program",
+      "relation": "defines"
+    },
+    {
+      "source": "file:tests/Capsule.SmokeTests/Program.cs",
+      "target": "type:Capsule.SmokeTests.StubHandler",
+      "relation": "defines"
+    },
+    {
+      "source": "type:Capsule.Neural.NeuralCoreControl",
+      "target": "type:Capsule.Neural.Particle",
+      "relation": "nests"
+    },
+    {
+      "source": "type:Capsule.Monitor.WindowsSystemMonitor",
+      "target": "type:Capsule.Monitor.FileTime",
+      "relation": "nests"
+    },
+    {
+      "source": "type:Capsule.Monitor.WindowsSystemMonitor",
+      "target": "type:Capsule.Monitor.MemoryStatusEx",
+      "relation": "nests"
+    },
+    {
+      "source": "type:Capsule.Infrastructure.WindowsSecretProtector",
+      "target": "type:Capsule.Infrastructure.DataBlob",
+      "relation": "nests"
+    },
+    {
+      "source": "type:Capsule.SmokeTests.Program",
+      "target": "type:Capsule.SmokeTests.StubHandler",
+      "relation": "nests"
+    },
+    {
+      "source": "type:Capsule.Desktop.App",
+      "target": "ext:Application",
+      "relation": "inherits"
+    },
+    {
+      "source": "type:Capsule.Desktop.CapsuleSettings",
+      "target": "type:Capsule.Infrastructure.WindowsSecretProtector",
+      "relation": "uses",
+      "weight": 1
+    },
+    {
+      "source": "type:Capsule.Desktop.CapsuleSettingsStore",
+      "target": "type:Capsule.Desktop.CapsuleSettings",
+      "relation": "uses",
+      "weight": 6
+    },
+    {
+      "source": "type:Capsule.Desktop.SettingsWindow",
+      "target": "ext:Window",
+      "relation": "inherits"
+    },
+    {
+      "source": "type:Capsule.Desktop.SettingsWindow",
+      "target": "type:Capsule.Desktop.CapsuleSettings",
+      "relation": "uses",
+      "weight": 4
+    },
+    {
+      "source": "type:Capsule.Desktop.SettingsWindow",
+      "target": "type:Capsule.Infrastructure.WindowsSecretProtector",
+      "relation": "uses",
+      "weight": 1
+    },
+    {
+      "source": "type:Capsule.Desktop.MainWindow",
+      "target": "ext:Window",
+      "relation": "inherits"
+    },
+    {
+      "source": "type:Capsule.Desktop.MainWindow",
+      "target": "type:Capsule.Core.ChatToolDefinition",
+      "relation": "uses",
+      "weight": 6
+    },
+    {
+      "source": "type:Capsule.Desktop.MainWindow",
+      "target": "type:Capsule.Core.ChatMessage",
+      "relation": "uses",
+      "weight": 5
+    },
+    {
+      "source": "type:Capsule.Desktop.MainWindow",
+      "target": "type:Capsule.Agents.AgentToolRegistry",
+      "relation": "uses",
+      "weight": 1
+    },
+    {
+      "source": "type:Capsule.Desktop.MainWindow",
+      "target": "type:Capsule.Agents.WindowsApplicationControl",
+      "relation": "uses",
+      "weight": 1
+    },
+    {
+      "source": "type:Capsule.Desktop.MainWindow",
+      "target": "type:Capsule.Voice.PersonalVoiceDictionary",
+      "relation": "uses",
+      "weight": 1
+    },
+    {
+      "source": "type:Capsule.Desktop.MainWindow",
+      "target": "type:Capsule.Core.IChatProvider",
+      "relation": "uses",
+      "weight": 3
+    },
+    {
+      "source": "type:Capsule.Desktop.MainWindow",
+      "target": "type:Capsule.Desktop.CapsuleSettings",
+      "relation": "uses",
+      "weight": 1
+    },
+    {
+      "source": "type:Capsule.Desktop.MainWindow",
+      "target": "type:Capsule.Memory.ConversationStore",
+      "relation": "uses",
+      "weight": 1
+    },
+    {
+      "source": "type:Capsule.Desktop.MainWindow",
+      "target": "type:Capsule.Infrastructure.UserDataPaths",
+      "relation": "uses",
+      "weight": 1
+    },
+    {
+      "source": "type:Capsule.Desktop.MainWindow",
+      "target": "type:Capsule.Monitor.WindowsSystemMonitor",
+      "relation": "uses",
+      "weight": 1
+    },
+    {
+      "source": "type:Capsule.Desktop.MainWindow",
+      "target": "type:Capsule.Voice.WindowsSpeechInputService",
+      "relation": "uses",
+      "weight": 1
+    },
+    {
+      "source": "type:Capsule.Desktop.MainWindow",
+      "target": "type:Capsule.Voice.GeminiLiveVoiceBridge",
+      "relation": "uses",
+      "weight": 2
+    },
+    {
+      "source": "type:Capsule.Desktop.MainWindow",
+      "target": "type:Capsule.Desktop.CapsuleSettingsStore",
+      "relation": "uses",
+      "weight": 5
+    },
+    {
+      "source": "type:Capsule.Desktop.MainWindow",
+      "target": "type:Capsule.Core.AssistantState",
+      "relation": "uses",
+      "weight": 18
+    },
+    {
+      "source": "type:Capsule.Desktop.MainWindow",
+      "target": "type:Capsule.AI.CodexAppServerProvider",
+      "relation": "uses",
+      "weight": 9
+    },
+    {
+      "source": "type:Capsule.Desktop.MainWindow",
+      "target": "type:Capsule.Desktop.SettingsWindow",
+      "relation": "uses",
+      "weight": 1
+    },
+    {
+      "source": "type:Capsule.Desktop.MainWindow",
+      "target": "type:Capsule.Core.ChatResponse",
+      "relation": "uses",
+      "weight": 1
+    },
+    {
+      "source": "type:Capsule.Desktop.MainWindow",
+      "target": "type:Capsule.Core.ChatRequest",
+      "relation": "uses",
+      "weight": 1
+    },
+    {
+      "source": "type:Capsule.Desktop.MainWindow",
+      "target": "type:Capsule.AI.GeminiCliProvider",
+      "relation": "uses",
+      "weight": 1
+    },
+    {
+      "source": "type:Capsule.Desktop.MainWindow",
+      "target": "type:Capsule.AI.GeminiCliOptions",
+      "relation": "uses",
+      "weight": 1
+    },
+    {
+      "source": "type:Capsule.Desktop.MainWindow",
+      "target": "type:Capsule.AI.GeminiCliModelTier",
+      "relation": "uses",
+      "weight": 2
+    },
+    {
+      "source": "type:Capsule.Desktop.MainWindow",
+      "target": "type:Capsule.AI.OpenAiCompatibleProvider",
+      "relation": "uses",
+      "weight": 1
+    },
+    {
+      "source": "type:Capsule.Desktop.MainWindow",
+      "target": "type:Capsule.Agents.AgentTool",
+      "relation": "uses",
+      "weight": 5
+    },
+    {
+      "source": "type:Capsule.Desktop.MainWindow",
+      "target": "type:Capsule.Core.ChatToolCall",
+      "relation": "uses",
+      "weight": 1
+    },
+    {
+      "source": "type:Capsule.Desktop.MainWindow",
+      "target": "type:Capsule.Voice.GeminiLiveToolCall",
+      "relation": "uses",
+      "weight": 1
+    },
+    {
+      "source": "type:Capsule.Desktop.MainWindow",
+      "target": "type:Capsule.Voice.FishAudioProvider",
+      "relation": "uses",
+      "weight": 1
+    },
+    {
+      "source": "type:Capsule.Core.ChatMessage",
+      "target": "type:Capsule.Core.ChatToolCall",
+      "relation": "uses",
+      "weight": 1
+    },
+    {
+      "source": "type:Capsule.Core.ChatRequest",
+      "target": "type:Capsule.Core.ChatMessage",
+      "relation": "uses",
+      "weight": 1
+    },
+    {
+      "source": "type:Capsule.Core.ChatRequest",
+      "target": "type:Capsule.Core.ChatToolDefinition",
+      "relation": "uses",
+      "weight": 1
+    },
+    {
+      "source": "type:Capsule.Core.ChatResponse",
+      "target": "type:Capsule.Core.ChatToolCall",
+      "relation": "uses",
+      "weight": 1
+    },
+    {
+      "source": "type:Capsule.Core.IChatProvider",
+      "target": "type:Capsule.Core.ChatResponse",
+      "relation": "uses",
+      "weight": 1
+    },
+    {
+      "source": "type:Capsule.Core.IChatProvider",
+      "target": "type:Capsule.Core.ChatRequest",
+      "relation": "uses",
+      "weight": 1
+    },
+    {
+      "source": "type:Capsule.Core.IAssistantState",
+      "target": "type:Capsule.Core.AssistantState",
+      "relation": "uses",
+      "weight": 3
+    },
+    {
+      "source": "type:Capsule.Core.AssistantStateService",
+      "target": "type:Capsule.Core.IAssistantState",
+      "relation": "implements"
+    },
+    {
+      "source": "type:Capsule.Core.AssistantStateService",
+      "target": "type:Capsule.Core.AssistantState",
+      "relation": "uses",
+      "weight": 5
+    },
+    {
+      "source": "type:Capsule.AI.AssistantOrchestrator",
+      "target": "type:Capsule.AI.ProviderRegistry",
+      "relation": "uses",
+      "weight": 2
+    },
+    {
+      "source": "type:Capsule.AI.AssistantOrchestrator",
+      "target": "type:Capsule.Core.IAssistantState",
+      "relation": "uses",
+      "weight": 2
+    },
+    {
+      "source": "type:Capsule.AI.AssistantOrchestrator",
+      "target": "type:Capsule.Core.ChatResponse",
+      "relation": "uses",
+      "weight": 1
+    },
+    {
+      "source": "type:Capsule.AI.AssistantOrchestrator",
+      "target": "type:Capsule.Core.ChatRequest",
+      "relation": "uses",
+      "weight": 1
+    },
+    {
+      "source": "type:Capsule.AI.AssistantOrchestrator",
+      "target": "type:Capsule.Core.AssistantState",
+      "relation": "uses",
+      "weight": 5
+    },
+    {
+      "source": "type:Capsule.AI.CodexAppServerProvider",
+      "target": "type:Capsule.Core.IChatProvider",
+      "relation": "implements"
+    },
+    {
+      "source": "type:Capsule.AI.CodexAppServerProvider",
+      "target": "ext:IAsyncDisposable",
+      "relation": "implements"
+    },
+    {
+      "source": "type:Capsule.AI.CodexAppServerProvider",
+      "target": "type:Capsule.Core.ChatResponse",
+      "relation": "uses",
+      "weight": 2
+    },
+    {
+      "source": "type:Capsule.AI.CodexAppServerProvider",
+      "target": "type:Capsule.Core.ChatRequest",
+      "relation": "uses",
+      "weight": 2
+    },
+    {
+      "source": "type:Capsule.AI.GeminiCliOptions",
+      "target": "type:Capsule.AI.GeminiCliModelTier",
+      "relation": "uses",
+      "weight": 2
+    },
+    {
+      "source": "type:Capsule.AI.GeminiCliProvider",
+      "target": "type:Capsule.Core.IChatProvider",
+      "relation": "implements"
+    },
+    {
+      "source": "type:Capsule.AI.GeminiCliProvider",
+      "target": "ext:IDisposable",
+      "relation": "implements"
+    },
+    {
+      "source": "type:Capsule.AI.GeminiCliProvider",
+      "target": "type:Capsule.AI.GeminiCliOptions",
+      "relation": "uses",
+      "weight": 3
+    },
+    {
+      "source": "type:Capsule.AI.GeminiCliProvider",
+      "target": "type:Capsule.Core.ChatResponse",
+      "relation": "uses",
+      "weight": 2
+    },
+    {
+      "source": "type:Capsule.AI.GeminiCliProvider",
+      "target": "type:Capsule.Core.ChatRequest",
+      "relation": "uses",
+      "weight": 3
+    },
+    {
+      "source": "type:Capsule.AI.GeminiCliProvider",
+      "target": "type:Capsule.AI.GeminiCompletionResult",
+      "relation": "uses",
+      "weight": 2
+    },
+    {
+      "source": "type:Capsule.AI.GeminiCliProvider",
+      "target": "type:Capsule.AI.GeminiCliModelTier",
+      "relation": "uses",
+      "weight": 4
+    },
+    {
+      "source": "type:Capsule.AI.GeminiCliProvider",
+      "target": "type:Capsule.AI.GeminiStreamChunk",
+      "relation": "uses",
+      "weight": 8
+    },
+    {
+      "source": "type:Capsule.AI.OpenAiCompatibleProvider",
+      "target": "type:Capsule.Core.IChatProvider",
+      "relation": "implements"
+    },
+    {
+      "source": "type:Capsule.AI.OpenAiCompatibleProvider",
+      "target": "ext:IDisposable",
+      "relation": "implements"
+    },
+    {
+      "source": "type:Capsule.AI.OpenAiCompatibleProvider",
+      "target": "type:Capsule.Core.ChatResponse",
+      "relation": "uses",
+      "weight": 2
+    },
+    {
+      "source": "type:Capsule.AI.OpenAiCompatibleProvider",
+      "target": "type:Capsule.Core.ChatRequest",
+      "relation": "uses",
+      "weight": 1
+    },
+    {
+      "source": "type:Capsule.AI.OpenAiCompatibleProvider",
+      "target": "type:Capsule.Core.ChatToolCall",
+      "relation": "uses",
+      "weight": 2
+    },
+    {
+      "source": "type:Capsule.AI.OpenAiCompatibleProvider",
+      "target": "type:Capsule.Core.ChatMessage",
+      "relation": "uses",
+      "weight": 1
+    },
+    {
+      "source": "type:Capsule.AI.ProviderRegistry",
+      "target": "type:Capsule.Core.IChatProvider",
+      "relation": "uses",
+      "weight": 5
+    },
+    {
+      "source": "type:Capsule.Voice.FishAudioProvider",
+      "target": "type:Capsule.Core.ITextToSpeechProvider",
+      "relation": "implements"
+    },
+    {
+      "source": "type:Capsule.Voice.FishAudioProvider",
+      "target": "ext:IDisposable",
+      "relation": "implements"
+    },
+    {
+      "source": "type:Capsule.Voice.GeminiLiveSession",
+      "target": "ext:IAsyncDisposable",
+      "relation": "implements"
+    },
+    {
+      "source": "type:Capsule.Voice.GeminiLiveSession",
+      "target": "type:Capsule.Voice.GeminiLiveToolCall",
+      "relation": "uses",
+      "weight": 2
+    },
+    {
+      "source": "type:Capsule.Voice.GeminiLiveVoiceBridge",
+      "target": "ext:IAsyncDisposable",
+      "relation": "implements"
+    },
+    {
+      "source": "type:Capsule.Voice.GeminiLiveVoiceBridge",
+      "target": "type:Capsule.Voice.GeminiLiveSession",
+      "relation": "uses",
+      "weight": 1
+    },
+    {
+      "source": "type:Capsule.Voice.GeminiLiveVoiceBridge",
+      "target": "type:Capsule.Voice.GeminiLiveToolCall",
+      "relation": "uses",
+      "weight": 2
+    },
+    {
+      "source": "type:Capsule.Voice.WindowsSpeechInputService",
+      "target": "ext:IDisposable",
+      "relation": "implements"
+    },
+    {
+      "source": "type:Capsule.Neural.NeuralCoreControl",
+      "target": "ext:FrameworkElement",
+      "relation": "inherits"
+    },
+    {
+      "source": "type:Capsule.Neural.NeuralCoreControl",
+      "target": "ext:IDisposable",
+      "relation": "implements"
+    },
+    {
+      "source": "type:Capsule.Neural.NeuralCoreControl",
+      "target": "type:Capsule.Core.AssistantState",
+      "relation": "uses",
+      "weight": 11
+    },
+    {
+      "source": "type:Capsule.Memory.ConversationStore",
+      "target": "type:Capsule.Core.ChatMessage",
+      "relation": "uses",
+      "weight": 5
+    },
+    {
+      "source": "type:Capsule.Agents.IAgentToolRegistry",
+      "target": "type:Capsule.Agents.AgentTool",
+      "relation": "uses",
+      "weight": 2
+    },
+    {
+      "source": "type:Capsule.Agents.AgentToolRegistry",
+      "target": "type:Capsule.Agents.IAgentToolRegistry",
+      "relation": "implements"
+    },
+    {
+      "source": "type:Capsule.Agents.AgentToolRegistry",
+      "target": "type:Capsule.Agents.AgentTool",
+      "relation": "uses",
+      "weight": 3
+    },
+    {
+      "source": "type:Capsule.Monitor.ISystemMonitor",
+      "target": "type:Capsule.Monitor.SystemSnapshot",
+      "relation": "uses",
+      "weight": 1
+    },
+    {
+      "source": "type:Capsule.Monitor.BasicSystemMonitor",
+      "target": "type:Capsule.Monitor.ISystemMonitor",
+      "relation": "implements"
+    },
+    {
+      "source": "type:Capsule.Monitor.BasicSystemMonitor",
+      "target": "type:Capsule.Monitor.SystemSnapshot",
+      "relation": "uses",
+      "weight": 2
+    },
+    {
+      "source": "type:Capsule.Monitor.WindowsSystemMonitor",
+      "target": "type:Capsule.Monitor.ISystemMonitor",
+      "relation": "implements"
+    },
+    {
+      "source": "type:Capsule.Monitor.WindowsSystemMonitor",
+      "target": "type:Capsule.Monitor.SystemSnapshot",
+      "relation": "uses",
+      "weight": 2
+    },
+    {
+      "source": "type:Capsule.Monitor.WindowsSystemMonitor",
+      "target": "type:Capsule.Monitor.BasicSystemMonitor",
+      "relation": "uses",
+      "weight": 1
+    },
+    {
+      "source": "type:Capsule.Monitor.WindowsSystemMonitor",
+      "target": "type:Capsule.Monitor.NvidiaSmiMonitor",
+      "relation": "uses",
+      "weight": 1
+    },
+    {
+      "source": "type:Capsule.SmokeTests.Program",
+      "target": "type:Capsule.Memory.ConversationStore",
+      "relation": "uses",
+      "weight": 1
+    },
+    {
+      "source": "type:Capsule.SmokeTests.Program",
+      "target": "type:Capsule.Core.ChatMessage",
+      "relation": "uses",
+      "weight": 8
+    },
+    {
+      "source": "type:Capsule.SmokeTests.Program",
+      "target": "type:Capsule.Core.ChatToolCall",
+      "relation": "uses",
+      "weight": 2
+    },
+    {
+      "source": "type:Capsule.SmokeTests.Program",
+      "target": "type:Capsule.Infrastructure.WindowsSecretProtector",
+      "relation": "uses",
+      "weight": 2
+    },
+    {
+      "source": "type:Capsule.SmokeTests.Program",
+      "target": "type:Capsule.AI.OpenAiCompatibleProvider",
+      "relation": "uses",
+      "weight": 4
+    },
+    {
+      "source": "type:Capsule.SmokeTests.Program",
+      "target": "type:Capsule.Core.ChatRequest",
+      "relation": "uses",
+      "weight": 3
+    },
+    {
+      "source": "type:Capsule.SmokeTests.Program",
+      "target": "type:Capsule.Core.ChatToolDefinition",
+      "relation": "uses",
+      "weight": 1
+    },
+    {
+      "source": "type:Capsule.SmokeTests.Program",
+      "target": "type:Capsule.Monitor.WindowsSystemMonitor",
+      "relation": "uses",
+      "weight": 1
+    },
+    {
+      "source": "type:Capsule.SmokeTests.Program",
+      "target": "type:Capsule.AI.ProviderRegistry",
+      "relation": "uses",
+      "weight": 1
+    },
+    {
+      "source": "type:Capsule.SmokeTests.Program",
+      "target": "type:Capsule.AI.CodexAppServerProvider",
+      "relation": "uses",
+      "weight": 2
+    },
+    {
+      "source": "type:Capsule.SmokeTests.Program",
+      "target": "type:Capsule.Agents.AgentToolRegistry",
+      "relation": "uses",
+      "weight": 1
+    },
+    {
+      "source": "type:Capsule.SmokeTests.Program",
+      "target": "type:Capsule.Agents.AgentTool",
+      "relation": "uses",
+      "weight": 1
+    },
+    {
+      "source": "type:Capsule.SmokeTests.Program",
+      "target": "type:Capsule.Voice.PersonalVoiceDictionary",
+      "relation": "uses",
+      "weight": 1
+    },
+    {
+      "source": "type:Capsule.SmokeTests.Program",
+      "target": "type:Capsule.Voice.WindowsSpeechInputService",
+      "relation": "uses",
+      "weight": 10
+    },
+    {
+      "source": "type:Capsule.SmokeTests.Program",
+      "target": "type:Capsule.Voice.FishAudioProvider",
+      "relation": "uses",
+      "weight": 3
+    },
+    {
+      "source": "type:Capsule.SmokeTests.StubHandler",
+      "target": "ext:HttpMessageHandler",
+      "relation": "inherits"
+    },
+    {
+      "source": "type:Capsule.Desktop.App",
+      "target": "type:Capsule.Desktop.MainWindow",
+      "relation": "uses",
+      "weight": 1,
+      "via": "xaml"
+    },
+    {
+      "source": "file:src/Capsule.Desktop/App.xaml",
+      "target": "file:src/Capsule.Desktop/App.xaml.cs",
+      "relation": "code_behind"
+    },
+    {
+      "source": "type:Capsule.Desktop.MainWindow",
+      "target": "type:Capsule.Neural.NeuralCoreControl",
+      "relation": "uses",
+      "weight": 1,
+      "via": "xaml"
+    },
+    {
+      "source": "file:src/Capsule.Desktop/MainWindow.xaml",
+      "target": "file:src/Capsule.Desktop/MainWindow.xaml.cs",
+      "relation": "code_behind"
+    },
+    {
+      "source": "file:tests/Capsule.SmokeTests/Program.cs",
+      "target": "type:Capsule.Memory.ConversationStore",
+      "relation": "tests",
+      "weight": 1
+    },
+    {
+      "source": "file:tests/Capsule.SmokeTests/Program.cs",
+      "target": "type:Capsule.Core.ChatMessage",
+      "relation": "tests",
+      "weight": 8
+    },
+    {
+      "source": "file:tests/Capsule.SmokeTests/Program.cs",
+      "target": "type:Capsule.Core.ChatToolCall",
+      "relation": "tests",
+      "weight": 2
+    },
+    {
+      "source": "file:tests/Capsule.SmokeTests/Program.cs",
+      "target": "type:Capsule.Infrastructure.WindowsSecretProtector",
+      "relation": "tests",
+      "weight": 2
+    },
+    {
+      "source": "file:tests/Capsule.SmokeTests/Program.cs",
+      "target": "type:Capsule.AI.OpenAiCompatibleProvider",
+      "relation": "tests",
+      "weight": 4
+    },
+    {
+      "source": "file:tests/Capsule.SmokeTests/Program.cs",
+      "target": "type:Capsule.Core.ChatRequest",
+      "relation": "tests",
+      "weight": 3
+    },
+    {
+      "source": "file:tests/Capsule.SmokeTests/Program.cs",
+      "target": "type:Capsule.Core.ChatToolDefinition",
+      "relation": "tests",
+      "weight": 1
+    },
+    {
+      "source": "file:tests/Capsule.SmokeTests/Program.cs",
+      "target": "type:Capsule.Monitor.WindowsSystemMonitor",
+      "relation": "tests",
+      "weight": 1
+    },
+    {
+      "source": "file:tests/Capsule.SmokeTests/Program.cs",
+      "target": "type:Capsule.AI.ProviderRegistry",
+      "relation": "tests",
+      "weight": 1
+    },
+    {
+      "source": "file:tests/Capsule.SmokeTests/Program.cs",
+      "target": "type:Capsule.AI.CodexAppServerProvider",
+      "relation": "tests",
+      "weight": 2
+    },
+    {
+      "source": "file:tests/Capsule.SmokeTests/Program.cs",
+      "target": "type:Capsule.Agents.AgentToolRegistry",
+      "relation": "tests",
+      "weight": 1
+    },
+    {
+      "source": "file:tests/Capsule.SmokeTests/Program.cs",
+      "target": "type:Capsule.Agents.AgentTool",
+      "relation": "tests",
+      "weight": 1
+    },
+    {
+      "source": "file:tests/Capsule.SmokeTests/Program.cs",
+      "target": "type:Capsule.Voice.PersonalVoiceDictionary",
+      "relation": "tests",
+      "weight": 1
+    },
+    {
+      "source": "file:tests/Capsule.SmokeTests/Program.cs",
+      "target": "type:Capsule.Voice.WindowsSpeechInputService",
+      "relation": "tests",
+      "weight": 10
+    },
+    {
+      "source": "file:tests/Capsule.SmokeTests/Program.cs",
+      "target": "type:Capsule.Voice.FishAudioProvider",
+      "relation": "tests",
+      "weight": 3
+    },
+    {
+      "source": "type:Capsule.AI.CodexAppServerProvider",
+      "target": "svc:Codex CLI (app-server)",
+      "relation": "calls"
+    },
+    {
+      "source": "type:Capsule.AI.GeminiCliOptions",
+      "target": "svc:Gemini CLI",
+      "relation": "calls"
+    },
+    {
+      "source": "type:Capsule.AI.OpenAiCompatibleProvider",
+      "target": "svc:OpenAI-compatible /chat/completions",
+      "relation": "calls"
+    },
+    {
+      "source": "type:Capsule.Voice.FishAudioProvider",
+      "target": "svc:Fish Audio API",
+      "relation": "calls"
+    },
+    {
+      "source": "type:Capsule.Voice.GeminiLiveSession",
+      "target": "svc:Gemini Live API",
+      "relation": "calls"
+    },
+    {
+      "source": "type:Capsule.Monitor.NvidiaSmiMonitor",
+      "target": "svc:nvidia-smi",
+      "relation": "calls"
+    },
+    {
+      "source": "type:Capsule.Infrastructure.WindowsSecretProtector",
+      "target": "svc:Windows DPAPI",
+      "relation": "calls"
+    }
+  ]
+}
