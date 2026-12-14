@@ -48,3 +48,6 @@ CI verifies compilation, smoke tests, standalone publishing and artifact upload.
 5. Press RU / EN, dictate an English app name, switch back and dictate a Russian sentence with an English proper noun. Add an alias if the recognizer mishears the name.
 6. Test "open Discord", "open Steam", "close Discord" and "close it" against the applications installed on that PC.
 7. Test **LIVE** with Fish Audio configured; verify a concise butler-style reply is spoken, the Neural Core pulses with the audio, and local Vosk listening resumes.
+
+## Переключение микрофона
+Встроенные режимы Dock Voice, диктофон с микрофоном, Desktop Vosk и Gemini Live занимают микрофон по очереди. Если видите «Микрофон занят», остановите указанный режим и повторите запуск. Для Dock Voice отключите голосового помощника в настройках Капсулы. Отключение звука без остановки сохраняет устройство за текущим режимом. Запись только звука компьютера доступна независимо.

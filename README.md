@@ -93,3 +93,6 @@ Capsule integrates the official Codex App Server over its local stdio JSON-RPC t
 See `docs/ARCHITECTURE.md`, `docs/MIGRATION.md`, `docs/PROVIDER_SETUP.md` and `docs/CODEX_SETUP.md` for design and implementation notes.
 
 
+
+### Голос и фоновые ответы
+Остановите текущий режим микрофона перед запуском другого. См. [переключение микрофона](docs/VOICE_AND_PC_CONTROL.md). Во время ожидания ответа текстового провайдера кнопка «Отмена» передаёт ему сигнал остановки. Уже отправленный запрос остаётся в истории. Если окно неактивно, Dock может показать «Ответ готов» без содержимого диалога.

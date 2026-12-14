@@ -13,6 +13,8 @@
 |Neural Core и чат|2.0|Desktop.MainWindow и Capsule.Neural через трей|
 |OpenAI и совместимые API, Codex App Server, Gemini CLI|2.0|Capsule.AI и Core. Конфигурация Desktop|
 |Вызовы инструментов Windows|2.0|Capsule.Agents и подтверждение в MainWindow|
+|Микрофон|Оба|Capsule.Core.MicrophoneCoordinator. Один встроенный режим записи за раз|
+|Уведомления о готовом ответе|Оба|Desktop.ResponseReady → NotificationService. Без текста диалога|
 |Vosk, WASAPI, Fish Audio, Codex LIVE|2.0|Capsule.Voice и Desktop. Устройства не проверены|
 |Gemini Live|2.0|GeminiLiveVoiceBridge, отдельная кнопка. Требуется проверка API|
 |Настройки|Оба|SettingsStore, отдельный локальный блок Desktop без переноса в резервные копии Dock|
