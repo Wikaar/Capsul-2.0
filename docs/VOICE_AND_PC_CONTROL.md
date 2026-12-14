@@ -4,12 +4,12 @@
 
 ### Offline speech and wake phrase
 - Offline dictation uses NAudio/WASAPI capture and the local Vosk model. Microphone audio stays on the PC in this mode.
-- The user can start and stop a local wake phrase listener with the **WAKE** button.
-- Wake phrase is configurable in Settings (default: `Капсула`). Russian mode also matches Russian acoustic spellings for Latin phrases (for example `Jarvis` matches `джарвис`). The unrestricted Vosk recognizer inspects partial results rather than restricting decoding to a phrase-only grammar.
+- The user turns the name listener on and off with the **WAKE** (RU: **ПО ИМЕНИ**) button. The choice is saved: if it was on when Capsule closed, it resumes on the next launch.
+- Wake phrase is configurable in Settings (default: `Капсула`). Matching tolerates the inflections and splits Vosk produces (`капсулу`, `капсуле`, `кап сула`) by comparing words with a small edit distance. Russian mode also matches Russian acoustic spellings for Latin phrases (`Jarvis` matches `джарвис`); English mode matches the Latin form of a Cyrillic name (`Капсула` matches `capsule` / `kapsula`). The unrestricted Vosk recognizer inspects partial results rather than restricting decoding to a phrase-only grammar.
 - Vosk downloads its model on first use and caches it under `%LOCALAPPDATA%\Capsule\Models`; no Windows Speech language pack is needed.
-- After the wake phrase is recognized, Capsule opens a 12-second command window and routes dictation into the chat composer. The command is not sent automatically; the user reviews and presses SEND.
-- After 12 seconds without another recognized command, the listener returns to wake-phrase mode. The **STOP WAKE** button turns the microphone off.
-- Wake-word listening is opt-in in Settings and started manually. It does not silently start on application launch.
+- When the name is recognized Capsule plays a short system sound and opens a 12-second command window. The command (spoken in the same sentence or after a pause) is sent to the assistant automatically; the answer is read aloud with Fish Audio when it is configured. Listening pauses while Capsule thinks and speaks, so it does not hear itself, then resumes waiting for the name. Each command needs the name again.
+- After 12 seconds without a command, the listener returns to waiting for the name. Pressing the button again turns the microphone off.
+- Wake-word listening is opt-in: it only runs after the user pressed WAKE (or enabled it in Settings), and it stays on until turned off.
 - The microphone status reports when WASAPI receives an audio signal and warns if the selected input remains silent. While waiting for the wake phrase it displays Vosk's current partial transcript, making microphone and pronunciation issues visible.
 
 ### Russian / English speech
@@ -43,8 +43,8 @@ CI verifies compilation, smoke tests, standalone publishing and artifact upload.
 
 1. Confirm the selected Windows input microphone is enabled and set as the default recording device.
 2. In Capsule Settings, set primary `ru-RU`, secondary `en-US`, enable local wake-word listening, and choose a wake phrase.
-3. Press **WAKE**, speak and confirm the status reports microphone signal detected, then say the configured phrase and a short command. Confirm the command appears in the composer and is not sent until SEND is pressed.
-4. Wait 12 seconds and confirm the listener returns to wake mode; press STOP WAKE and confirm the microphone stops.
+3. Press **WAKE**, speak and confirm the status reports microphone signal detected, then say the configured phrase and a short command. Confirm the sound plays, the command is sent and answered (aloud with Fish Audio), and the listener then waits for the name again.
+4. Say only the name, wait 12 seconds and confirm the listener returns to waiting for the name; press the button again and confirm the microphone stops. Restart Capsule and confirm the listener resumes if it was left on.
 5. Press RU / EN, dictate an English app name, switch back and dictate a Russian sentence with an English proper noun. Add an alias if the recognizer mishears the name.
 6. Test "open Discord", "open Steam", "close Discord" and "close it" against the applications installed on that PC.
 7. Test **LIVE** with Fish Audio configured; verify a concise butler-style reply is spoken, the Neural Core pulses with the audio, and local Vosk listening resumes.
