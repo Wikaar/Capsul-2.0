@@ -11,10 +11,10 @@ using System.Threading.Tasks;
 
 namespace WikarIsland.Services;
 
-/// <summary>Обновление Capsul Dock из GitHub Releases (репозиторий дока, не Капсулы): проверка, скачивание, замена файлов и перезапуск.</summary>
+/// <summary>Обновление Capsul 2.0 из GitHub Releases: проверка, скачивание, замена файлов и перезапуск.</summary>
 public sealed class UpdateService
 {
-    private const string Api = "https://api.github.com/repos/Wikaar/Capsul-Dock/releases/latest";
+    private const string Api = "https://api.github.com/repos/Wikaar/Capsul-2.0/releases/latest";
 
     private static readonly HttpClient Http = CreateClient();
 
@@ -59,7 +59,7 @@ public sealed class UpdateService
         foreach (JsonElement a in root.GetProperty("assets").EnumerateArray())
         {
             string? u = a.GetProperty("browser_download_url").GetString();
-            if (u == null || !u.EndsWith("-win-x64.zip", StringComparison.OrdinalIgnoreCase)) continue;
+            if (u == null || !Path.GetFileName(u).StartsWith("Capsul-2.0-", StringComparison.Ordinal) || !u.EndsWith("-win-x64.zip", StringComparison.OrdinalIgnoreCase)) continue;
             AssetUrl = u;
             // GitHub сам считает SHA-256 каждого файла релиза — по нему проверяем скачанный архив
             AssetDigest = a.TryGetProperty("digest", out JsonElement d) && d.ValueKind == JsonValueKind.String ? d.GetString() : null;
@@ -162,7 +162,7 @@ public sealed class UpdateService
         }
     }
 
-    private static string WorkDir => Path.Combine(Path.GetTempPath(), "CapsulDockUpdate");
+    private static string WorkDir => Path.Combine(Path.GetTempPath(), "Capsul2Update");
 
     /// <summary>
     /// Запуск с --apply-update: это распакованная новая версия. Ждём закрытия старой, копируем файлы,

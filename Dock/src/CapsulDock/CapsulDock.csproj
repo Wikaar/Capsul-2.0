@@ -14,9 +14,8 @@
     <ApplicationManifest>app.manifest</ApplicationManifest>
     <AssemblyName>CapsulDock</AssemblyName>
     <RootNamespace>CapsulDock</RootNamespace>
-    <Product>Capsul Dock</Product>
-    <!-- новая версия здесь на main сама выпускает релиз (release.yml; уже выпущенная версия пропускается) -->
-    <Version>0.36.1</Version>
+    <Product>Capsul 2.0</Product>
+    <Version>2.0.0</Version>
   </PropertyGroup>
 
   <ItemGroup>
