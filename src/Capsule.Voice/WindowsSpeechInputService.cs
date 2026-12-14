@@ -43,6 +43,8 @@ public sealed class WindowsSpeechInputService : IDisposable
     public event Action<string>? TextRecognized;
     public event Action<string>? StatusChanged;
     public event Action? WakeWordDetected;
+    /// <summary>A command spoken after the wake phrase (wake mode only). Dictation uses <see cref="TextRecognized"/>.</summary>
+    public event Action<string>? WakeCommandRecognized;
 
     public bool IsListening => _running;
     public bool IsWakeWordMode => _running && _wakeMode;
@@ -93,7 +95,33 @@ public sealed class WindowsSpeechInputService : IDisposable
                 !alternatives.Contains(transliterated, StringComparer.OrdinalIgnoreCase))
                 alternatives.Add(transliterated);
         }
+        else if (cultureName?.StartsWith("en", StringComparison.OrdinalIgnoreCase) == true)
+        {
+            // The English model only outputs Latin words, so a Cyrillic name ("Капсула") needs a Latin form.
+            var normalized = Normalize(phrase).Replace(" ", "", StringComparison.Ordinal).Replace('ё', 'е');
+            if (normalized is "капсула" or "капсул") alternatives.Add("capsule");
+            var transliterated = TransliterateToLatin(phrase);
+            if (!string.IsNullOrWhiteSpace(transliterated) &&
+                !alternatives.Contains(transliterated, StringComparer.OrdinalIgnoreCase))
+                alternatives.Add(transliterated);
+        }
         return alternatives.AsReadOnly();
+    }
+
+    private static string TransliterateToLatin(string phrase)
+    {
+        var map = new Dictionary<char, string>
+        {
+            ['а'] = "a", ['б'] = "b", ['в'] = "v", ['г'] = "g", ['д'] = "d", ['е'] = "e", ['ё'] = "yo",
+            ['ж'] = "zh", ['з'] = "z", ['и'] = "i", ['й'] = "y", ['к'] = "k", ['л'] = "l", ['м'] = "m",
+            ['н'] = "n", ['о'] = "o", ['п'] = "p", ['р'] = "r", ['с'] = "s", ['т'] = "t", ['у'] = "u",
+            ['ф'] = "f", ['х'] = "h", ['ц'] = "ts", ['ч'] = "ch", ['ш'] = "sh", ['щ'] = "sch", ['ъ'] = "",
+            ['ы'] = "y", ['ь'] = "", ['э'] = "e", ['ю'] = "yu", ['я'] = "ya"
+        };
+        var result = new System.Text.StringBuilder(phrase.Length * 2);
+        foreach (var character in phrase.ToLowerInvariant())
+            result.Append(map.TryGetValue(character, out var replacement) ? replacement : character.ToString());
+        return result.ToString();
     }
 
     private static string TransliterateRussian(string phrase)
@@ -322,8 +350,18 @@ public sealed class WindowsSpeechInputService : IDisposable
                         }
                     }
 
-                    TextRecognized?.Invoke(text);
-                    if (_wakeMode) ArmCommandWindow();
+                    if (_wakeMode)
+                    {
+                        // One command per activation: the next command needs the name again.
+                        _awaitingCommand = false;
+                        _commandWindow?.Cancel();
+                        _recognizer.Reset();
+                        WakeCommandRecognized?.Invoke(text);
+                    }
+                    else
+                    {
+                        TextRecognized?.Invoke(text);
+                    }
                 }
             }
         }
@@ -342,20 +380,97 @@ public sealed class WindowsSpeechInputService : IDisposable
 
     public static string RemoveWakePhrase(string recognizedText, string wakePhrase, string? cultureName)
     {
-        foreach (var phrase in GetWakePhraseAlternatives(wakePhrase, cultureName)
-                     .OrderByDescending(item => item.Length))
-        {
-            var index = recognizedText.IndexOf(phrase, StringComparison.OrdinalIgnoreCase);
-            if (index < 0) continue;
-            return (recognizedText[..index] + recognizedText[(index + phrase.Length)..])
-                .Trim(' ', ',', '.', '!', '?', ':', ';', '—', '-');
-        }
-        return recognizedText.Trim();
+        var tokens = recognizedText.Split(' ', StringSplitOptions.RemoveEmptyEntries);
+        if (!TryFindWakePhrase(tokens, wakePhrase, cultureName, out var start, out var length))
+            return recognizedText.Trim();
+        var remaining = tokens.Take(start).Concat(tokens.Skip(start + length));
+        return string.Join(' ', remaining).Trim(WakeTrimCharacters);
     }
 
-    private bool IsWakePhrase(string text) =>
-        GetWakePhraseAlternatives(_wakePhrase ?? "", _cultureName)
-            .Any(phrase => Normalize(text).Contains(Normalize(phrase), StringComparison.Ordinal));
+    /// <summary>
+    /// True when the recognized text contains the wake phrase, tolerating the small spelling
+    /// and inflection differences Vosk produces ("капсулу", "капсуле", "кап сула").
+    /// </summary>
+    public static bool ContainsWakePhrase(string recognizedText, string wakePhrase, string? cultureName) =>
+        TryFindWakePhrase(recognizedText.Split(' ', StringSplitOptions.RemoveEmptyEntries),
+            wakePhrase, cultureName, out _, out _);
+
+    private static readonly char[] WakeTrimCharacters = { ' ', ',', '.', '!', '?', ':', ';', '—', '-', '…', '"', '«', '»' };
+
+    private static bool TryFindWakePhrase(IReadOnlyList<string> tokens, string wakePhrase, string? cultureName,
+        out int start, out int length)
+    {
+        start = -1;
+        length = 0;
+        if (tokens.Count == 0 || string.IsNullOrWhiteSpace(wakePhrase)) return false;
+        var words = tokens.Select(NormalizeWord).ToArray();
+        foreach (var alternative in GetWakePhraseAlternatives(wakePhrase, cultureName))
+        {
+            var phraseWords = alternative.Split(' ', StringSplitOptions.RemoveEmptyEntries)
+                .Select(NormalizeWord).Where(word => word.Length > 0).ToArray();
+            if (phraseWords.Length == 0) continue;
+            var joinedPhrase = string.Concat(phraseWords);
+            for (var i = 0; i < words.Length; i++)
+            {
+                // Word by word: "капсула" ~ "капсулу".
+                if (i + phraseWords.Length <= words.Length &&
+                    phraseWords.Select((word, offset) => IsSimilarWord(words[i + offset], word)).All(match => match))
+                {
+                    start = i;
+                    length = phraseWords.Length;
+                    return true;
+                }
+
+                // The recognizer may split or join words: "кап сула" ~ "капсула".
+                var joined = "";
+                for (var count = 1; count <= 3 && i + count <= words.Length; count++)
+                {
+                    joined += words[i + count - 1];
+                    if ((count > 1 || phraseWords.Length > 1) && IsSimilarWord(joined, joinedPhrase))
+                    {
+                        start = i;
+                        length = count;
+                        return true;
+                    }
+                }
+            }
+        }
+        return false;
+    }
+
+    private static string NormalizeWord(string word) =>
+        new string(word.ToLowerInvariant().Replace('ё', 'е').Where(char.IsLetterOrDigit).ToArray());
+
+    private static bool IsSimilarWord(string heard, string expected)
+    {
+        if (heard.Length == 0 || expected.Length == 0) return false;
+        if (heard == expected) return true;
+        var allowed = expected.Length >= 7 ? 2 : expected.Length >= 4 ? 1 : 0;
+        if (allowed == 0 || Math.Abs(heard.Length - expected.Length) > allowed) return false;
+        // Require the same beginning so different words that merely sound alike do not wake the assistant.
+        if (heard[0] != expected[0]) return false;
+        return LevenshteinDistance(heard, expected) <= allowed;
+    }
+
+    private static int LevenshteinDistance(string a, string b)
+    {
+        var previous = new int[b.Length + 1];
+        var current = new int[b.Length + 1];
+        for (var j = 0; j <= b.Length; j++) previous[j] = j;
+        for (var i = 1; i <= a.Length; i++)
+        {
+            current[0] = i;
+            for (var j = 1; j <= b.Length; j++)
+            {
+                var cost = a[i - 1] == b[j - 1] ? 0 : 1;
+                current[j] = Math.Min(Math.Min(current[j - 1] + 1, previous[j] + 1), previous[j - 1] + cost);
+            }
+            (previous, current) = (current, previous);
+        }
+        return previous[b.Length];
+    }
+
+    private bool IsWakePhrase(string text) => ContainsWakePhrase(text, _wakePhrase ?? "", _cultureName);
 
     private void ArmCommandWindow()
     {
