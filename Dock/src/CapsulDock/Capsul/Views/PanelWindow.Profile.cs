@@ -30,7 +30,7 @@ public partial class PanelWindow
     private void ApplyPanelOutline()
     {
         Color? neon = NeonColor();
-        if (PillWindow.MusicOutlineColor() is Color music && (App.Settings.NeonPanel || neon == null))
+        if (AssistantHost.MusicOutlineColor() is Color music && (App.Settings.NeonPanel || neon == null))
         {
             PanelOutline.BorderBrush = new SolidColorBrush(music);
             PanelOutline.BorderThickness = new Thickness(2);

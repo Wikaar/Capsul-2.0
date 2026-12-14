@@ -63,7 +63,7 @@ public partial class CapsulSettings
         App.Google.SignOut();
         UpdateGoogleStatus();
         App.Panel.UpdateAgenda();
-        App.Pill.UpdateAgenda();
+        App.Panel.UpdateAgenda();
     }
 
     private void GoogleCalendar_Changed(object sender, RoutedEventArgs e)
@@ -88,6 +88,6 @@ public partial class CapsulSettings
         GoogleVoiceBox.IsEnabled = s.GoogleEventAlerts;
         s.GoogleTasksSync = GoogleSyncBox.IsChecked == true;
         s.Save();
-        App.Pill.UpdateAgenda();
+        App.Panel.UpdateAgenda();
     }
 }

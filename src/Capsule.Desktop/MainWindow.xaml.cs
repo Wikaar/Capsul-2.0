@@ -138,17 +138,32 @@ public partial class MainWindow : Window
 
     }
 
-    private async void SettingsButton_Click(object sender, RoutedEventArgs e)
+    private void SettingsButton_Click(object sender, RoutedEventArgs e)
     {
+        if (OpenSettings != null) OpenSettings(sender == ProviderButton ? "chat" : "control");
+        else ShowPage(CreateChatSettings());
+    }
+
+    public FrameworkElement CreateChatSettings()
+    {
+        var editor = new ChatSettingsPage(_settings);
+        editor.Finished += async () =>
+        {
+            ShowChat();
+            if (editor.Result != null) await ApplyChatSettings(editor);
+        };
+        return editor;
+    }
+
+    private async Task ApplyChatSettings(ChatSettingsPage dialog)
+    {
+        if (dialog.Result == null) return;
         if (_speechInput.IsListening)
         {
             await _speechInput.StopAsync();
-            MicButton.Content = "MIC  ●";
+            MicButton.Content = _isRussian ? "Диктовка" : "Dictate";
             WakeButton.Content = "WAKE  ◉";
         }
-        var dialog = new SettingsWindow(_settings) { Owner = this };
-        if (dialog.ShowDialog() != true || dialog.Result is null) return;
-
         _settings = dialog.Result;
         _isRussian = _settings.Language == "ru";
         ApplyLocalization();
@@ -273,7 +288,7 @@ public partial class MainWindow : Window
             if (_speechInput.IsListening)
             {
                 await _speechInput.StopAsync();
-                MicButton.Content = "MIC  ●";
+                MicButton.Content = _isRussian ? "Диктовка" : "Dictate";
             }
             if (_closed) return;
             MessageInput.Clear();
@@ -495,7 +510,7 @@ public partial class MainWindow : Window
         var bridge = _liveVoice;
         _liveVoice = null;
         GeminiButton.Content = "Gemini Live";
-        LiveButton.IsEnabled = MicButton.IsEnabled = WakeButton.IsEnabled = true;
+        LiveButton.IsEnabled = VoiceCommandButton.IsEnabled = MicButton.IsEnabled = WakeButton.IsEnabled = true;
         if (bridge is null) return;
         try { await bridge.DisposeAsync(); }
         catch (Exception ex) { _logError(ex); StatusText.Text = "GEMINI LIVE · AUDIO CLEANUP FAILED"; }
@@ -527,7 +542,7 @@ public partial class MainWindow : Window
 
         using var timeout = new CancellationTokenSource(TimeSpan.FromSeconds(30));
         _connecting = timeout;
-        GeminiButton.IsEnabled = LiveButton.IsEnabled = MicButton.IsEnabled = WakeButton.IsEnabled = false;
+        GeminiButton.IsEnabled = LiveButton.IsEnabled = VoiceCommandButton.IsEnabled = MicButton.IsEnabled = WakeButton.IsEnabled = false;
         try
         {
             var bridge = _liveVoice = new GeminiLiveVoiceBridge();
@@ -627,18 +642,18 @@ public partial class MainWindow : Window
             {
                 await _speechInput.StopAsync();
                 WakeButton.Content = "WAKE  ◉";
-                MicButton.Content = "MIC  ●";
+                MicButton.Content = _isRussian ? "Диктовка" : "Dictate";
                 SetVisualState(AssistantState.Standby);
                 return;
             }
             if (_speechInput.IsListening)
             {
                 await _speechInput.StopAsync();
-                MicButton.Content = "MIC  ●";
+                MicButton.Content = _isRussian ? "Диктовка" : "Dictate";
             }
             await _speechInput.StartWakeWordAsync(GetAvailableSpeechCulture(), _settings.WakeWordName, _windowLifetime.Token);
             WakeButton.Content = "STOP WAKE  ■";
-            MicButton.Content = "MIC  ●";
+            MicButton.Content = _isRussian ? "Диктовка" : "Dictate";
             SetVisualState(AssistantState.Listening);
         }
         catch (Exception ex)
@@ -663,7 +678,7 @@ public partial class MainWindow : Window
         {
             await _speechInput.StopAsync();
             WakeButton.Content = "WAKE  ◉";
-            MicButton.Content = "MIC  ●";
+            MicButton.Content = _isRussian ? "Диктовка" : "Dictate";
         }
         _activeSpeechCulture = next;
         LanguageButton.Content = next.StartsWith("ru", StringComparison.OrdinalIgnoreCase) ? "RU  /  EN" : "EN  /  RU";
@@ -693,7 +708,7 @@ public partial class MainWindow : Window
             if (_speechInput.IsListening && !_speechInput.IsWakeWordMode)
             {
                 await _speechInput.StopAsync();
-                MicButton.Content = "MIC  ●";
+                MicButton.Content = _isRussian ? "Диктовка" : "Dictate";
                 WakeButton.Content = "WAKE  ◉";
                 SetVisualState(AssistantState.Standby);
                 return;
@@ -704,7 +719,7 @@ public partial class MainWindow : Window
                 WakeButton.Content = "WAKE  ◉";
             }
             await _speechInput.StartAsync(GetAvailableSpeechCulture(), _windowLifetime.Token);
-            MicButton.Content = "STOP MIC  ■";
+            MicButton.Content = _isRussian ? "Стоп диктовки" : "Stop dictation";
             WakeButton.Content = "WAKE  ◉";
             SetVisualState(AssistantState.Listening);
         }
@@ -801,7 +816,7 @@ public partial class MainWindow : Window
             if (status.StartsWith("MICROPHONE OFF", StringComparison.OrdinalIgnoreCase) ||
                 audioError || speechError)
             {
-                MicButton.Content = "MIC  ●";
+                MicButton.Content = _isRussian ? "Диктовка" : "Dictate";
                 WakeButton.Content = "WAKE  ◉";
                 if (audioError || speechError)
                 {
@@ -992,7 +1007,7 @@ public partial class MainWindow : Window
         LiveButton.Content = _isRussian ? "LIVE  ◉" : "LIVE  ◉";
         WakeButton.Content = _isRussian ? "АКТИВАЦИЯ  ◉" : "WAKE  ◉";
         LanguageButton.ToolTip = _isRussian ? "Переключить язык офлайн-диктовки" : "Switch offline dictation language";
-        MicButton.Content = _isRussian ? "МИКРОФОН  ●" : "MIC  ●";
+        MicButton.Content = _isRussian ? "Диктовка" : "Dictate";
         SpeakButton.Content = _isRussian ? "ГОЛОС  ▶" : "VOICE  ▶";
         SendButton.Content = "↑";
         MessageInput.ToolTip = _isRussian ? "Enter — отправить, Shift+Enter — новая строка" : "Enter sends, Shift+Enter adds a line";
@@ -1058,7 +1073,7 @@ public partial class MainWindow : Window
         ProviderButton.IsEnabled = SettingsButton.IsEnabled = !busy;
         SendButton.IsEnabled = !busy;
         MessageInput.IsEnabled = !busy;
-        MicButton.IsEnabled = !busy;
+        VoiceCommandButton.IsEnabled = MicButton.IsEnabled = !busy;
         LiveButton.IsEnabled = !busy;
         StatusText.Text = _isRussian ? status switch
         {

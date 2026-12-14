@@ -32,7 +32,7 @@ public interface IDesktopSettingsStore
     void Save(CapsuleSettings settings);
 }
 
-internal sealed class SettingsWindow : Window
+internal sealed class ChatSettingsPage : UserControl
 {
     private readonly CapsuleSettings _initialSettings;
     private readonly TextBox _provider;
@@ -53,19 +53,15 @@ internal sealed class SettingsWindow : Window
 
     public CapsuleSettings? Result { get; private set; }
 
-    public SettingsWindow(CapsuleSettings current)
+    public event Action? Finished;
+
+    public ChatSettingsPage(CapsuleSettings current)
     {
         _initialSettings = current;
         _language = current.Language;
         bool ru = _language == "ru";
         string T(string en, string russian) => ru ? russian : en;
-        Title = T("Capsule — Settings", "Capsule — Настройки");
-        Width = 620;
-        Height = 820;
-        MinWidth = 540;
-        MinHeight = 620;
-        WindowStartupLocation = WindowStartupLocation.CenterOwner;
-        Background = System.Windows.Media.Brushes.Black;
+        Background = System.Windows.Media.Brushes.Transparent;
         Foreground = System.Windows.Media.Brushes.White;
 
         var root = new StackPanel { Margin = new Thickness(22) };
@@ -163,7 +159,7 @@ internal sealed class SettingsWindow : Window
 
         var buttons = new StackPanel { Orientation = Orientation.Horizontal, HorizontalAlignment = HorizontalAlignment.Right };
         var cancel = new Button { Content = T("CANCEL", "ОТМЕНА"), MinWidth = 90, Margin = new Thickness(4) };
-        cancel.Click += (_, _) => DialogResult = false;
+        cancel.Click += (_, _) => Finished?.Invoke();
         var save = new Button { Content = T("SAVE", "СОХРАНИТЬ"), MinWidth = 90, Margin = new Thickness(4) };
         save.Click += (_, _) => SaveSettings();
         buttons.Children.Add(cancel);
@@ -179,14 +175,14 @@ internal sealed class SettingsWindow : Window
         if (!Uri.TryCreate(_endpoint.Text.Trim(), UriKind.Absolute, out var uri)
             || (uri.Scheme != Uri.UriSchemeHttp && uri.Scheme != Uri.UriSchemeHttps))
         {
-            MessageBox.Show(this, _language == "ru" ? "Укажите корректный URL HTTP или HTTPS." : "Enter a valid HTTP or HTTPS API URL.", _language == "ru" ? "Неверный адрес" : "Invalid endpoint",
+            MessageBox.Show(Window.GetWindow(this), _language == "ru" ? "Укажите корректный URL HTTP или HTTPS." : "Enter a valid HTTP or HTTPS API URL.", _language == "ru" ? "Неверный адрес" : "Invalid endpoint",
                 MessageBoxButton.OK, MessageBoxImage.Warning);
             return;
         }
         if (string.IsNullOrWhiteSpace(_provider.Text) || string.IsNullOrWhiteSpace(_model.Text)
             || string.IsNullOrWhiteSpace(_wakeWord.Text))
         {
-            MessageBox.Show(this, _language == "ru" ? "Укажите провайдера, модель и кодовую фразу." : "Provider, model and wake phrase are required.",
+            MessageBox.Show(Window.GetWindow(this), _language == "ru" ? "Укажите провайдера, модель и кодовую фразу." : "Provider, model and wake phrase are required.",
                 _language == "ru" ? "Не заполнены настройки" : "Missing settings",
                 MessageBoxButton.OK, MessageBoxImage.Warning);
             return;
@@ -198,7 +194,7 @@ internal sealed class SettingsWindow : Window
         }
         catch (CultureNotFoundException)
         {
-            MessageBox.Show(this,
+            MessageBox.Show(Window.GetWindow(this),
                 _language == "ru" ? "Укажите корректные языки Windows, например ru-RU и en-US." : "Enter valid Windows culture names, for example ru-RU and en-US.",
                 _language == "ru" ? "Неверный язык речи" : "Invalid speech language", MessageBoxButton.OK, MessageBoxImage.Warning);
             return;
@@ -217,7 +213,7 @@ internal sealed class SettingsWindow : Window
         if (!double.TryParse(_fishSpeed.Text.Trim().Replace(',', '.'), NumberStyles.Float, CultureInfo.InvariantCulture, out var fishSpeed)
             || !double.IsFinite(fishSpeed) || fishSpeed is < 0.5 or > 2.0)
         {
-            MessageBox.Show(this, _language == "ru" ? "Скорость Fish Audio должна быть от 0,5 до 2,0." : "Fish Audio speed must be between 0.5 and 2.0.");
+            MessageBox.Show(Window.GetWindow(this), _language == "ru" ? "Скорость Fish Audio должна быть от 0,5 до 2,0." : "Fish Audio speed must be between 0.5 and 2.0.");
             return;
         }
         var savedKey = _initialSettings.FishAudioApiKeyProtected;
@@ -240,7 +236,7 @@ internal sealed class SettingsWindow : Window
             FishAudioLatency = _fishLatency.Text.Trim() is "low" or "normal" ? _fishLatency.Text.Trim() : "balanced",
             FishAudioSpeed = fishSpeed
         };
-        DialogResult = true;
+        Finished?.Invoke();
     }
 
     private static TextBlock Heading(string text) => new()

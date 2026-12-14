@@ -55,9 +55,69 @@ public partial class MainWindow
     private void MinimizeWindow(object sender, RoutedEventArgs e) => WindowState = WindowState.Minimized;
     private void CloseWindow(object sender, RoutedEventArgs e) => Close();
 
+    public Action<string>? OpenSettings { get; init; }
+    public Action? OpenDashboard { get; init; }
+    public Action? Listen { get; init; }
+
+    private void CollapseTools()
+    {
+        Extra.Visibility = Visibility.Collapsed;
+        Tools.Visibility = Visibility.Collapsed;
+        MoreButton.Content = "\uE710";
+    }
+
+    public void ShowPage(FrameworkElement page)
+    {
+        CollapseTools();
+        if (ActualWidth < 900) ShowMode(false);
+        WorkspaceGrid.Visibility = ProviderButton.Visibility = ModeButton.Visibility = Visibility.Collapsed;
+        PageHost.Content = page;
+        PageScroll.Visibility = BackButton.Visibility = Visibility.Visible;
+        PageScroll.ScrollToLeftEnd();
+    }
+
+    public void ShowChat()
+    {
+        PageHost.Content = null;
+        PageScroll.Visibility = BackButton.Visibility = Visibility.Collapsed;
+        WorkspaceGrid.Visibility = ProviderButton.Visibility = ModeButton.Visibility = Visibility.Visible;
+        MessageInput.Focus();
+    }
+
+    private void BackToChat(object sender, RoutedEventArgs e) => ShowChat();
+    private void ShowDashboard(object sender, RoutedEventArgs e) => OpenDashboard?.Invoke();
+    private void VoiceCommand(object sender, RoutedEventArgs e)
+    {
+        CollapseTools();
+        if (Listen != null) Listen();
+        else MicButton_Click(sender, e);
+    }
+
+    private Action? _activity;
+
+    public void SetActivity(string? text, Action? action)
+    {
+        _activity = action;
+        ActivityText.Text = text ?? "";
+        ActivityButton.Visibility = action == null ? Visibility.Collapsed : Visibility.Visible;
+        StatusText.Visibility = action == null ? Visibility.Visible : Visibility.Collapsed;
+    }
+
+    private void ActivityClick(object sender, RoutedEventArgs e) => _activity?.Invoke();
+
+    public void ReportVoice(AssistantState state, string text)
+    {
+        SetVisualState(state);
+        StatusText.Text = string.IsNullOrWhiteSpace(text) ? StandbyLabel.Text : text;
+    }
+
+    private void ToggleExtra(object sender, RoutedEventArgs e) =>
+        Extra.Visibility = Extra.IsVisible ? Visibility.Collapsed : Visibility.Visible;
+
     private void ToggleTools(object sender, RoutedEventArgs e)
     {
-        Tools.Visibility = Tools.IsVisible ? Visibility.Collapsed : Visibility.Visible;
+        if (Tools.IsVisible) { CollapseTools(); return; }
+        Tools.Visibility = Visibility.Visible;
         MoreButton.Content = Tools.IsVisible ? "\uE738" : "\uE710";
     }
 
@@ -81,8 +141,7 @@ public partial class MainWindow
             ? WorkAreaForWindow(new WindowInteropHelper(this).Handle) : SystemParameters.WorkArea;
         double width = Math.Min(compact ? 600 : _expanded.Width, work.Width);
         double height = Math.Min(compact ? 500 : _expanded.Height, work.Height);
-        Tools.Visibility = compact ? Visibility.Visible : Visibility.Collapsed;
-        MoreButton.Content = compact ? "\uE738" : "\uE710";
+        CollapseTools();
         if (!IsLoaded)
         {
             Width = width;
@@ -160,6 +219,10 @@ public partial class MainWindow
             button.ToolTip = text;
             AutomationProperties.SetName(button, text);
         }
+        BackButton.Content = _isRussian ? "←  К диалогу" : "←  Chat";
+        DashboardButton.Content = _isRussian ? "Инструменты" : "Tools";
+        VoiceCommandButton.Content = _isRussian ? "Говорить" : "Speak";
+        ExtraButton.Content = _isRussian ? "Ещё…" : "More…";
         Label(SettingsButton, _isRussian ? "Настройки" : "Settings");
         Label(MinButton, _isRussian ? "Свернуть" : "Minimize");
         Label(CloseButton, _isRussian ? "Закрыть" : "Close");

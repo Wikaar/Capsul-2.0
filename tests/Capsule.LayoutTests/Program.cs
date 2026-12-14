@@ -31,6 +31,7 @@ internal sealed class Program : IDesktopSettingsStore
             Capture("workspace", false);
             var prompt = (TextBox)window.FindName("MessageInput");
             prompt.Text = "Черновик";
+            VerifyPages(prompt);
             window.ShowMode(true);
             window.ShowMode(false);
             WaitForMotion();
@@ -46,6 +47,38 @@ internal sealed class Program : IDesktopSettingsStore
         {
             window.Close();
             app.Shutdown();
+        }
+
+        void VerifyPages(TextBox prompt)
+        {
+            foreach (var resource in new[] { "Theme.xaml", "Capsul/CapsulResources.xaml" })
+                app.Resources.MergedDictionaries.Add(new ResourceDictionary
+                {
+                    Source = new Uri("/CapsulDock;component/" + resource, UriKind.Relative)
+                });
+            WikarIsland.Services.Theme.Install(app.Resources);
+            var settings = new CenterWindow(window.CreateChatSettings);
+            window.ShowPage(settings);
+            foreach (string key in new[] { "assistant", "voice", "brains", "commands", "memory", "music",
+                         "notify", "look", "general", "dock", "caps", "widgets", "calendar", "devices", "plugins", "about" })
+            {
+                settings.Navigate(key);
+                if (WikarIsland.Views.CapsulSettings.Current?.Page(key)?.Visibility != Visibility.Visible)
+                    throw new InvalidOperationException($"Missing settings page {key}");
+            }
+            settings.Navigate("chat");
+            window.UpdateLayout();
+            if (!settings.IsVisible || Window.GetWindow(settings) != window || prompt.IsVisible ||
+                app.Windows.Count != 1 || settings.ActualWidth < 850)
+                throw new InvalidOperationException("Settings left the assistant shell.");
+            SaveImage(window, "settings");
+            ((Button)window.FindName("BackButton")).RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+            window.UpdateLayout();
+            if (!prompt.IsVisible || prompt.Text != "Черновик" || settings.IsVisible)
+                throw new InvalidOperationException("Returning from settings lost the draft.");
+            if (!typeof(UserControl).IsAssignableFrom(typeof(WikarIsland.Views.PanelWindow)) ||
+                !typeof(UserControl).IsAssignableFrom(typeof(WikarIsland.Views.CommandWindow)))
+                throw new InvalidOperationException("Tools must stay inside the assistant.");
         }
 
         void WaitForMotion()
@@ -104,7 +137,7 @@ internal sealed class Program : IDesktopSettingsStore
             workspace.BeginAnimation(UIElement.OpacityProperty, null);
             if (((FrameworkElement)window.FindName("NeuralPanel")).IsVisible == compact)
                 throw new InvalidOperationException($"Unexpected layout in {name}");
-            foreach (string key in new[] { "MessageInput", "SendButton", "ChatScroll", "ModeButton", "MicButton" })
+            foreach (string key in new[] { "MessageInput", "SendButton", "ChatScroll", "ModeButton", "VoiceCommandButton" })
             {
                 var control = (FrameworkElement)window.FindName(key);
                 var pos = control.TranslatePoint(new Point(), window);

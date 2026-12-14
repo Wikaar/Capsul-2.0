@@ -25,7 +25,7 @@ public partial class CapsulSettings
             : CoreFxOff.IsChecked == true ? "off"
             : "rain";
         App.Settings.Save();
-        NeuralCoreWindow.ApplySettings();
+
         CapsulDock.Views.CapsScreenWindow.ApplySettings();
     }
 

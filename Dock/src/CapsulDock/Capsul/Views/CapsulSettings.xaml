@@ -13,7 +13,7 @@
             <TextBlock Text="КАПСУЛКА" Style="{StaticResource SetGroup}"/>
             <ToggleButton x:Name="Help2" Style="{StaticResource HelpToggle}"/>
         </StackPanel>
-        <TextBlock Style="{StaticResource SetHint}" Margin="4,0,4,6" Text="Скажи «Капсулка, …» (или Капсуль, Капсула, Капс): открой браузер, включи на ютубе…, открой диспетчер задач, микшер громкости, сделай дискорд потише, запусти Valheim, запусти World of Warcraft, громкость 30, следующий трек, таймер на 10 минут, напомни через час…, какая погода, освободи память, закрой всё кроме Discord, выключи компьютер. Всё остальное — разговор с ИИ. Клик по капсуле — замолчать."
+        <TextBlock Style="{StaticResource SetHint}" Margin="4,0,4,6" Text="Скажи «Капсулка, …» (или Капсуль, Капсула, Капс): открой браузер, включи на ютубе…, открой диспетчер задач, микшер громкости, сделай дискорд потише, запусти Valheim, запусти World of Warcraft, громкость 30, следующий трек, таймер на 10 минут, напомни через час…, какая погода, освободи память, закрой всё кроме Discord, выключи компьютер. Всё остальное — разговор с ИИ. Чтобы прервать ответ, нажмите «Остановить голос»."
                    Visibility="{Binding IsChecked, ElementName=Help2, Converter={StaticResource BoolToVis}}"/>
         <Border Style="{StaticResource SetCard}">
             <StackPanel>
@@ -482,13 +482,12 @@
             <TextBlock Text="НЕ БЕСПОКОИТЬ" Style="{StaticResource SetGroup}"/>
             <ToggleButton x:Name="Help8" Style="{StaticResource HelpToggle}"/>
         </StackPanel>
-        <TextBlock Style="{StaticResource SetHint}" Margin="4,0,4,6" Text="Уведомления не всплывают в капсуле, но остаются в истории. Когда режим выключится, остров покажет, сколько их пришло. Быстро включить — в меню значка в трее."
+        <TextBlock Style="{StaticResource SetHint}" Margin="4,0,4,6" Text="Уведомления не всплывают в помощнике, но остаются в истории. Когда режим выключится, остров покажет, сколько их пришло. Быстро включить — в меню значка в трее."
                    Visibility="{Binding IsChecked, ElementName=Help8, Converter={StaticResource BoolToVis}}"/>
         <Border Style="{StaticResource SetCard}">
             <StackPanel>
         <CheckBox x:Name="DndManualBox" Content="Включить сейчас" Style="{StaticResource SetCheck}" Click="Dnd_Changed"/>
         <CheckBox x:Name="DndFullscreenBox" Content="Автоматически, пока открыта игра или видео на весь экран" Style="{StaticResource SetCheck}" Click="Dnd_Changed"/>
-        <CheckBox x:Name="DndHidePillBox" Content="…и прятать саму капсулу" Style="{StaticResource SetCheck}" Click="Dnd_Changed" Margin="16,5,0,5"/>
         <WrapPanel Margin="0,4,0,2">
             <CheckBox x:Name="DndScheduleBox" Content="По расписанию с" Style="{StaticResource SettingsCheck}" FontSize="12.5" Margin="0,0,0,0" Click="Dnd_Changed" VerticalAlignment="Center"/>
             <TextBox x:Name="DndFromBox" Width="60" Style="{StaticResource SetBox}" Padding="6,3" Margin="8,0,6,0" VerticalAlignment="Center" LostFocus="DndTime_LostFocus"/>
@@ -522,7 +521,7 @@
             <StackPanel>
         <CheckBox x:Name="DownloadsBox" Style="{StaticResource SetCheck}" Click="Setting_Changed">
             <StackPanel>
-                <TextBlock Text="Загрузки в капсуле" TextWrapping="Wrap"/>
+                <TextBlock Text="Загрузки в помощнике" TextWrapping="Wrap"/>
                 <TextBlock Text="Браузеры, Steam, Epic, Battle.net, EA, Ubisoft, GOG, торренты" FontSize="11" Foreground="{DynamicResource ThF_FF8C8C97}" TextWrapping="Wrap" Margin="0,2,0,0"/>
             </StackPanel>
         </CheckBox>
@@ -546,7 +545,7 @@
             <StackPanel>
         <CheckBox x:Name="GameHudBox" Style="{StaticResource SetCheck}" Click="Setting_Changed">
             <StackPanel>
-                <TextBlock Text="FPS и нагрузка в капсуле" TextWrapping="Wrap"/>
+                <TextBlock Text="FPS и нагрузка в помощнике" TextWrapping="Wrap"/>
                 <TextBlock Text="Пока идёт игра на весь экран" FontSize="11" Foreground="{DynamicResource ThF_FF8C8C97}" TextWrapping="Wrap" Margin="0,2,0,0"/>
             </StackPanel>
         </CheckBox>
@@ -577,36 +576,26 @@
 
     </StackPanel>
     <StackPanel x:Name="Pg_look" Tag="look" Visibility="Collapsed">
-        <TextBlock Text="ГЛАЗА" Style="{StaticResource SetGroup}" Margin="4,14,0,6"/>
-        <Border Style="{StaticResource SetCard}">
-            <StackPanel>
-        <CheckBox x:Name="EyesBox" Content="Глаза, которые следят за курсором" Style="{StaticResource SetCheck}" Click="Setting_Changed"/>
-        <WrapPanel x:Name="EyeStylesPanel" Margin="0,6,0,4"/>
-            </StackPanel>
-        </Border>
-
         <TextBlock Text="ЦВЕТ" Style="{StaticResource SetGroup}" Margin="4,14,0,6"/>
         <Border Style="{StaticResource SetCard}">
             <StackPanel>
-        <WrapPanel x:Name="PillThemes" Margin="0,4,0,4"/>
+        <WrapPanel x:Name="PillThemes" Visibility="Collapsed"/>
         <TextBlock Text="Неоновая окантовка" Style="{StaticResource SetHint}" Margin="0,8,0,4"/>
         <WrapPanel x:Name="NeonColors" Margin="0,0,0,2"/>
         <DockPanel Margin="0,2,0,4">
             <Button DockPanel.Dock="Right" Style="{StaticResource SetButton}" Margin="6,0,0,0" Content="Свой цвет" Click="NeonCustom_Click"/>
             <TextBox x:Name="NeonCustomBox" Style="{StaticResource SetBox}" ToolTip="Цвет в виде #RRGGBB, например #00FFC8"/>
         </DockPanel>
-        <CheckBox x:Name="NeonPillBox" Content="Неон у свёрнутой капсулы (со свечением)" Style="{StaticResource SetCheck}" Click="Neon_Changed"/>
-        <CheckBox x:Name="NeonPanelBox" Content="Окантовка у раскрытой капсулы" Style="{StaticResource SetCheck}" Click="Neon_Changed"/>
-        <TextBlock Text="Прозрачность" Style="{StaticResource SetHint}" Margin="0,6,0,2"/>
-        <DockPanel>
-            <TextBlock x:Name="PillOpacityText" DockPanel.Dock="Right" Style="{StaticResource SetHint}" VerticalAlignment="Center" Margin="10,0,0,0" MinWidth="34"/>
-            <Slider x:Name="PillOpacitySlider" Minimum="0.4" Maximum="1" SmallChange="0.05" LargeChange="0.1"
-                    VerticalAlignment="Center" ValueChanged="PillOpacity_Changed"/>
-        </DockPanel>
-        <CheckBox x:Name="MusicGlowBox" Content="Свечение цветом обложки, пока играет музыка" Style="{StaticResource SetCheck}" Click="Look_Changed"/>
+        <CheckBox x:Name="NeonPillBox" Visibility="Collapsed"/>
+        <CheckBox x:Name="NeonPanelBox" Content="Окантовка панели инструментов" Style="{StaticResource SetCheck}" Click="Neon_Changed"/>
+        <StackPanel Visibility="Collapsed">
+            <TextBlock x:Name="PillOpacityText"/>
+            <Slider x:Name="PillOpacitySlider"/>
+            <CheckBox x:Name="MusicGlowBox"/>
+        </StackPanel>
         <CheckBox x:Name="MusicOutlineBox" Content="Окантовка в цвет обложки, пока играет музыка" Style="{StaticResource SetCheck}" Click="Look_Changed"/>
         <CheckBox x:Name="MusicLyricsBox" Content="Текст песни под плеером на «Главной» (LRCLIB)" Style="{StaticResource SetCheck}" Click="Look_Changed"/>
-        <CheckBox x:Name="MusicTintBox" Content="Слегка окрашивать капсулу в цвет обложки" Style="{StaticResource SetCheck}" Click="Look_Changed"/>
+        <CheckBox Visibility="Collapsed" x:Name="MusicTintBox" Content="Слегка окрашивать капсулу в цвет обложки" Style="{StaticResource SetCheck}" Click="Look_Changed"/>
         <TextBlock Text="Визуализатор" Style="{StaticResource SetHint}" Margin="0,6,0,0"/>
         <WrapPanel>
             <RadioButton x:Name="VisSpectrum" Content="под музыку" GroupName="Vis" Style="{StaticResource SetRadio}" Click="Look_Changed"/>
@@ -616,10 +605,10 @@
             </StackPanel>
         </Border>
         <StackPanel Orientation="Horizontal" Margin="4,14,0,6">
-            <TextBlock Text="NEURAL CORE — КАПСУЛЬ" Style="{StaticResource SetGroup}"/>
+            <TextBlock Text="ГОЛОСОВОЙ ПОМОЩНИК" Style="{StaticResource SetGroup}"/>
             <ToggleButton x:Name="HelpCore" Style="{StaticResource HelpToggle}"/>
         </StackPanel>
-        <TextBlock Style="{StaticResource SetHint}" Margin="4,0,4,6" TextWrapping="Wrap" Text="Отдельное окно с живым ядром Капсулки: в покое оно медленно дышит, когда слушает, думает и говорит — меняется, а во время ответа пульсирует в такт её голосу (Edge, Fish Audio, голос Windows и Gemini Live; микрофон и другие звуки ПК не учитываются). Открыть: здесь, правым кликом по капсуле или «Капсулка, покажи ядро». Закрыть: Esc или «Капсулка, закрой ядро». Звук разбирается только пока окно открыто."
+        <TextBlock Style="{StaticResource SetHint}" Margin="4,0,4,6" TextWrapping="Wrap" Text="Открывайте помощника голосом. Эффекты настраиваются для дополнительного экрана."
                    Visibility="{Binding IsChecked, ElementName=HelpCore, Converter={StaticResource BoolToVis}}"/>
         <Border Style="{StaticResource SetCard}">
             <StackPanel>
@@ -631,7 +620,7 @@
         </CheckBox>
         <CheckBox x:Name="NeuralCoreAutoOpenBox" Style="{StaticResource SetCheck}" Click="NeuralCore_Changed" Margin="0,6,0,0">
             <StackPanel>
-                <TextBlock Text="Открывать ядро на «Капсулка»" TextWrapping="Wrap"/>
+                <TextBlock Text="Открывать помощника на «Капсулка»" TextWrapping="Wrap"/>
                 <TextBlock Text="Окно появляется само, не забирая фокус, и остаётся открытым. Текст запроса и ответа не показывается — только ядро" FontSize="11" Foreground="{DynamicResource ThF_FF8C8C97}" TextWrapping="Wrap" Margin="0,2,0,0"/>
             </StackPanel>
         </CheckBox>
@@ -641,48 +630,13 @@
         <RadioButton x:Name="CoreFxRing" Content="кольца символов вокруг ядра" GroupName="CoreEffect" Style="{StaticResource SetRadio}" Click="NeuralCore_Changed"/>
         <RadioButton x:Name="CoreFxOff" Content="ничего — только ядро" GroupName="CoreEffect" Style="{StaticResource SetRadio}" Click="NeuralCore_Changed"/>
         <WrapPanel Margin="0,6,0,0">
-            <Button Style="{StaticResource SetButton}" Content="Открыть Neural Core" Click="NeuralCoreOpen_Click"/>
+            <Button Style="{StaticResource SetButton}" Content="К диалогу" Click="NeuralCoreOpen_Click"/>
         </WrapPanel>
             </StackPanel>
         </Border>
         <Expander Style="{StaticResource SetMore}" Header="Дополнительно">
             <StackPanel>
-            <StackPanel Orientation="Horizontal" Margin="4,14,0,6">
-                <TextBlock Text="ПИЛЮЛЯ" Style="{StaticResource SetGroup}"/>
-                <ToggleButton x:Name="Help1" Style="{StaticResource HelpToggle}"/>
-            </StackPanel>
-            <TextBlock Style="{StaticResource SetHint}" Margin="4,0,4,6" Text="Колёсико над пилюлей — громкость. Переместить: правый клик → «Открепить и переместить»."
-                       Visibility="{Binding IsChecked, ElementName=Help1, Converter={StaticResource BoolToVis}}"/>
-            <Border Style="{StaticResource SetCard}">
-                <StackPanel>
-            <WrapPanel>
-                <RadioButton x:Name="ModeBoth" Content="Глаза и часы" Style="{StaticResource SetRadio}" Click="Setting_Changed"/>
-                <RadioButton x:Name="ModeEyes" Content="Только глаза" Style="{StaticResource SetRadio}" Click="Setting_Changed"/>
-                <RadioButton x:Name="ModeClock" Content="Только часы" Style="{StaticResource SetRadio}" Click="Setting_Changed"/>
-            </WrapPanel>
-            <CheckBox x:Name="MusicPillBox" Content="Играющий трек в пилюле (свёрнутой капсуле)" Style="{StaticResource SetCheck}" Click="Setting_Changed"/>
-            <CheckBox x:Name="WeatherPillBox" Content="Погода в пилюле" Style="{StaticResource SetCheck}" Click="Setting_Changed"/>
-            <CheckBox x:Name="AlwaysOnTopBox" Content="Поверх всех окон и игр" Style="{StaticResource SetCheck}" Click="Setting_Changed"/>
-            <TextBlock Style="{StaticResource SetHint}" Margin="28,0,4,4" TextWrapping="Wrap"
-                       Text="Капсула не прячется в играх и на весь экран. Работает в оконном и «полноэкранном оконном» режиме игры; в эксклюзивном полноэкранном режиме Windows не даёт ничему рисоваться поверх."/>
-            <WrapPanel Margin="0,6,0,0">
-                <Button Style="{StaticResource SetButton}" Content="Вернуть пилюлю по центру" Click="ResetPill_Click"/>
-            </WrapPanel>
-                </StackPanel>
-            </Border>
-            <TextBlock Text="ОСТРОВ ВНЕ ДОКА" Style="{StaticResource SetGroup}" Margin="4,14,0,6"/>
-            <Border Style="{StaticResource SetCard}">
-                <StackPanel>
-            <CheckBox x:Name="OpenOnHoverBox" Style="{StaticResource SetCheck}" Click="Setting_Changed">
-                <StackPanel>
-                    <TextBlock Text="Раскрывать при наведении" TextWrapping="Wrap"/>
-                    <TextBlock Text="Иначе — по клику" FontSize="11" Foreground="{DynamicResource ThF_FF8C8C97}" TextWrapping="Wrap" Margin="0,2,0,0"/>
-                </StackPanel>
-            </CheckBox>
-            <CheckBox x:Name="AutoHideBox" Content="Прятать остров за верхний край" Style="{StaticResource SetCheck}" Click="Setting_Changed"/>
-                </StackPanel>
-            </Border>
-            <TextBlock Text="ГОРЯЧАЯ КЛАВИША ОСТРОВА" Style="{StaticResource SetGroup}" Margin="4,14,0,6"/>
+            <TextBlock Text="ОТКРЫТЬ ПОМОЩНИКА" Style="{StaticResource SetGroup}" Margin="4,14,0,6"/>
             <Border Style="{StaticResource SetCard}">
                 <StackPanel>
             <DockPanel Margin="0,4,0,0">
@@ -832,7 +786,7 @@
         <TextBlock Text="GOOGLE: В КАПСУЛЕ" Style="{StaticResource SetGroup}" Margin="4,14,0,6"/>
         <Border Style="{StaticResource SetCard}">
             <StackPanel>
-        <CheckBox x:Name="GoogleInPillBox" Content="Ближайшее событие в капсуле (за час до начала)" Style="{StaticResource SetCheck}" Click="GoogleOption_Changed"/>
+        <CheckBox x:Name="GoogleInPillBox" Content="Ближайшее событие в помощнике (за час до начала)" Style="{StaticResource SetCheck}" Click="GoogleOption_Changed"/>
         <CheckBox x:Name="GoogleAlertsBox" Content="Карточка за 10 минут до события" Style="{StaticResource SetCheck}" Click="GoogleOption_Changed"/>
         <CheckBox x:Name="GoogleVoiceBox" Content="…и голосом" Style="{StaticResource SetCheck}" Click="GoogleOption_Changed" Margin="16,5,0,5"/>
         <CheckBox x:Name="GoogleSyncBox" Style="{StaticResource SetCheck}" Click="GoogleOption_Changed">

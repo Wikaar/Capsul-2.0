@@ -65,8 +65,8 @@ internal sealed class ScreenFlash : Window
     [DllImport("user32.dll")] private static extern bool SetWindowPos(IntPtr h, IntPtr after, int x, int y, int cx, int cy, uint flags);
 }
 
-/// <summary>Карточка над глазами дока: миниатюра снимка, вопрос и ответ ChatGPT (дописывается по мере ответа).</summary>
-internal sealed class ScreenAnswerCard : Window
+/// <summary>Ответ в окне помощника: миниатюра снимка, вопрос и ответ ChatGPT (дописывается по мере ответа).</summary>
+internal sealed class ScreenAnswerCard : UserControl
 {
     private static readonly List<ScreenAnswerCard> Cards = new();
     private readonly TextBlock _answer;
@@ -79,16 +79,8 @@ internal sealed class ScreenAnswerCard : Window
 
     private ScreenAnswerCard(string image, string question)
     {
-        WindowStyle = WindowStyle.None;
-        AllowsTransparency = true;
-        Background = Brushes.Transparent;
-        ShowInTaskbar = false;
-        ShowActivated = false;
-        Topmost = true;
-        ResizeMode = ResizeMode.NoResize;
-        Width = 400;
-        SizeToContent = SizeToContent.Height;
-        Title = "Капсула: что на экране";
+        MaxWidth = 740;
+        VerticalAlignment = VerticalAlignment.Center;
 
         var root = new StackPanel();
         var head = new DockPanel();
@@ -172,17 +164,17 @@ internal sealed class ScreenAnswerCard : Window
             BorderThickness = new Thickness(1),
         };
 
-        SizeChanged += (_, _) => Place();
+
         KeyDown += (_, e) =>
         {
             if (e.Key == Key.Escape) Close();
         };
         _life.Tick += (_, _) =>
         {
-            if (IsMouseOver) _closeAt = DateTime.Now.AddSeconds(10); // читают — не убираем
+            if (IsMouseOver && _closeAt != DateTime.MaxValue) _closeAt = DateTime.Now.AddSeconds(10); // читают — не убираем
             if (DateTime.Now > _closeAt) Close();
         };
-        Closed += (_, _) =>
+        Unloaded += (_, _) =>
         {
             _life.Stop();
             _cts.Cancel();
@@ -190,14 +182,14 @@ internal sealed class ScreenAnswerCard : Window
         };
     }
 
-    /// <summary>Открыть карточку над глазами (прошлые закрываются).</summary>
+    /// <summary>Открыть карточку внутри помощника (прошлые закрываются).</summary>
     public static ScreenAnswerCard Open(string image, string question)
     {
         CloseAll();
         var card = new ScreenAnswerCard(image, question);
+        var window = App.GetAssistant(false) ?? throw new InvalidOperationException("Capsul недоступен");
+        window.ShowPage(card);
         Cards.Add(card);
-        card.Show();
-        card.Place();
         card._life.Start();
         return card;
     }
@@ -217,19 +209,11 @@ internal sealed class ScreenAnswerCard : Window
         _closeAt = DateTime.Now.AddSeconds(60);
     }
 
-    /// <summary>Над глазами дока; дока не видно — в правом нижнем углу основного монитора.</summary>
-    private void Place()
+    private void Close()
     {
-        if (App.EyesAnchor() is Rect eyes)
-        {
-            Left = eyes.Left + eyes.Width / 2 - ActualWidth / 2;
-            Top = eyes.Top - ActualHeight - 10;
-        }
-        else
-        {
-            Rect work = SystemParameters.WorkArea;
-            Left = work.Right - ActualWidth - 16;
-            Top = work.Bottom - ActualHeight - 16;
-        }
+        if (IsVisible) App.ReturnToChat();
+        _life.Stop();
+        _cts.Cancel();
+        Cards.Remove(this);
     }
 }

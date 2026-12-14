@@ -79,6 +79,7 @@ public sealed class DockConfig
     /// <summary>Виджет «Чат с Капсулкой»: озвучивать её ответы голосом.</summary>
     public bool ChatVoice { get; set; }
 
+    public bool ShowDesktopWidgets { get; set; }
     public bool ShowMusic { get; set; } = true;
     /// <summary>Быстрый поиск (как Spotlight) по горячей клавише.</summary>
     public bool SearchEnabled { get; set; } = true;

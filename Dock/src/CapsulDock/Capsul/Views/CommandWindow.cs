@@ -10,7 +10,7 @@ using WikarIsland.Services;
 namespace WikarIsland.Views;
 
 /// <summary>Быстрая строка под капсулой: команды острова или вопрос к ИИ.</summary>
-public sealed class CommandWindow : Window
+public sealed class CommandWindow : UserControl
 {
     private readonly TextBox _input;
     private readonly StackPanel _hints;
@@ -23,16 +23,9 @@ public sealed class CommandWindow : Window
 
     public CommandWindow()
     {
-        WindowStyle = WindowStyle.None;
-        AllowsTransparency = true;
-        Background = Brushes.Transparent;
-        ResizeMode = ResizeMode.NoResize;
-        ShowInTaskbar = false;
-        Topmost = true;
         Width = 560;
-        SizeToContent = SizeToContent.Height;
-        Title = "Wikar Dynamic Capsul — быстрая строка";
-
+        VerticalAlignment = VerticalAlignment.Center;
+        HorizontalAlignment = HorizontalAlignment.Center;
         _input = new TextBox
         {
             FontSize = 17,
@@ -103,22 +96,8 @@ public sealed class CommandWindow : Window
             Child = content,
         };
 
-        Deactivated += (_, _) => CloseBar();
+        Loaded += (_, _) => _input.Focus();
         UpdateHints();
-    }
-
-    /// <summary>Показать под капсулой и сразу поставить курсор в строку.</summary>
-    public void ShowUnder(Rect pillScreenRect)
-    {
-        Left = pillScreenRect.Left + pillScreenRect.Width / 2 - Width / 2;
-        Top = pillScreenRect.Bottom - 4;
-        Opacity = 0;
-        Show();
-        Activate();
-        NativeMethods.SetForegroundWindow(new System.Windows.Interop.WindowInteropHelper(this).Handle);
-        _input.Focus();
-        Keyboard.Focus(_input);
-        BeginAnimation(OpacityProperty, new DoubleAnimation(0, 1, TimeSpan.FromMilliseconds(140)));
     }
 
     private void Input_PreviewKeyDown(object sender, KeyEventArgs e)
@@ -204,6 +183,6 @@ public sealed class CommandWindow : Window
     {
         if (_closing) return;
         _closing = true;
-        Close();
+        if (IsVisible) CapsulDock.App.ReturnToChat();
     }
 }

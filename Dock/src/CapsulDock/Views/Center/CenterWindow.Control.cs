@@ -38,7 +38,7 @@ public sealed partial class CenterWindow
         SyncMic();
         void OnVoice() => Dispatcher.BeginInvoke(SyncMic);
         WikarIsland.App.Voice.Changed += OnVoice;
-        Closed += (_, _) => WikarIsland.App.Voice.Changed -= OnVoice;
+        Unloaded += (_, _) => WikarIsland.App.Voice.Changed -= OnVoice;
         var sleep = UI.Button("Усни", () => WikarIsland.App.Voice.Cancel(), left: true);
         sleep.ToolTip = "Замолчать и перестать слушать — до следующего «" + AssistantName.Name + "» (как «Капсулка, засыпай»)";
         b.Add(new WrapPanel { Children = { mic, sleep } });
@@ -85,15 +85,7 @@ public sealed partial class CenterWindow
         if (App.Config.ScreenAskEnabled)
             actions.Children.Add(UI.Button("Что у меня на экране?", () =>
                 ScreenAsk.Start("что у меня на экране", ScreenAskRules.DefaultQuestion), left: true));
-        var core = UI.Button("", () => { }, left: true);
-        void CoreText() => core.Content = WikarIsland.Views.NeuralCoreWindow.IsOpen ? "Закрыть Neural Core" : "Neural Core (Капсуль)";
-        core.Click += (_, _) =>
-        {
-            WikarIsland.Views.NeuralCoreWindow.Toggle();
-            Dispatcher.BeginInvoke(CoreText, System.Windows.Threading.DispatcherPriority.Background);
-        };
-        CoreText();
-        actions.Children.Add(core);
+        actions.Children.Add(UI.Button("Вернуться к диалогу", App.ReturnToChat, left: true));
         actions.Children.Add(UI.Button("Быстрая строка", () => WikarIsland.App.Pill.OpenCommandBar(), left: true));
         b.Add(actions);
 
@@ -129,15 +121,14 @@ public sealed partial class CenterWindow
         sync.Tick += (_, _) =>
         {
             if (dnd.IsChecked != s.DndManual) dnd.IsChecked = s.DndManual;
-            CoreText();
             TimerText();
         };
         sync.Start();
-        Closed += (_, _) => sync.Stop();
+        Unloaded += (_, _) => sync.Stop();
 
         // ---------- панель Капсулы ----------
-        b.Section("Панель Капсулы");
-        b.Add(UI.Hint("Плеер, заметки, буфер обмена, погода, показатели ПК и ИИ-чаты открываются панелью у глаз, как раньше."));
+        b.Section("Инструменты");
+        b.Add(UI.Hint("Плеер, заметки, буфер обмена, погода, показатели ПК и ИИ-чаты открываются внутри помощника."));
         var tabs = new WrapPanel();
         foreach ((string tab, string title) in new[]
                  {

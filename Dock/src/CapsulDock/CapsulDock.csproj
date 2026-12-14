@@ -31,6 +31,7 @@
 
   <ItemGroup>
     <!-- контракт DLL-плагинов: CapsulDock.PluginApi.dll ложится рядом с CapsulDock.exe, плагины ссылаются на неё -->
+    <InternalsVisibleTo Include="Capsule.LayoutTests" />
     <ProjectReference Include="../../../src/Capsule.Desktop/Capsule.Desktop.csproj" />
     <ProjectReference Include="..\CapsulDock.PluginApi\CapsulDock.PluginApi.csproj" />
   </ItemGroup>

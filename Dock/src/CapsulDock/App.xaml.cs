@@ -61,7 +61,7 @@ public partial class App : Application
         _instance = new Mutex(true, "CapsulDock.SingleInstance", out bool first);
         if (!first)
         {
-            // второй запуск (например, ярлык) — просто открываем Launchpad в уже работающем доке
+            // второй запуск (например, ярлык) — открываем помощника в уже работающем доке
             SignalRunningInstance();
             Shutdown();
             return;
@@ -106,7 +106,7 @@ public partial class App : Application
         Stats.Start();
         SettingsBackup.Start(); // автокопия настроек раз в день (если выбрана папка)
 
-        foreach (DesktopWidgetConfig w in Config.DesktopWidgets) ShowDesktopWidget(w);
+        if (Config.ShowDesktopWidgets) foreach (DesktopWidgetConfig w in Config.DesktopWidgets) ShowDesktopWidget(w);
         CapsScreenWindow.Apply();
 
         ApplyTaskbar();
@@ -129,7 +129,6 @@ public partial class App : Application
         ApplyQuickLook(out _);
         ListenForSecondInstance();
         StartCapsul();
-        MigrateClaudeTile();
         // температура CPU без прав администратора — от помощника CapsulSensors (если включён в настройках)
         WikarIsland.Services.SystemMonitorService.External = SensorBridge.Read;
         WikarIsland.Services.SystemMonitorService.EnableSensorsInstead = () => ShowSettings("general", "ДАТЧИК ТЕМПЕРАТУРЫ ПРОЦЕССОРА");
@@ -153,38 +152,8 @@ public partial class App : Application
         string explorer = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.Windows), "explorer.exe");
         Config.Pinned.Add(new AppItem { Path = explorer, Name = "Проводник" });
         Config.FirstRunDone = true;
-        Config.ConfigVersion = 3;
-        Config.Save();
-    }
-
-    /// <summary>Перенос настроек со старых версий.</summary>
-    /// <summary>
-    /// 0.18: расход Claude — виджет рабочего стола, а не плитка в доке. Кто видел плитку (Claude — мозг Капсулы или уже отвечал),
-    /// тому один раз ставим виджет на основной монитор, справа сверху.
-    /// </summary>
-    private static void MigrateClaudeTile()
-    {
-        if (Config.ConfigVersion >= 4) return;
-        try
-        {
-            if (Config.ShowClaudeUsage && ClaudeUsage.InUse && !Config.DesktopWidgets.Exists(w => w.Kind == "claude"))
-            {
-                MonitorInfo m = Monitors.Primary();
-                var cfg = new DesktopWidgetConfig
-                {
-                    Kind = "claude",
-                    X = m.Work.Right - (int)(420 * m.Scale),
-                    Y = m.Work.Top + (int)(40 * m.Scale),
-                };
-                Config.DesktopWidgets.Add(cfg);
-                ShowDesktopWidget(cfg);
-            }
-        }
-        catch (Exception ex)
-        {
-            Log.Error(ex);
-        }
-        Config.ConfigVersion = 4;
+        Config.ShowMusic = false;
+        Config.ConfigVersion = 5;
         Config.Save();
     }
 
@@ -203,11 +172,11 @@ public partial class App : Application
 
     private static void Migrate()
     {
-        if (Config.ConfigVersion < 3)
+        if (Config.ConfigVersion < 5)
         {
-            // 0.3: панель задач Windows прячется целиком — док её заменяет
-            Config.HideTaskbar = true;
-            Config.ConfigVersion = 3;
+            if (Config.ConfigVersion < 3) Config.HideTaskbar = true;
+            Config.CapsScreen.Enabled = false;
+            Config.ConfigVersion = 5;
             Config.Save();
         }
     }
@@ -430,8 +399,24 @@ public partial class App : Application
     }
 
     /// <summary>Новый виджет — в середину монитора, где сейчас курсор.</summary>
+    public static void SetDesktopWidgets(bool enabled)
+    {
+        if (Config.ShowDesktopWidgets == enabled) return;
+        Config.ShowDesktopWidgets = enabled;
+        Config.Save();
+        if (enabled)
+            foreach (var item in Config.DesktopWidgets) ShowDesktopWidget(item);
+        else
+        {
+            foreach (var window in DesktopWidgets.ToArray()) window.Close();
+            DesktopWidgets.Clear();
+        }
+        DesktopWidgetsChanged?.Invoke();
+    }
+
     public static void AddDesktopWidget(string kind)
     {
+        SetDesktopWidgets(true);
         MonitorInfo m = Monitors.UnderCursor();
         var cfg = new DesktopWidgetConfig
         {
@@ -553,7 +538,43 @@ public partial class App : Application
 
     private static void ShowAssistant() => OpenAssistant(false);
 
+    internal static bool AssistantVisible => _assistant?.IsVisible == true;
+    internal static void ReturnToChat() => _assistant?.ShowChat();
+    internal static void CloseAssistant() => _assistant?.Close();
+
     internal static void OpenAssistant(bool compact)
+    {
+        var window = GetAssistant();
+        window?.ShowChat();
+        window?.ShowMode(compact);
+    }
+
+    private static void Listen()
+    {
+        if (!WikarIsland.App.Started || !WikarIsland.App.Settings.VoiceEnabled || WikarIsland.App.Voice.State == WikarIsland.Services.VoiceState.Off)
+            ShowSettings("assistant");
+        else if (WikarIsland.App.Settings.MicMuted)
+            ShowSettings("control");
+        else WikarIsland.App.Voice.ListenNow();
+    }
+
+    internal static void SyncVoice()
+    {
+        var voice = WikarIsland.App.Voice;
+        var state = voice.State switch
+        {
+            WikarIsland.Services.VoiceState.Listening => Capsule.Core.AssistantState.Listening,
+            WikarIsland.Services.VoiceState.Thinking => Capsule.Core.AssistantState.Thinking,
+            WikarIsland.Services.VoiceState.Speaking => Capsule.Core.AssistantState.Speaking,
+            _ => Capsule.Core.AssistantState.Standby
+        };
+        if (state == Capsule.Core.AssistantState.Listening && WikarIsland.App.Settings.NeuralCoreAutoOpen && (_assistant == null || _assistant.WindowState == WindowState.Minimized))
+            GetAssistant(false);
+        if (_assistant != null) _assistant.ReportVoice(state, voice.Text);
+        else AssistantState.Set(state);
+    }
+
+    internal static Capsule.Desktop.MainWindow? GetAssistant(bool activate = true)
     {
         try
         {
@@ -561,7 +582,15 @@ public partial class App : Application
             {
                 var window = new Capsule.Desktop.MainWindow(new Capsule.Monitor.SharedSystemMonitor(
                     ReadHostStats, Capsule.Monitor.SharedSystemMonitor.ReadNvidiaAsync), new DesktopSettingsStore(), Log.DesktopError)
-                { ReadCard = ReadDesktopCard, WorkAreaForWindow = AssistantWorkArea };
+                {
+                    ReadCard = ReadDesktopCard, WorkAreaForWindow = AssistantWorkArea,
+                    ShowActivated = activate, OpenSettings = key => ShowSettings(key),
+                    Listen = Listen, OpenDashboard = () =>
+                    {
+                        if (WikarIsland.App.Started) WikarIsland.App.Panel.ShowTab("home", true);
+                        else ShowSettings("control");
+                    }
+                };
                 window.ResponseReady += russian =>
                 {
                     if (!WikarIsland.App.Started) return;
@@ -589,27 +618,37 @@ public partial class App : Application
                 };
                 window.ApplyGlass(Config.GlassTransparency);
                 _assistant = window;
-                if (compact) window.ShowMode(true);
                 window.Show();
             }
             if (_assistant.WindowState == WindowState.Minimized)
                 _assistant.WindowState = WindowState.Normal;
-            _assistant.ShowMode(compact);
-            _assistant.Activate();
+            if (WikarIsland.App.Started) WikarIsland.App.Pill.UpdateActivity();
+            if (activate) _assistant.Activate();
+            return _assistant;
         }
         catch (Exception ex)
         {
             Log.Error(ex);
-            MessageBox.Show("Не удалось открыть Neural Core. Проверьте журнал Capsul.", "Capsul 2.0");
+            MessageBox.Show("Не удалось открыть помощника. Проверьте журнал Capsul.", "Capsul 2.0");
+            return null;
         }
+    }
+
+    internal static void SetActivity(string? text, Action? action) => _assistant?.SetActivity(text, action);
+
+    internal static void Notify(WikarIsland.Services.NotificationItem item)
+    {
+        if (_tray == null || string.IsNullOrWhiteSpace(item.Title)) return;
+        try { _tray.ShowBalloonTip(6000, "Capsul", item.Title, WF.ToolTipIcon.Info); }
+        catch (Exception ex) { Log.Error(ex); }
     }
 
     private static void CreateTray()
     {
         var menu = new WF.ContextMenuStrip();
-        menu.Items.Add("Neural Core · AI и голос", null, (_, _) => ShowAssistant());
+        menu.Items.Add("Открыть Capsul", null, (_, _) => ShowAssistant());
         menu.Items.Add("Launchpad", null, (_, _) => ToggleLaunchpad());
-        menu.Items.Add("Центр Капсулы", null, (_, _) => ShowSettings("control"));
+        menu.Items.Add("Настройки", null, (_, _) => ShowSettings("control"));
         // микрофон помощника — выключить/включить из трея
         var mic = new WF.ToolStripMenuItem("Выключить микрофон");
         mic.Click += (_, _) =>
@@ -633,9 +672,10 @@ public partial class App : Application
             Visible = true,
             ContextMenuStrip = menu,
         };
+        _tray.BalloonTipClicked += (_, _) => ShowAssistant();
         _tray.MouseClick += (_, e) =>
         {
-            if (e.Button == WF.MouseButtons.Left) ToggleLaunchpad();
+            if (e.Button == WF.MouseButtons.Left) ShowAssistant();
         };
     }
 
@@ -672,38 +712,9 @@ public partial class App : Application
     /// две капсулы сразу — это две пилюли, два микрофона на «Капсулку» и общие горячие клавиши.
     /// </summary>
     /// <summary>Глаза, по которым кликнули последними: панель Капсулы и карточки событий — у них.</summary>
-    internal static DockEyes? LastEyes { get; set; }
-
-    internal static void EyesClicked(DockEyes eyes)
-    {
-        LastEyes = eyes;
-        // клик по глазам открывает «Центр Капсулы» на «Управлении»; панель Капсулы — кнопками оттуда
-        CenterWindow.Open("control");
-    }
-
-    /// <summary>Глаза для панели и карточки: последние нажатые, иначе на основном мониторе, иначе любые.</summary>
-    internal static Rect? EyesAnchor()
-    {
-        DockWindow? dock = Docks.FirstOrDefault(d => LastEyes != null && ReferenceEquals(d.Eyes, LastEyes) && d.IsVisible);
-        Rect? r = dock?.EyesAnchor();
-        if (r != null) return r;
-        foreach (DockWindow d in Docks.OrderByDescending(d => d.IsPrimary))
-        {
-            if (d.IsVisible && d.EyesAnchor() is Rect rect) return rect;
-        }
-        return null;
-    }
-
     private static void StartCapsul()
     {
         WikarIsland.App.QuitRequested = Quit;
-        // своей пилюли сверху экрана у Капсулы в доке нет: её место — глаза в доке, голос — в окне ядра
-        WikarIsland.App.DockMode = true;
-        WikarIsland.App.DockAnchor = EyesAnchor;
-        WikarIsland.App.EyesChanged = () =>
-        {
-            foreach (DockWindow d in Docks) d.Eyes?.ApplyStyle();
-        };
         if (!CapsulRunning())
         {
             WikarIsland.App.Start();
@@ -748,7 +759,7 @@ public partial class App : Application
         var t = new Thread(() =>
         {
             while (_signal.WaitOne())
-                Current.Dispatcher.BeginInvoke(new Action(ToggleLaunchpad));
+                Current.Dispatcher.BeginInvoke(new Action(ShowAssistant));
         }) { IsBackground = true };
         t.Start();
     }

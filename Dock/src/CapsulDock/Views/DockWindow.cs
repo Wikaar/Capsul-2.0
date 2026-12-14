@@ -32,7 +32,7 @@ public sealed class DockWindow : Window
     private readonly List<DockIcon> _runningIcons = new();
     private string _runningKeys = "";
     private readonly List<WidgetTile> _widgets = new();
-    private DockEyes? _eyesTile;
+
     private readonly DispatcherTimer _watch = new() { Interval = TimeSpan.FromSeconds(1) };
     private IntPtr _hwnd;
     private uint _appBarMessage;
@@ -205,11 +205,6 @@ public sealed class DockWindow : Window
         assistant.ContextMenu.Items.Add(voice);
         AddIcon(assistant, _items);
 
-        // глаза Капсулы — по центру дока, между закреплёнными программами и виджетами
-        _items.Children.Add(SeparatorLine());
-        _eyesTile = new DockEyes(Base) { Margin = new Thickness(Base * 0.06, 0, Base * 0.06, DotArea) };
-        _items.Children.Add(_eyesTile);
-
         if (App.Config.ShowMusic)
         {
             var music = new MusicWidget(Base);
@@ -242,13 +237,7 @@ public sealed class DockWindow : Window
         OnTasksChanged();
     }
 
-    /// <summary>Глаза Капсулы в этой панели.</summary>
-    internal DockEyes? Eyes => _eyesTile;
-
     public bool IsPrimary => _monitor.Primary;
-
-    /// <summary>Где глаза на экране (DIP) — от них открывается панель Капсулы и над ними всплывает карточка.</summary>
-    public Rect? EyesAnchor() => _hiddenForFullscreen ? null : _eyesTile?.ScreenRect(_shelf);
 
     private void AddIcon(DockIcon icon, Panel panel)
     {

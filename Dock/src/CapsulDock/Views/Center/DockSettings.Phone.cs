@@ -113,7 +113,7 @@ internal static partial class DockSettings
                 App.Config.Save();
                 App.RebuildDocks();
             }));
-        inner.Children.Add(Check("Уведомления с телефона карточкой над глазами", App.Config.PhoneNotifications, v =>
+        inner.Children.Add(Check("Уведомления с телефона в помощнике", App.Config.PhoneNotifications, v =>
         {
             App.Config.PhoneNotifications = v;
             App.Config.Save();

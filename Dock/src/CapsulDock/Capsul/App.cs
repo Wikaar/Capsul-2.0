@@ -15,7 +15,7 @@ namespace WikarIsland;
 public static class App
 {
     public static AppSettings Settings { get; private set; } = null!;
-    public static PillWindow Pill { get; private set; } = null!;
+    public static AssistantHost Pill { get; private set; } = null!;
     public static PanelWindow Panel { get; private set; } = null!;
     public static MediaService Media { get; private set; } = null!;
     public static MusicHub Music { get; private set; } = null!;
@@ -47,18 +47,6 @@ public static class App
 
     /// <summary>Ядро запущено (до этого окна Капсулы ещё не созданы).</summary>
     public static bool Started { get; private set; }
-
-    /// <summary>
-    /// Капсула внутри Capsul Dock без своей пилюли сверху экрана: её место — глаза в доке. Пилюля остаётся только
-    /// карточкой событий над глазами (уведомления, таймер, запись, громкость, смена трека, загрузки), голос — в окне ядра.
-    /// </summary>
-    public static bool DockMode { get; set; }
-
-    /// <summary>Где в доке глаза (DIP, координаты экрана): от них открывается панель и над ними всплывает карточка.</summary>
-    public static Func<Rect?>? DockAnchor { get; set; }
-
-    /// <summary>Поменялись настройки капсулы (стиль глаз и т. п.) — док обновляет свои глаза.</summary>
-    public static Action? EyesChanged { get; set; }
 
     /// <summary>Выход из программы целиком — его выполняет док (вернуть панель задач, убрать трей и т. д.).</summary>
     public static Action? QuitRequested { get; set; }
@@ -206,17 +194,17 @@ public static class App
         Google = new GoogleService();
 
         Panel = new PanelWindow();
-        Pill = new PillWindow();
-        Pill.Show();
+        Pill = new AssistantHost();
+        // The invisible HWND owns global hotkeys and the clipboard subscription.
+        new System.Windows.Interop.WindowInteropHelper(Pill).EnsureHandle();
 
         Media.Changed += () =>
         {
-            Pill.UpdateMedia();
+            Panel.ApplyMusicOutline();
             Panel.UpdateMedia();
         };
         Weather.Changed += () =>
         {
-            Pill.UpdateWeather();
             Panel.UpdateWeather();
         };
         Notifications.Arrived += item =>
@@ -226,7 +214,6 @@ public static class App
         };
         FocusTimer.Changed += () =>
         {
-            Pill.UpdateFocus();
             Panel.UpdateFocus();
         };
         FocusTimer.Finished += (title, body) => Pill.ShowNotification(new NotificationItem
@@ -258,7 +245,6 @@ public static class App
         };
         Notifications.HistoryChanged += () =>
         {
-            Pill.UpdateDiscordBadge();
             Panel.UpdateNotifications();
         };
 
@@ -267,7 +253,6 @@ public static class App
 
         Steam.Changed += () =>
         {
-            Pill.UpdateSteam();
             Panel.UpdateSteam();
         };
         Steam.Finished += (id, name) => Pill.ShowNotification(new NotificationItem
@@ -283,13 +268,13 @@ public static class App
 
         PowerTimer.Changed += () =>
         {
-            Pill.UpdateTimer();
+            Pill.UpdateActivity();
             Panel.UpdateTimer();
         };
 
         Recorder.StateChanged += () =>
         {
-            Pill.UpdateRecording();
+            Pill.UpdateActivity();
             Panel.UpdateRecording();
         };
         Recorder.Finished += (path, error) => Pill.ShowNotification(path != null
@@ -315,7 +300,7 @@ public static class App
 
         AudioRecorder.StateChanged += () =>
         {
-            Pill.UpdateRecording();
+            Pill.UpdateActivity();
             Panel.UpdateRecording();
         };
         AudioRecorder.Finished += (path, error) => Pill.ShowNotification(path != null
@@ -344,8 +329,8 @@ public static class App
         Safe("встроенная музыка", Music.Start);
         Music.Changed += () => Panel.UpdateMusic();
         Safe("Steam", Steam.Start);
-        Game.Changed += () => Pill.UpdateGame();
-        Downloads.Changed += () => Pill.UpdateDownloads();
+        Game.Changed += () => Pill.UpdateActivity();
+        Downloads.Changed += () => Pill.UpdateActivity();
         Downloads.FileFinished += (name, path, icon) =>
         {
             if (!Settings.DownloadFinishedCard) return;
@@ -373,16 +358,9 @@ public static class App
         Safe("плагины", CapsulDock.Services.PluginHost.LoadAll); // DLL-плагины из %AppData%\CapsulDock\plugins
         Voice.Changed += () =>
         {
-            Pill.UpdateVoice();
+            Pill.UpdateActivity();
             CapsulSettings.Current?.UpdateVoiceStatus();
-            // в доке Капсулка отвечает в окне ядра: открываем его на «Капсулка», не забирая фокус, и не закрываем
-            if (DockMode && Settings.NeuralCoreAutoOpen && Voice.State == VoiceState.Listening)
-                Pill.Dispatcher.BeginInvoke(() =>
-                {
-                    // Капс-экран виден — Капсулка отвечает на нём, отдельное окно ядра не нужно
-                    if (CapsulDock.Views.CapsScreenWindow.IsVisibleOnScreen) return;
-                    if (!NeuralCoreWindow.IsOpen) NeuralCoreWindow.Open(activate: false);
-                });
+            CapsulDock.App.SyncVoice();
         };
         if (Settings.VoiceEnabled) AppIndex.BuildInBackground(); // чтобы первая «запусти …» не ждала сканирования
         Safe("приглушение музыки", Ducker.Start);
@@ -395,7 +373,6 @@ public static class App
         Safe("Capsul Box", () => Tablet = new TabletBridge(Batteries, Game));
         Google.Changed += () => Pill.Dispatcher.BeginInvoke(() =>
         {
-            Pill.UpdateAgenda();
             Panel.UpdateAgenda();
         });
         Google.EventSoon += e => Pill.Dispatcher.BeginInvoke(() => OnEventSoon(e));
@@ -488,13 +465,10 @@ public static class App
     /// <summary>Пункты Капсулы для меню трея дока.</summary>
     public static void AddTrayItems(WF.ContextMenuStrip menu)
     {
-        menu.Items.Add("Открыть Капсулу", null, (_, _) => { if (Started) Panel.Toggle(activate: true); });
-        menu.Items.Add("Центр Капсулы", null, (_, _) => CapsulDock.Views.CenterWindow.Open("control"));
         var dnd = new WF.ToolStripMenuItem("Не беспокоить") { CheckOnClick = true };
         dnd.Click += (_, _) => { if (Started) SetDnd(dnd.Checked); };
         menu.Opening += (_, _) => dnd.Checked = Started && Settings.DndManual;
         menu.Items.Add(dnd);
-        menu.Items.Add("Вернуть капсулу по центру", null, (_, _) => { if (Started) Pill.ResetPosition(); });
     }
 
     /// <summary>До какого времени включён «Не беспокоить» из центра управления (null — без срока).</summary>
@@ -570,6 +544,7 @@ public static class App
         Game?.Dispose();
         Tablet?.Dispose();
         Views.NeuralCoreWindow.CloseIfOpen();
+        Pill.Close();
         Speech?.Stop();
         Ducker?.ReleaseNow(); // музыка не должна остаться тихой после выхода
         Voice?.Dispose();

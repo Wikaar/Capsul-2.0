@@ -24,7 +24,7 @@ namespace WikarIsland.Views;
 /// Раскрытый остров: «Главная» (часы, плеер, звук), «Погода», ИИ-чаты (веб-версии в WebView2) и настройки.
 /// Это обычное непрозрачное окно — WebView2 не умеет рисоваться в прозрачных окнах WPF.
 /// </summary>
-public partial class PanelWindow : Window
+public partial class PanelWindow : UserControl
 {
     private static readonly Dictionary<string, string> AiUrls = new()
     {
@@ -39,28 +39,12 @@ public partial class PanelWindow : Window
     private static Task<CoreWebView2Environment>? _environment;
 
     private readonly Dictionary<string, WebView2> _views = new();
-    private readonly DispatcherTimer _closeTimer;
     private readonly DispatcherTimer _tickTimer;
     private string _current = "home";
     private bool _updatingSlider;
-    private DateTime? _outsideSince;
     private IntPtr _previousForeground;
 
-    // перевоплощение пилюли в панель: анимируем область окна (SetWindowRgn)
-    private const double FlushInset = 14;
-    private readonly DispatcherTimer _morphTimer = new(DispatcherPriority.Render) { Interval = TimeSpan.FromMilliseconds(10) };
-    private DateTime _morphStart;
-    private Rect _morphFrom, _morphTo;
-    private double _radiusFrom, _radiusTo;
-    private Action? _morphDone;
-    private bool _closing;
     private string? _pendingPower;
-
-    [DllImport("gdi32.dll")]
-    private static extern IntPtr CreateRoundRectRgn(int x1, int y1, int x2, int y2, int w, int h);
-
-    [DllImport("user32.dll")]
-    private static extern int SetWindowRgn(IntPtr hWnd, IntPtr hRgn, bool redraw);
 
     [DllImport("user32.dll")]
     private static extern bool LockWorkStation();
@@ -68,9 +52,6 @@ public partial class PanelWindow : Window
     public PanelWindow()
     {
         InitializeComponent();
-
-        _closeTimer = new DispatcherTimer { Interval = TimeSpan.FromMilliseconds(60) };
-        _closeTimer.Tick += (_, _) => CloseTick();
 
         _tickTimer = new DispatcherTimer { Interval = TimeSpan.FromMilliseconds(500) };
         _tickTimer.Tick += (_, _) =>
@@ -80,10 +61,6 @@ public partial class PanelWindow : Window
             UpdateLyrics();
             UpdateMusicProgress();
         };
-        _morphTimer.Tick += (_, _) => MorphTick();
-        SizeChanged += (_, _) => RoundRegion();
-
-        Deactivated += OnDeactivated;
         PreviewKeyDown += (_, e) =>
         {
             if (e.Key == Key.Escape && !DevicePopup.IsOpen) HideIsland();
@@ -92,27 +69,21 @@ public partial class PanelWindow : Window
         {
             if (IsVisible)
             {
-                _closeTimer.Start();
+                if (_current is "system" or "control") App.SystemMonitor.Start();
                 _tickTimer.Start();
                 UpdateHomeClock();
                 RefreshSound();
             }
             else
             {
-                _closeTimer.Stop();
+                DevicePopup.IsOpen = false;
+                PowerConfirm.Visibility = Visibility.Collapsed;
+                App.SystemMonitor.Stop();
+                App.Settings.Save();
                 _tickTimer.Stop();
             }
         };
 
-    }
-
-    protected override void OnSourceInitialized(EventArgs e)
-    {
-        base.OnSourceInitialized(e);
-        IntPtr handle = new WindowInteropHelper(this).Handle;
-        NativeMethods.AddExStyle(handle, NativeMethods.WS_EX_TOOLWINDOW);
-        NativeMethods.SetDwmInt(handle, NativeMethods.DWMWA_WINDOW_CORNER_PREFERENCE, NativeMethods.DWMWCP_ROUND);
-        NativeMethods.SetDwmInt(handle, NativeMethods.DWMWA_USE_IMMERSIVE_DARK_MODE, Theme.IsLight ? 0 : 1);
     }
 
     /// <summary>Общая среда WebView2: вход в аккаунты сохраняется между запусками.</summary>
@@ -168,7 +139,7 @@ public partial class PanelWindow : Window
 
     public void Toggle(bool activate)
     {
-        if (IsVisible && (IsActive || !activate)) HideIsland();
+        if (IsVisible && (Window.GetWindow(this)?.IsActive == true || !activate)) HideIsland();
         else ShowNearPill(activate);
     }
 
@@ -186,142 +157,14 @@ public partial class PanelWindow : Window
 
     public void ShowNearPill(bool activate)
     {
-        if (_closing)
-        {
-            // передумали закрывать — разворачиваем обратно
-            _closing = false;
-            StartMorph(CurrentMorphRect(), FullRect(), 17, PanelRadius, RoundRegion);
-        }
-
-        if (!IsVisible)
-        {
-            // запоминаем окно, где печатали, — туда вставляется запись из буфера
-            if (!NativeMethods.ForegroundIsOurs()) _previousForeground = NativeMethods.GetForegroundWindow();
-            if (TabHome.IsChecked != true && TabWeather.IsChecked != true
-                && TabClipboard.IsChecked != true && TabCenter.IsChecked != true && TabSystem.IsChecked != true
-                && !_views.ContainsKey(_current))
-                SelectTab(App.Settings.LastTab);
-
-            ApplyTabSize(_current);
-            PositionNearPill();
-            new WindowInteropHelper(this).EnsureHandle();
-            Rect from = PillRectLocal();
-            ApplyRegion(from, 17);
-            UpdateCapsule();
-            if (_current is "system" or "control") App.SystemMonitor.Start();
-            _shownAt = DateTime.Now;
-            _capsulePressed = false;
-            Show();
-            StartMorph(from, FullRect(), 17, PanelRadius, RoundRegion);
-        }
-
-        _outsideSince = null;
-        if (activate)
-        {
-            Activate();
-            NativeMethods.SetForegroundWindow(new WindowInteropHelper(this).Handle);
-            if (_views.TryGetValue(_current, out WebView2? view)) view.Focus();
-        }
+        if (!NativeMethods.ForegroundIsOurs()) _previousForeground = NativeMethods.GetForegroundWindow();
+        CapsulDock.App.GetAssistant(activate)?.ShowPage(this);
+        if (activate && _views.TryGetValue(_current, out var view)) view.Focus();
     }
 
     public void HideIsland()
     {
-        if (!IsVisible || _closing) return;
-        _closing = true;
-        DevicePopup.IsOpen = false;
-        PowerConfirm.Visibility = Visibility.Collapsed;
-        StartMorph(FullRect(), PillRectLocal(), PanelRadius, 17, () =>
-        {
-            _closing = false;
-            Hide();
-            ClearRegion();
-            App.SystemMonitor.Stop();
-            App.Settings.Save();
-        });
-    }
-
-    // ---------- перевоплощение ----------
-
-    private Rect FullRect() => new(0, 0, ActualWidth > 0 ? ActualWidth : Width, ActualHeight > 0 ? ActualHeight : Height);
-
-    /// <summary>Где пилюля относительно панели (в DIP). У рамки экрана — вместе с «плечами» до верха.</summary>
-    private Rect PillRectLocal()
-    {
-        Rect p = App.Pill.PillRect();
-        var local = new Rect(p.Left - Left, p.Top - Top, Math.Max(p.Width, 60), Math.Max(p.Height, 30));
-        if (App.Pill.IsFlush) local = new Rect(local.Left - 10, 0, local.Width + 20, local.Bottom);
-        return local;
-    }
-
-    private Rect CurrentMorphRect()
-    {
-        double t = Math.Clamp((DateTime.Now - _morphStart).TotalMilliseconds / 230, 0, 1);
-        double e = 1 - Math.Pow(1 - t, 3);
-        return Lerp(_morphFrom, _morphTo, e);
-    }
-
-    private static Rect Lerp(Rect a, Rect b, double t) => new(
-        a.Left + (b.Left - a.Left) * t, a.Top + (b.Top - a.Top) * t,
-        Math.Max(1, a.Width + (b.Width - a.Width) * t), Math.Max(1, a.Height + (b.Height - a.Height) * t));
-
-    private void StartMorph(Rect from, Rect to, double radiusFrom, double radiusTo, Action done)
-    {
-        _morphFrom = from;
-        _morphTo = to;
-        _radiusFrom = radiusFrom;
-        _radiusTo = radiusTo;
-        _morphDone = done;
-        _morphStart = DateTime.Now;
-        _morphTimer.Start();
-    }
-
-    private void MorphTick()
-    {
-        double t = Math.Clamp((DateTime.Now - _morphStart).TotalMilliseconds / 230, 0, 1);
-        double e = 1 - Math.Pow(1 - t, 3); // быстро в начале, мягко в конце
-        ApplyRegion(Lerp(_morphFrom, _morphTo, e), _radiusFrom + (_radiusTo - _radiusFrom) * e);
-        if (t < 1) return;
-
-        _morphTimer.Stop();
-        Action? done = _morphDone;
-        _morphDone = null;
-        done?.Invoke();
-    }
-
-    private void ApplyRegion(Rect r, double radius)
-    {
-        IntPtr hwnd = new WindowInteropHelper(this).Handle;
-        if (hwnd == IntPtr.Zero) return;
-        DpiScale dpi = VisualTreeHelper.GetDpi(this);
-        int d = (int)Math.Round(radius * 2 * dpi.DpiScaleX);
-        IntPtr region = CreateRoundRectRgn(
-            (int)Math.Round(r.Left * dpi.DpiScaleX), (int)Math.Round(r.Top * dpi.DpiScaleY),
-            (int)Math.Round(r.Right * dpi.DpiScaleX) + 1, (int)Math.Round(r.Bottom * dpi.DpiScaleY) + 1, d, d);
-        SetWindowRgn(hwnd, region, true); // окно забирает регион себе
-    }
-
-    /// <summary>Скругление раскрытой капсулы. Регион окна работает и в Windows 10, где система углы не скругляет.</summary>
-    private const double PanelRadius = 22;
-
-    private void RoundRegion()
-    {
-        if (IsVisible && !_closing && !_morphTimer.IsEnabled) ApplyRegion(FullRect(), PanelRadius);
-    }
-
-    private void ClearRegion()
-    {
-        IntPtr hwnd = new WindowInteropHelper(this).Handle;
-        if (hwnd != IntPtr.Zero) SetWindowRgn(hwnd, IntPtr.Zero, true);
-    }
-
-    /// <summary>ИИ-чатам нужно место, остальным вкладкам — компактная панель.</summary>
-    private void ApplyTabSize(string key)
-    {
-        bool wide = AiUrls.ContainsKey(key);
-        Rect wa = ScreenHelper.ToDip(ScreenHelper.ScreenOf(App.Pill).WorkingArea, App.Pill);
-        // «Главная» как на картинке: плеер слева, кнопки справа
-        Width = Math.Min(wide ? 940 : key == "home" ? 780 : key == "music" ? 680 : 620, wa.Width - 20);
-        Height = Math.Min(wide ? 700 : 620, wa.Height - 10);
+        if (IsVisible) CapsulDock.App.ReturnToChat();
     }
 
     // Колёсико над вкладками листает их вбок, если все не влезли в узкую панель
@@ -331,103 +174,6 @@ public partial class PanelWindow : Window
         TabsScroll.ScrollToHorizontalOffset(TabsScroll.HorizontalOffset - e.Delta / 2.0);
         e.Handled = true;
     }
-
-    private void PositionNearPill()
-    {
-        PillWindow pill = App.Pill;
-        System.Windows.Forms.Screen screen = ScreenHelper.ScreenOf(pill);
-        Rect wa = ScreenHelper.ToDip(screen.WorkingArea, pill);
-        Rect bounds = ScreenHelper.ToDip(screen.Bounds, pill);
-        Rect p = pill.PillRect();
-
-        double centerX = p.Left + p.Width / 2;
-        Left = Math.Clamp(centerX - Width / 2, wa.Left + 6, Math.Max(wa.Left + 6, wa.Right - Width - 6));
-
-        if (pill.IsFlush)
-        {
-            // панель вытекает из рамки экрана, как и пилюля; верхние углы уходят за край
-            Top = bounds.Top - FlushInset;
-            Capsule.Margin = new Thickness(0, 8 + FlushInset, 0, 4);
-            return;
-        }
-
-        Capsule.Margin = new Thickness(0, 8, 0, 4);
-        bool pillInUpperHalf = p.Top + p.Height / 2 < wa.Top + wa.Height / 2;
-        double top = pillInUpperHalf
-            ? p.Top - 6                 // панель накрывает пилюлю и растёт вниз
-            : p.Bottom - Height + 6;    // пилюля внизу — растём вверх
-        Top = Math.Clamp(top, wa.Top + 4, Math.Max(wa.Top + 4, wa.Bottom - Height - 4));
-    }
-
-    internal void UpdateCapsule()
-    {
-        CapsuleTime.Text = DateTime.Now.ToString("HH:mm");
-        CapsuleEyes.EyeStyle = App.Settings.EyeStyle;
-        CapsuleEyes.Visibility = App.Settings.EyesEnabled ? Visibility.Visible : Visibility.Collapsed;
-        // в доке панель вырастает из глаз в доке — мини-капсула сверху не нужна
-        Capsule.Visibility = App.DockMode ? Visibility.Collapsed : Visibility.Visible;
-    }
-
-    private bool _capsulePressed;
-    private DateTime _shownAt;
-
-    /// <summary>
-    /// Капсула стоит ровно там, где была пилюля. Нажатие на пилюлю открывает панель, а отпускание
-    /// той же кнопки попадает уже на капсулу — поэтому сворачиваем только по клику, который начался на капсуле.
-    /// </summary>
-    private void Capsule_Down(object sender, MouseButtonEventArgs e) =>
-        _capsulePressed = (DateTime.Now - _shownAt).TotalMilliseconds > 300;
-
-    private void Capsule_Click(object sender, MouseButtonEventArgs e)
-    {
-        if (!_capsulePressed) return;
-        _capsulePressed = false;
-        HideIsland();
-    }
-
-    /// <summary>Открыт наведением и не активирован: прячем, когда курсор ушёл с острова.</summary>
-    private void CloseTick()
-    {
-        Point c = ScreenHelper.CursorDip(this);
-        var panelRect = new Rect(Left - 10, Top - 10, Width + 20, Height + 20);
-        Rect pillRect = App.Pill.PillRect();
-        pillRect.Inflate(8, 8);
-
-        // режим «по клику»: если окно так и не стало активным, ловим клик мимо острова сами
-        if (!App.Settings.OpenOnHover)
-        {
-            bool mouseDown = (NativeMethods.GetAsyncKeyState(0x01) & 0x8000) != 0
-                             || (NativeMethods.GetAsyncKeyState(0x02) & 0x8000) != 0;
-            if (!IsActive && mouseDown && !panelRect.Contains(c) && !pillRect.Contains(c)
-                && !DevicePopup.IsOpen && !NativeMethods.ForegroundIsOurs())
-                HideIsland();
-            return;
-        }
-
-        if (IsActive)
-        {
-            _outsideSince = null;
-            return;
-        }
-
-        if (panelRect.Contains(c) || pillRect.Contains(c))
-        {
-            _outsideSince = null;
-            return;
-        }
-
-        _outsideSince ??= DateTime.Now;
-        if ((DateTime.Now - _outsideSince.Value).TotalMilliseconds > 600) HideIsland();
-    }
-
-    /// <summary>Кликнули в другую программу — прячемся. Свои окна (вход через Google, «В окне») не в счёт.</summary>
-    private async void OnDeactivated(object? sender, EventArgs e)
-    {
-        await Task.Delay(150);
-        if (!IsActive && !NativeMethods.ForegroundIsOurs()) HideIsland();
-    }
-
-    // ---------- вкладки ----------
 
     private void Tab_Checked(object sender, RoutedEventArgs e)
     {
@@ -489,13 +235,6 @@ public partial class PanelWindow : Window
         if (key == "music") UpdateMusicView();
         if (key == "control") { _ = RefreshControlAsync(); UpdateDnd(); UpdateTimer(); UpdateNotifications(); }
         if (key == "home") { BuildLauncher(); UpdateWeather(); UpdateNotesTile(); UpdateFocusTile(); }
-
-        if (IsVisible && !_closing)
-        {
-            double oldW = Width, oldH = Height;
-            ApplyTabSize(key);
-            if (oldW != Width || oldH != Height) PositionNearPill();
-        }
 
         App.Settings.LastTab = key;
     }
@@ -575,11 +314,11 @@ public partial class PanelWindow : Window
 
     private void UpdateHomeClock()
     {
-        CapsuleTime.Text = DateTime.Now.ToString("HH:mm");
+
         if (_current != "home") return;
         string date = DateTime.Now.ToString("dddd, d MMMM", Ru);
         HomeDate.Text = char.ToUpper(date[0], Ru) + date[1..];
-        HomeHint.Text = $"{App.Settings.Hotkey} — открыть остров • колёсико над пилюлей — громкость • клик по капсуле сверху — свернуть";
+        HomeHint.Text = $"{App.Settings.Hotkey} — открыть Capsul • Esc — к диалогу";
     }
 
     // ---------- главная: плеер ----------
@@ -1352,7 +1091,7 @@ public partial class PanelWindow : Window
         if (folder)
         {
             var dialog = new Microsoft.Win32.OpenFolderDialog { Title = "Папка для ярлыка", Multiselect = true };
-            if (dialog.ShowDialog(this) == true)
+            if (dialog.ShowDialog(Window.GetWindow(this)) == true)
                 foreach (string path in dialog.FolderNames) AddLauncher(path);
         }
         else
@@ -1364,7 +1103,7 @@ public partial class PanelWindow : Window
                 Multiselect = true,
                 DereferenceLinks = false,
             };
-            if (dialog.ShowDialog(this) == true)
+            if (dialog.ShowDialog(Window.GetWindow(this)) == true)
                 foreach (string path in dialog.FileNames) AddLauncher(path);
         }
     }
@@ -1571,7 +1310,7 @@ public partial class PanelWindow : Window
         }
         HideIsland();
         await Task.Delay(400); // даём панели свернуться, чтобы она не попала в кадр
-        App.Recorder.Start(ScreenHelper.ScreenOf(App.Pill));
+        App.Recorder.Start(ScreenHelper.ScreenOf(Window.GetWindow(this) ?? App.Pill));
     }
 
     private void AudioTile_Click(object sender, RoutedEventArgs e)
@@ -1714,7 +1453,7 @@ public partial class PanelWindow : Window
         NotesHeader.Text = note.Updated.ToString("d MMMM, HH:mm", Ru);
         NoteEditor.Text = note.Text;
         NoteEditor.CaretIndex = NoteEditor.Text.Length;
-        Activate();
+        Window.GetWindow(this)?.Activate();
         NoteEditor.Focus();
     }
 

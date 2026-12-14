@@ -78,15 +78,6 @@ public partial class CapsulSettings : UserControl
     {
         _loadingSettings = true;
         AppSettings s = App.Settings;
-        AutoHideBox.IsChecked = s.AutoHide;
-        OpenOnHoverBox.IsChecked = s.OpenOnHover;
-        EyesBox.IsChecked = s.EyesEnabled;
-        ModeBoth.IsChecked = s.PillMode == "both";
-        ModeEyes.IsChecked = s.PillMode == "eyes";
-        ModeClock.IsChecked = s.PillMode == "clock";
-        MusicPillBox.IsChecked = s.MusicInPill;
-        AlwaysOnTopBox.IsChecked = s.AlwaysOnTop;
-        WeatherPillBox.IsChecked = s.WeatherInPill;
         HotkeyBox.Text = s.Hotkey;
         NotificationsBox.IsChecked = s.NotificationsEnabled;
         GameHudBox.IsChecked = s.GameHud;
@@ -105,7 +96,7 @@ public partial class CapsulSettings : UserControl
         LoadGoogleSettings();
         NeuralCoreAudioBox.IsChecked = s.NeuralCoreAudio;
         NeuralCoreAutoOpenBox.IsChecked = s.NeuralCoreAutoOpen;
-        NeuralCoreAutoOpenBox.Visibility = App.DockMode ? Visibility.Visible : Visibility.Collapsed;
+
         CoreFxRain.IsChecked = s.NeuralCoreEffect is not ("rain-core" or "ring" or "off");
         CoreFxRainCore.IsChecked = s.NeuralCoreEffect == "rain-core";
         CoreFxRing.IsChecked = s.NeuralCoreEffect == "ring";
@@ -141,7 +132,6 @@ public partial class CapsulSettings : UserControl
         AutoUpdateBox.IsChecked = s.AutoUpdateCheck;
         UpdateUpdater();
         UpdateLogStatus();
-        BuildEyeStyles();
         BuildNotificationApps();
         WeatherCityText.Text = s.WeatherCity != null ? $"Сейчас: {s.WeatherCity}" : "Город не выбран";
         _loadingSettings = false;
@@ -152,13 +142,6 @@ public partial class CapsulSettings : UserControl
         if (_loadingSettings) return;
         AppSettings s = App.Settings;
 
-        s.AutoHide = AutoHideBox.IsChecked == true;
-        s.OpenOnHover = OpenOnHoverBox.IsChecked == true;
-        s.EyesEnabled = EyesBox.IsChecked == true;
-        s.PillMode = ModeEyes.IsChecked == true ? "eyes" : ModeClock.IsChecked == true ? "clock" : "both";
-        s.MusicInPill = MusicPillBox.IsChecked == true;
-        s.AlwaysOnTop = AlwaysOnTopBox.IsChecked == true;
-        s.WeatherInPill = WeatherPillBox.IsChecked == true;
         s.NotificationsEnabled = NotificationsBox.IsChecked == true;
         s.GameHud = GameHudBox.IsChecked == true;
         bool battery = BatteryBox.IsChecked == true;
@@ -275,59 +258,7 @@ public partial class CapsulSettings : UserControl
             : $"Не получилось: {error}";
     }
 
-    private void ResetPill_Click(object sender, RoutedEventArgs e) => App.Pill.ResetPosition();
-
     private void Quit_Click(object sender, RoutedEventArgs e) => App.Quit();
-
-    // ---------- стили глаз ----------
-
-    private void BuildEyeStyles()
-    {
-        EyeStylesPanel.Children.Clear();
-        foreach (string style in EyesControl.Styles)
-        {
-            bool selected = App.Settings.EyeStyle == style;
-            var content = new StackPanel { HorizontalAlignment = HorizontalAlignment.Center };
-            var eyes = new EyesControl { EyeStyle = style, HorizontalAlignment = HorizontalAlignment.Center };
-            eyes.LayoutTransform = new ScaleTransform(1.4, 1.4);
-            content.Children.Add(new Border
-            {
-                Background = new SolidColorBrush(Theme.Rgb(0x0B, 0x0B, 0x0E)),
-                CornerRadius = new CornerRadius(14),
-                Padding = new Thickness(10, 7, 10, 7),
-                Child = eyes,
-                HorizontalAlignment = HorizontalAlignment.Center,
-            });
-            content.Children.Add(new TextBlock
-            {
-                Text = EyesControl.StyleName(style), FontSize = 12, Margin = new Thickness(0, 6, 0, 0),
-                HorizontalAlignment = HorizontalAlignment.Center, Foreground = (Brush)FindResource(selected ? "TextMain" : "TextDim"),
-            });
-
-            var tile = new Border
-            {
-                Child = content,
-                Width = 100,
-                Padding = new Thickness(6, 10, 6, 8),
-                Margin = new Thickness(0, 0, 8, 8),
-                CornerRadius = new CornerRadius(12),
-                Cursor = Cursors.Hand,
-                Background = new SolidColorBrush(selected ? Theme.Rgb(0x2A, 0x30, 0x52) : Theme.Rgb(0x1C, 0x1C, 0x22)),
-                BorderBrush = selected ? (Brush)FindResource("Accent") : Brushes.Transparent,
-                BorderThickness = new Thickness(1.5),
-            };
-            tile.MouseLeftButtonUp += (_, _) =>
-            {
-                App.Settings.EyeStyle = style;
-                App.Settings.Save();
-                App.Pill.ApplySettings();
-                App.Panel?.UpdateCapsule();
-                BuildEyeStyles();
-            };
-            EyeStylesPanel.Children.Add(tile);
-        }
-    }
-
 
     // ---------- голосовой помощник ----------
 
@@ -664,8 +595,6 @@ public partial class CapsulSettings : UserControl
         AppSettings s = App.Settings;
         DndManualBox.IsChecked = s.DndManual;
         DndFullscreenBox.IsChecked = s.DndFullscreen;
-        DndHidePillBox.IsChecked = s.DndHidePill;
-        DndHidePillBox.IsEnabled = s.DndFullscreen;
         DndScheduleBox.IsChecked = s.DndSchedule;
         if (!DndFromBox.IsKeyboardFocused) DndFromBox.Text = s.DndFrom;
         if (!DndToBox.IsKeyboardFocused) DndToBox.Text = s.DndTo;
@@ -677,7 +606,6 @@ public partial class CapsulSettings : UserControl
         if (_loadingSettings) return;
         AppSettings s = App.Settings;
         s.DndFullscreen = DndFullscreenBox.IsChecked == true;
-        s.DndHidePill = DndHidePillBox.IsChecked == true;
         s.DndSchedule = DndScheduleBox.IsChecked == true;
         App.SetDnd(DndManualBox.IsChecked == true); // сохраняет и обновляет капсулу
     }
@@ -836,7 +764,7 @@ public partial class CapsulSettings : UserControl
     private void BuildPillThemes()
     {
         PillThemes.Children.Clear();
-        foreach ((string key, string name, Color color) in PillWindow.Themes)
+        foreach ((string key, string name, Color color) in AssistantHost.Themes)
         {
             bool selected = App.Settings.PillTheme == key;
             var swatch = new Border

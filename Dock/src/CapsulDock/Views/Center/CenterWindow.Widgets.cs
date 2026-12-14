@@ -12,6 +12,8 @@ public sealed partial class CenterWindow
     private void BuildWidgetsPage(Blocks b)
     {
         b.Section("Виджеты на рабочем столе");
+        var enabled = UI.Check("Показывать сохранённые виджеты", App.Config.ShowDesktopWidgets, App.SetDesktopWidgets);
+        b.Add(enabled);
         b.Add(UI.Hint("Часы, календарь, погода, музыка, система, расход Claude и виджеты плагинов — отдельными карточками на рабочем столе. " +
                       "Лежат под окнами и не пропадают по Win+D. Размер меняется и мышью: правый край — ширина, нижний — высота, угол — весь виджет."));
         b.Add(UI.Button("Добавить виджет…", App.ShowWidgetGallery, left: true));
@@ -20,6 +22,7 @@ public sealed partial class CenterWindow
 
         void Render()
         {
+            enabled.IsChecked = App.Config.ShowDesktopWidgets;
             list.Children.Clear();
             var kinds = DesktopWidgetWindow.Kinds;
             if (App.DesktopWidgetWindows.Count == 0)
@@ -70,6 +73,6 @@ public sealed partial class CenterWindow
         Render();
         void Changed() => Dispatcher.BeginInvoke(Render);
         App.DesktopWidgetsChanged += Changed;
-        Closed += (_, _) => App.DesktopWidgetsChanged -= Changed;
+        Unloaded += (_, _) => App.DesktopWidgetsChanged -= Changed;
     }
 }

@@ -53,13 +53,19 @@
       <Ellipse x:Name="StatusDot" Width="8" Height="8" Fill="#53EBB6"/>
      </StackPanel>
      <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" VerticalAlignment="Center" WindowChrome.IsHitTestVisibleInChrome="True">
+      <Button x:Name="BackButton" Content="←  К диалогу" Visibility="Collapsed" Click="BackToChat"/>
       <Button x:Name="ProviderButton" Click="SettingsButton_Click" MaxWidth="155" ToolTip="{Binding Text,ElementName=ProviderHint}"/>
       <Button x:Name="ModeButton" Style="{StaticResource Chrome}" Content="&#xE7F4;" Click="ChangeMode"/>
       <Button x:Name="SettingsButton" Style="{StaticResource Chrome}" Click="SettingsButton_Click"/>
       <Button x:Name="MinButton" Style="{StaticResource Chrome}" Content="&#xE921;" Click="MinimizeWindow"/>
       <Button x:Name="CloseButton" Style="{StaticResource Chrome}" Content="&#xE8BB;" Click="CloseWindow"/>
      </StackPanel>
+     <Grid>
+     <Button x:Name="ActivityButton" WindowChrome.IsHitTestVisibleInChrome="True" Click="ActivityClick" Visibility="Collapsed" HorizontalContentAlignment="Stretch">
+      <TextBlock x:Name="ActivityText" TextTrimming="CharacterEllipsis" ToolTip="{Binding Text,RelativeSource={RelativeSource Self}}"/>
+     </Button>
      <TextBlock x:Name="StatusText" Margin="10,0" VerticalAlignment="Center" Foreground="#BDCEE5" TextTrimming="CharacterEllipsis" ToolTip="{Binding Text, RelativeSource={RelativeSource Self}}"/>
+     </Grid>
     </DockPanel>
    </Border>
    <Grid x:Name="WorkspaceGrid" Grid.Row="1" Margin="20">
@@ -104,7 +110,13 @@
        </StackPanel>
       </StackPanel>
      </ScrollViewer>
-     <WrapPanel x:Name="Tools" Grid.Row="1" Visibility="Collapsed" Margin="0,5">
+     <StackPanel x:Name="Tools" Grid.Row="1" Visibility="Collapsed" Margin="0,5">
+      <WrapPanel>
+      <Button x:Name="DashboardButton" Content="Инструменты" Click="ShowDashboard"/>
+      <Button x:Name="MicButton" Click="MicButton_Click"/>
+      <Button x:Name="ExtraButton" Click="ToggleExtra"/>
+      </WrapPanel>
+      <WrapPanel x:Name="Extra" Visibility="Collapsed">
       <Button x:Name="TodayButton" Click="ShowCard"/>
       <Button x:Name="WeatherButton" Click="ShowCard"/>
       <Button x:Name="MusicButton" Click="ShowCard"/>
@@ -117,12 +129,13 @@
       <Button x:Name="UiLanguageButton" Click="UiLanguageButton_Click"/>
       <TextBlock x:Name="ProviderHint" Foreground="#ABBDD9" Margin="8" TextWrapping="Wrap"/>
      </WrapPanel>
+     </StackPanel>
      <Border Grid.Row="2" CornerRadius="29" BorderThickness="1" BorderBrush="#657CA5" Background="#93223555" Padding="6" Margin="0,10,0,0">
       <DockPanel>
        <Button Style="{StaticResource Chrome}" x:Name="MoreButton" Content="&#xE710;" Click="ToggleTools"/>
        <Button DockPanel.Dock="Right" x:Name="CancelRequestButton" Visibility="Collapsed" Click="CancelRequest_Click"/>
        <Button DockPanel.Dock="Right" x:Name="SendButton" Click="SendButton_Click" Background="#00E5FF" Foreground="#080F20" Padding="11,4" FontSize="20"/>
-       <Button DockPanel.Dock="Right" x:Name="MicButton" Click="MicButton_Click" Padding="8,5" Background="Transparent" BorderBrush="Transparent"/>
+       <Button DockPanel.Dock="Right" x:Name="VoiceCommandButton" Click="VoiceCommand" Padding="8,5" Background="Transparent" BorderBrush="Transparent"/>
        <Grid>
         <TextBox x:Name="MessageInput" MinHeight="38" MaxHeight="110" FontSize="15" Background="Transparent" BorderThickness="0" Padding="6" VerticalContentAlignment="Center"
           Foreground="White" CaretBrush="#00E5FF" AcceptsReturn="True" TextWrapping="Wrap" VerticalScrollBarVisibility="Auto" PreviewKeyDown="MessageInput_PreviewKeyDown"/>
@@ -137,6 +150,10 @@
      </Border>
     </Grid>
    </Grid>
+   <ScrollViewer Grid.Row="1" x:Name="PageScroll" Visibility="Collapsed" Margin="12"
+      HorizontalScrollBarVisibility="Auto" VerticalScrollBarVisibility="Disabled">
+    <ContentControl x:Name="PageHost" MinWidth="870" HorizontalContentAlignment="Stretch" VerticalContentAlignment="Stretch"/>
+   </ScrollViewer>
   </Grid>
  </Border>
 </Window>
