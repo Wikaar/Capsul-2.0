@@ -87,7 +87,7 @@ Capsule integrates the official Codex App Server over its local stdio JSON-RPC t
 - Fish Audio is used by both VOICE and Codex LIVE; synthesis requires a configured Fish Audio key and Voice ID.
 - Local agent tools include time, app/runtime information, CPU/RAM/GPU telemetry, opening an application/file/URL and gracefully closing a visible app window. Desktop agent tool calls require confirmation.
 - Wake phrase and dictation run locally through Vosk. RU / EN switches between the small Russian and English models. Automatic per-utterance language detection is not implemented.
-- Windows CPU and physical RAM are monitored. NVIDIA GPU utilization, temperature and VRAM are read through `nvidia-smi` when the NVIDIA driver utility is installed; when available the Dock GPU counter supplies a fallback. Missing values show `--`.
+- Desktop and agent tools share Dock CPU and RAM readings. Complete GPU sensor data takes priority, with nvidia-smi and Dock counters as fallbacks. Missing values show `--`.
 - CI build, smoke tests and standalone Windows x64 packaging run in GitHub Actions; see the Actions tab for the latest result.
 
 See `docs/ARCHITECTURE.md`, `docs/MIGRATION.md`, `docs/PROVIDER_SETUP.md` and `docs/CODEX_SETUP.md` for design and implementation notes.

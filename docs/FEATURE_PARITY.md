@@ -9,12 +9,14 @@
 |Телефон, EWeLink, снимки экрана|Dock|Services/Phone, EWeLink, ScreenAsk. Перенесены|
 |Встроенный помощник и локальные команды|Dock|Capsul. Отдельная история|
 |Расширения и Synology|Dock|PluginHost, PluginApi, plugins. Внешние DLL отдельно|
-|Датчики и системная нагрузка|Оба|SystemStats, SensorBridge, CapsulSensors, Capsule.Monitor. Резервный GPU в Desktop|
+|Датчики и системная нагрузка|Оба|SystemStats, SensorBridge, CapsulSensors, Capsule.Monitor. Общий снимок CPU, RAM и GPU для Desktop и агентов|
 |Neural Core и чат|2.0|Desktop.MainWindow и Capsule.Neural через трей|
 |OpenAI и совместимые API, Codex App Server, Gemini CLI|2.0|Capsule.AI и Core. Конфигурация Desktop|
 |Вызовы инструментов Windows|2.0|Capsule.Agents и подтверждение в MainWindow|
 |Vosk, WASAPI, Fish Audio, Codex LIVE|2.0|Capsule.Voice и Desktop. Устройства не проверены|
 |Gemini Live|2.0|GeminiLiveVoiceBridge, отдельная кнопка. Требуется проверка API|
+|Настройки|Оба|SettingsStore, отдельный локальный блок Desktop без переноса в резервные копии Dock|
+|Диагностика исключений|Оба|ErrorJournal и окно просмотра журнала Капсулы|
 |Память, пути данных и DPAPI|2.0|Capsule.Memory и Infrastructure. Не объединены с Dock|
 |Обновления, тесты и выпуск|Оба|ReleaseAsset, xUnit, SmokeTests, Windows CI. Автопубликация отключена|
 
