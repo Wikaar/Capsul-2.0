@@ -73,6 +73,9 @@ internal sealed class Program : IDesktopSettingsStore
             if (!settings.IsVisible || Window.GetWindow(settings) != window || prompt.IsVisible ||
                 app.Windows.Count != 1 || settings.ActualWidth < 850)
                 throw new InvalidOperationException("Settings left the assistant shell.");
+            var pageScroll = (ScrollViewer)window.FindName("PageScroll");
+            if (pageScroll.ActualWidth >= 870 && pageScroll.ScrollableWidth > 1)
+                throw new InvalidOperationException($"Unexpected horizontal scroll: {pageScroll.ScrollableWidth}");
             SaveImage(window, "settings");
             ((Button)window.FindName("BackButton")).RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
             window.UpdateLayout();

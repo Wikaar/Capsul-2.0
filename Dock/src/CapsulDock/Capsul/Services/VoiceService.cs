@@ -259,16 +259,13 @@ public sealed partial class VoiceService : IDisposable
     }
 
     /// <summary>
-    /// Капсулка сама задаёт вопрос «да/нет» (долгая память: «Сэр, запомнить, что вы …?») и 8 секунд слушает ответ
-    /// без слова «Капсулка». Только когда она свободна; ответ разбирает AssistantService как подтверждение.
+    /// После вопроса слушаем новое обращение по имени.
     /// </summary>
     public void AskYesNo(string question, Func<string> yes, Func<string> no) =>
         SpeakThenListen(question, () => App.Assistant.AskPending(yes, no, seconds: 25));
 
     /// <summary>
-    /// Капсулка сама предлагает (привычки: «Сэр, пятница, вечер. Запустить Valheim и Discord?») и 8 секунд слушает ответ
-    /// без слова-активатора. Ответ разбирает AssistantService (подсказка привычки ловит «да», «нет», «только Discord»);
-    /// промолчали — вопрос не повторяется.
+    /// Озвучиваем предложение и возвращаемся к ожиданию имени.
     /// </summary>
     public void AskOpen(string question) => SpeakThenListen(question, null);
 
@@ -276,7 +273,7 @@ public sealed partial class VoiceService : IDisposable
     {
         _ui.BeginInvoke(async () =>
         {
-            if (State != VoiceState.Waiting || _liveMode || _command || App.Speech.IsSpeaking) return;
+            if (State != VoiceState.Waiting || Muted || _liveMode || _command || App.Speech.IsSpeaking) return;
             before?.Invoke();
             int gen = ++_dispatchGen;
             _deaf = true;

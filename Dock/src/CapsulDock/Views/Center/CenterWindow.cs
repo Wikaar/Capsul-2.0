@@ -399,6 +399,8 @@ public sealed partial class CenterWindow : UserControl
         if (key == "chat" && _chat == null)
         {
             _chat = _editor();
+            _chat.Resources[typeof(TextBox)] = Application.Current.FindResource("SetBox");
+            _chat.Resources[typeof(PasswordBox)] = Application.Current.FindResource("SetPassword");
             _chat.SetCurrentValue(BackgroundProperty, new SolidColorBrush(Color.FromRgb(14, 26, 48)));
             _pages.Children.Add(_chat);
         }
