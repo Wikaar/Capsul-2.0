@@ -28,7 +28,7 @@ Fish Audio настраивается в **Настройки → Fish Audio**: 
 - Gemini Live function calling for local tools; system inspection retains an approval prompt.
 - Live Windows CPU and physical RAM telemetry in the Neural Core footer.
 - Offline microphone dictation through the local Vosk model, with a manual RU / EN model switch.
-- Local grammar-based wake phrase listening with a configurable phrase, 12-second command capture window and manual start/stop.
+- Local wake phrase listening with a configurable name, tolerant matching, automatic sending and spoken answers, a 12-second command window and an on/off toggle that is remembered between launches.
 - Codex LIVE voice mode with local Vosk recognition and Fish Audio speech output.
 - Windows GitHub Actions build workflow.
 
@@ -72,7 +72,7 @@ After an assistant reply, press **VOICE** to synthesize and play it; press **STO
 Press **MIC** to start or stop local Vosk dictation. Audio is captured from the default Windows microphone through NAudio/WASAPI, resampled to mono 16 kHz, and recognized on-device. Transcript text is inserted into the composer; review it and press **SEND**. Russian (`ru-RU`) is the default; English (`en-US`) is available through the language selector. The selected small Vosk model downloads during startup initialization or first voice use and is stored under `%LOCALAPPDATA%\Capsule\Models`; set `CAPSULE_VOSK_MODEL_PATH` to use a model already installed on disk. In the message box, **Enter** sends and **Shift+Enter** inserts a new line.
 
 ## Local voice capture and wake word
-Press **WAKE** to listen locally for the configured phrase. Vosk checks its live partial transcript and activates immediately when it hears the phrase; a command spoken in the same sentence is preserved. The 12-second command window then returns to wake listening. Pressing WAKE is the explicit opt-in and starts the listener even if it was previously disabled in Settings. **MIC** starts dictation directly. Audio stays on the PC; no Windows speech language pack or Gemini API key is required.
+Press **WAKE** (RU: **ПО ИМЕНИ**) and Capsule keeps listening locally for its name. Say the name with a command ("Капсула, который час") or pause after the name: Capsule beeps, sends the command and answers aloud when Fish Audio is configured, then waits for the name again. Matching tolerates Vosk's inflections and word splits (`капсулу`, `кап сула`). The toggle is remembered between launches. **MIC** starts dictation directly. Audio stays on the PC; no Windows speech language pack or Gemini API key is required.
 
 ## Codex LIVE voice
 Press **LIVE** to start a Codex voice conversation. Vosk recognizes microphone input locally, Codex generates each reply, and Fish Audio synthesizes speech. Configure a Fish Audio key and Voice ID in Settings before starting. Capsule responds as a poised digital butler with calm, concise warmth and restrained wit. While Fish Audio speaks, the Neural Core pulses to the measured audio level.

@@ -145,7 +145,7 @@ internal sealed class SettingsWindow : Window
         _wakeWord = AddInput(root, current.WakeWordName);
         _wakeWordEnabled = new CheckBox
         {
-            Content = T("Allow local wake-word listening (start manually with WAKE)", "Разрешить локальное ожидание фразы (запускается кнопкой WAKE)"),
+            Content = T("Respond to this name (listening locally; resumes on launch; toggle with WAKE)", "Откликаться на это имя (слушает локально, включается при запуске; кнопка ПО ИМЕНИ)"),
             IsChecked = current.WakeWordEnabled,
             IsEnabled = true,
             Margin = new Thickness(0, 8, 0, 12),
@@ -183,7 +183,7 @@ internal sealed class SettingsWindow : Window
         root.Children.Add(_dictionary);
         root.Children.Add(new TextBlock
         {
-            Text = T("Wake phrase and dictation run locally through Windows Speech. The microphone remains active while WAKE mode is on; after detection, Capsule listens for 12 seconds. RU / EN switches installed recognizers.", "Кодовая фраза и диктовка распознаются локально через Windows Speech. В режиме WAKE микрофон активен; после фразы Capsule слушает команду 12 секунд. RU / EN переключает установленные распознаватели."),
+            Text = T("The name and dictation are recognized locally by Vosk. Say the name and a command (\"Capsule, what time is it\") or pause after the name: Capsule beeps and waits 12 seconds for the command, sends it and answers aloud when Fish Audio is configured. RU / EN switches the Vosk model.", "Имя и диктовка распознаются локально через Vosk. Скажите имя и команду («Капсула, который час») или сделайте паузу после имени: Capsule издаст сигнал и 12 секунд ждёт команду, затем отправит её и ответит голосом, если настроен Fish Audio. RU / EN переключает модель Vosk."),
             TextWrapping = TextWrapping.Wrap, Opacity = 0.7, Margin = new Thickness(0, 12, 0, 12)
         });
 

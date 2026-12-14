@@ -229,6 +229,22 @@ internal static class Program
             "English Vosk wake grammar should remain unchanged.");
         Assert(WindowsSpeechInputService.ValidateWakePhrase("Капсула") == "Капсула",
             "Vosk wake phrases should support Cyrillic text.");
+        foreach (var heard in new[] { "капсула", "капсулу открой браузер", "эй капсуле", "капсулы", "кап сула привет", "Капсула!" })
+            Assert(WindowsSpeechInputService.ContainsWakePhrase(heard, "Капсула", "ru-RU"),
+                $"The assistant should respond to its name when Vosk hears '{heard}'.");
+        foreach (var heard in new[] { "капуста", "открой окно", "кап", "касса" })
+            Assert(!WindowsSpeechInputService.ContainsWakePhrase(heard, "Капсула", "ru-RU"),
+                $"'{heard}' must not wake the assistant.");
+        Assert(WindowsSpeechInputService.RemoveWakePhrase("капсулу открой браузер", "Капсула", "ru-RU") == "открой браузер",
+            "An inflected name should be removed from the command.");
+        Assert(WindowsSpeechInputService.RemoveWakePhrase("кап сула который час", "Капсула", "ru-RU") == "который час",
+            "A name split by the recognizer should be removed from the command.");
+        Assert(WindowsSpeechInputService.ContainsWakePhrase("hey capsule what time is it", "Капсула", "en-US"),
+            "The English model should wake on the Latin form of the Russian name.");
+        Assert(WindowsSpeechInputService.ContainsWakePhrase("джарвис", "Jarvis", "ru-RU"),
+            "Latin names should wake through the Russian model.");
+        Assert(WindowsSpeechInputService.ContainsWakePhrase("окей джарвис включи музыку", "Окей Джарвис", "ru-RU"),
+            "Multi-word wake phrases should be matched.");
         try
         {
             WindowsSpeechInputService.ValidateWakePhrase("   ");

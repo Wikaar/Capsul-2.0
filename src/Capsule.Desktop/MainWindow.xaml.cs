@@ -50,6 +50,9 @@ public partial class MainWindow : Window
     private string _activeSpeechCulture = "ru-RU";
     private GeminiLiveVoiceBridge? _liveVoice;
     private bool _isRussian = true;
+    // The user wants Capsule to respond to its name; listening is paused while it thinks or speaks.
+    private bool _wakeListeningWanted;
+    private bool _handlingWakeCommand;
 
     public MainWindow()
     {
@@ -61,6 +64,7 @@ public partial class MainWindow : Window
         _speechInput.TextRecognized += SpeechInput_TextRecognized;
         _speechInput.StatusChanged += SpeechInput_StatusChanged;
         _speechInput.WakeWordDetected += SpeechInput_WakeWordDetected;
+        _speechInput.WakeCommandRecognized += SpeechInput_WakeCommandRecognized;
 
         _settings = CapsuleSettingsStore.Load();
         _isRussian = _settings.Language == "ru";
@@ -121,6 +125,10 @@ public partial class MainWindow : Window
         }
         await RefreshSystemStatsAsync();
         _monitorTimer.Start();
+
+        // Resume listening for the assistant's name if the user left it on last time.
+        _wakeListeningWanted = _settings.WakeWordEnabled;
+        await StartWakeListeningAsync();
     }
 
     private async void SettingsButton_Click(object sender, RoutedEventArgs e)
@@ -131,7 +139,11 @@ public partial class MainWindow : Window
             UpdateVoiceButtons();
         }
         var dialog = new SettingsWindow(_settings) { Owner = this };
-        if (dialog.ShowDialog() != true || dialog.Result is null) return;
+        if (dialog.ShowDialog() != true || dialog.Result is null)
+        {
+            await StartWakeListeningAsync();
+            return;
+        }
 
         _settings = dialog.Result;
         _isRussian = _settings.Language == "ru";
@@ -157,6 +169,9 @@ public partial class MainWindow : Window
         SpeakButton.IsEnabled = HasFishAudioConfiguration();
         ApplyLocalization();
         AddMessage("SYSTEM", _isRussian ? $"Настройки обновлены: {_settings.ProviderName} / {_settings.Model}." : $"Provider settings updated: {_settings.ProviderName} / {_settings.Model}.", false);
+        _wakeListeningWanted = _settings.WakeWordEnabled;
+        UpdateWakeButton();
+        await StartWakeListeningAsync();
     }
 
 
@@ -201,7 +216,11 @@ public partial class MainWindow : Window
     private void CodexStatusChanged(string status) =>
         Dispatcher.InvokeAsync(() => StatusText.Text = status);
 
-    private async void SendButton_Click(object sender, RoutedEventArgs e) => await SendAsync();
+    private async void SendButton_Click(object sender, RoutedEventArgs e)
+    {
+        await SendAsync();
+        await StartWakeListeningAsync();
+    }
 
     private async void MessageInput_PreviewKeyDown(object sender, KeyEventArgs e)
     {
@@ -209,6 +228,7 @@ public partial class MainWindow : Window
         if (key != Key.Enter || (Keyboard.Modifiers & ModifierKeys.Shift) != 0) return;
         e.Handled = true;
         await SendAsync();
+        await StartWakeListeningAsync();
     }
 
     /// <summary>Sends the input box text. Returns true when the provider produced a new final answer.</summary>
@@ -450,6 +470,7 @@ public partial class MainWindow : Window
             UpdateVoiceButtons();
             StatusText.Text = _isRussian ? "ГОТОВ" : "READY";
             NeuralCore.SetState(AssistantState.Standby);
+            await StartWakeListeningAsync();
             return;
         }
         if (_provider is not CodexAppServerProvider)
@@ -484,36 +505,32 @@ public partial class MainWindow : Window
 
     private async void WakeButton_Click(object sender, RoutedEventArgs e)
     {
-        if (_liveVoice?.IsRunning == true)
+        if (_liveVoice?.IsRunning == true || _codexLiveMode)
         {
             AddMessage("WAKE WORD", _isRussian ? "Сначала остановите голосовой режим LIVE." : "Stop LIVE before enabling local wake-word listening.", false, true);
             return;
         }
 
-        // Pressing WAKE is the user's explicit opt-in to local listening.
-        if (!_settings.WakeWordEnabled)
-        {
-            _settings = _settings with { WakeWordEnabled = true };
-            CapsuleSettingsStore.Save(_settings);
-        }
-
         try
         {
-            if (_speechInput.IsListening && _speechInput.IsWakeWordMode)
+            if (_wakeListeningWanted)
             {
-                await _speechInput.StopAsync();
+                SetWakeListeningWanted(false);
+                if (_speechInput.IsListening && _speechInput.IsWakeWordMode) await _speechInput.StopAsync();
                 UpdateVoiceButtons();
                 NeuralCore.SetState(AssistantState.Standby);
+                StatusText.Text = _isRussian ? "ОТКЛИК НА ИМЯ ВЫКЛЮЧЕН" : "WAKE WORD OFF";
                 return;
             }
+
+            // Pressing WAKE is the user's explicit opt-in to local listening; it stays on until pressed again.
+            SetWakeListeningWanted(true);
             if (_speechInput.IsListening)
             {
                 await _speechInput.StopAsync();
                 UpdateVoiceButtons();
             }
-            await _speechInput.StartWakeWordAsync(GetAvailableSpeechCulture(), _settings.WakeWordName);
-            UpdateVoiceButtons();
-            NeuralCore.SetState(AssistantState.Listening);
+            await StartWakeListeningAsync();
         }
         catch (Exception ex)
         {
@@ -521,6 +538,40 @@ public partial class MainWindow : Window
             StatusText.Text = "WAKE WORD ERROR";
         }
     }
+
+    private void SetWakeListeningWanted(bool wanted)
+    {
+        _wakeListeningWanted = wanted;
+        if (_settings.WakeWordEnabled == wanted) return;
+        _settings = _settings with { WakeWordEnabled = wanted };
+        CapsuleSettingsStore.Save(_settings);
+    }
+
+    /// <summary>Starts (or resumes) listening for the assistant's name when the user has it switched on.</summary>
+    private async Task StartWakeListeningAsync()
+    {
+        if (!_wakeListeningWanted || _handlingWakeCommand || _codexLiveMode || _liveVoice?.IsRunning == true ||
+            _speechInput.IsListening || _isSpeaking || !SendButton.IsEnabled)
+        {
+            UpdateWakeButton();
+            return;
+        }
+        try
+        {
+            await _speechInput.StartWakeWordAsync(GetAvailableSpeechCulture(), _settings.WakeWordName);
+            NeuralCore.SetState(AssistantState.Listening);
+            StatusText.Text = _isRussian ? $"ЖДУ ИМЯ · {_settings.WakeWordName}" : $"WAITING FOR · {_settings.WakeWordName}";
+        }
+        catch (Exception ex)
+        {
+            _wakeListeningWanted = false;
+            AddMessage("WAKE WORD ERROR", ex.Message, false, true);
+            StatusText.Text = "WAKE WORD ERROR";
+        }
+        UpdateWakeButton();
+    }
+
+    private void UpdateWakeButton() => UpdateVoiceButtons();
 
     private async void LanguageButton_Click(object sender, RoutedEventArgs e)
     {
@@ -541,16 +592,60 @@ public partial class MainWindow : Window
         LanguageButton.Content = next.StartsWith("ru", StringComparison.OrdinalIgnoreCase) ? "RU  /  EN" : "EN  /  RU";
         StatusText.Text = $"SPEECH LANGUAGE · {next}";
         AddMessage("SPEECH LANGUAGE", $"Offline dictation language: {next}. Press MIC to start dictation or WAKE to listen for '{_settings.WakeWordName}'.", false);
+        await StartWakeListeningAsync();
     }
 
     private void SpeechInput_WakeWordDetected()
     {
         Dispatcher.InvokeAsync(() =>
         {
+            // Audible acknowledgement so the user knows Capsule heard its name.
+            try { System.Media.SystemSounds.Asterisk.Play(); } catch { }
             UpdateVoiceButtons();
             NeuralCore.SetState(AssistantState.Listening);
-            AddMessage("CAPSULE", $"Wake phrase '{_settings.WakeWordName}' detected. Speak your command.", false);
+            StatusText.Text = _isRussian ? "СЛУШАЮ КОМАНДУ" : "LISTENING FOR COMMAND";
+            AddMessage("CAPSULE", _isRussian
+                ? "Слушаю."
+                : "Listening.", false);
         });
+    }
+
+    private void SpeechInput_WakeCommandRecognized(string text) =>
+        Dispatcher.InvokeAsync(() => HandleWakeCommandAsync(text));
+
+    /// <summary>Sends a command spoken after the name, answers it aloud when Fish Audio is set up, then listens again.</summary>
+    private async Task HandleWakeCommandAsync(string text)
+    {
+        if (string.IsNullOrWhiteSpace(text) || !_wakeListeningWanted || _handlingWakeCommand) return;
+        if (!SendButton.IsEnabled)
+        {
+            AddMessage("CAPSULE", _isRussian ? "Секунду, я ещё отвечаю на предыдущий запрос." : "One moment, I am still answering the previous request.", false, true);
+            return;
+        }
+
+        _handlingWakeCommand = true;
+        try
+        {
+            var draft = MessageInput.Text;
+            var previousResponse = _lastAssistantResponse;
+            MessageInput.Text = _voiceDictionary.Normalize(text);
+            await SendAsync();
+            if (!string.IsNullOrWhiteSpace(draft) && string.IsNullOrWhiteSpace(MessageInput.Text))
+                MessageInput.Text = draft;
+
+            var response = _lastAssistantResponse;
+            if (HasFishAudioConfiguration() && !string.IsNullOrWhiteSpace(response) &&
+                !string.Equals(previousResponse, response, StringComparison.Ordinal))
+            {
+                try { await PlayFishAudioAsync(response, waitForPlayback: true); }
+                catch (Exception ex) { AddMessage("VOICE ERROR", ex.Message, false, true); }
+            }
+        }
+        finally
+        {
+            _handlingWakeCommand = false;
+        }
+        await StartWakeListeningAsync();
     }
 
     private async void MicButton_Click(object sender, RoutedEventArgs e)
@@ -567,6 +662,7 @@ public partial class MainWindow : Window
                 await _speechInput.StopAsync();
                 UpdateVoiceButtons();
                 NeuralCore.SetState(AssistantState.Standby);
+                await StartWakeListeningAsync();
                 return;
             }
             if (_speechInput.IsListening)
@@ -667,8 +763,15 @@ public partial class MainWindow : Window
                         : audioError || speechError
                             ? $"ОШИБКА: {status[(status.IndexOf('·') + 1)..].Trim()}"
                             : status;
+            if (status.StartsWith("WAITING FOR WAKE WORD", StringComparison.OrdinalIgnoreCase))
+                StatusText.Text = _isRussian ? $"ЖДУ ИМЯ · {_settings.WakeWordName}" : $"WAITING FOR · {_settings.WakeWordName}";
+            else if (status.StartsWith("WAKE WORD ACTIVE", StringComparison.OrdinalIgnoreCase) && _isRussian)
+                StatusText.Text = $"ЖДУ ИМЯ · {_settings.WakeWordName}";
+            else if (status.StartsWith("WAKE WORD DETECTED", StringComparison.OrdinalIgnoreCase))
+                StatusText.Text = _isRussian ? "СЛУШАЮ КОМАНДУ" : "LISTENING FOR COMMAND";
             if (audioError || speechError)
             {
+                _wakeListeningWanted = false;
                 _codexLiveMode = false;
                 NeuralCore.SetState(AssistantState.Error);
                 // After a capture or Vosk error the recognizer no longer delivers text, but the service can
@@ -819,6 +922,7 @@ public partial class MainWindow : Window
         _speechInput.TextRecognized -= SpeechInput_TextRecognized;
         _speechInput.StatusChanged -= SpeechInput_StatusChanged;
         _speechInput.WakeWordDetected -= SpeechInput_WakeWordDetected;
+        _speechInput.WakeCommandRecognized -= SpeechInput_WakeCommandRecognized;
         _speechInput.Dispose();
         (_provider as IDisposable)?.Dispose();
         if (_provider is CodexAppServerProvider codex) _ = codex.DisposeAsync();
@@ -842,11 +946,11 @@ public partial class MainWindow : Window
         MicButton.Content = dictating
             ? (_isRussian ? "СТОП МИКРОФОН  ■" : "STOP MIC  ■")
             : (_isRussian ? "МИКРОФОН  ●" : "MIC  ●");
-        WakeButton.Content = !_speechInput.IsWakeWordMode
-            ? (_isRussian ? "БУДИЛЬНИК  ◉" : "WAKE  ◉")
-            : _speechInput.IsAwaitingCommand
+        WakeButton.Content = !_wakeListeningWanted
+            ? (_isRussian ? "ПО ИМЕНИ  ◉" : "WAKE  ◉")
+            : _speechInput.IsWakeWordMode && _speechInput.IsAwaitingCommand
                 ? (_isRussian ? "ГОВОРИТЕ  ●" : "SPEAK NOW  ●")
-                : (_isRussian ? "СТОП БУДИЛЬНИК  ■" : "STOP WAKE  ■");
+                : (_isRussian ? "СТОП ИМЯ  ■" : "STOP WAKE  ■");
         LiveButton.Content = _codexLiveMode
             ? (_isRussian ? "СТОП LIVE  ■" : "STOP LIVE  ■")
             : "LIVE  ◉";
@@ -884,7 +988,9 @@ public partial class MainWindow : Window
         FooterTagline.Text = _isRussian ? "ЛОКАЛЬНО  •  МОДУЛЬНО  •  ГИБКО" : "LOCAL-FIRST  •  MODULAR  •  PROVIDER-NEUTRAL";
         ConnectCodexButton.ToolTip = _isRussian ? "Войти в Codex через ChatGPT в браузере" : "Sign in to Codex with your ChatGPT account in the browser";
         LiveButton.ToolTip = _isRussian ? "Запустить или остановить голосовой режим Codex через Windows Speech" : "Start or stop Codex voice mode using Windows Speech";
-        WakeButton.ToolTip = _isRussian ? "Локально ожидать кодовую фразу и записать команду" : "Listen locally for the configured wake phrase, then capture a command";
+        WakeButton.ToolTip = _isRussian
+            ? $"Отклик на имя «{_settings.WakeWordName}»: скажите имя и команду, Capsule ответит. Нажмите ещё раз, чтобы выключить"
+            : $"Respond to the name '{_settings.WakeWordName}': say the name and a command and Capsule answers. Press again to turn off";
         MicButton.ToolTip = _isRussian ? "Включить или выключить локальную диктовку через WASAPI и Vosk" : "Start or stop local WASAPI and Vosk dictation";
         SpeakButton.ToolTip = _isRussian ? "Синтезировать и воспроизвести ответ через Fish Audio" : "Synthesize and play the latest assistant response with Fish Audio";
         ProviderHint.Text = _provider is CodexAppServerProvider
