@@ -1,6 +1,6 @@
 # Legacy capability migration
 
-The legacy Wikaar/Capsul-Dock repository is a reference source only. Do not copy its Dock shell or modify that repository during Capsule 2.0 development.
+Historical mapping. The current host and integration status are documented in [the migration report](MIGRATION_REPORT.md).
 
 | Legacy capability | New destination | Migration note |
 |---|---|---|

@@ -25,7 +25,7 @@
 - `close_application` requests graceful closure of matching visible application windows; it does not force-kill processes.
 - Start Menu shortcut lookup supports natural app names. Browser aliases include common Windows browsers. Conversational references such as "close it" / "закрой это" resolve to the most recently opened target.
 - Both OpenAI-compatible/Codex tool calling and Gemini Live can request these tools. Local agent tools must be enabled in Settings.
-- Opening and closing apps are treated as direct user-intended commands. Other local inspection tools retain explicit confirmation. No arbitrary shell execution or unrestricted system administration is exposed.
+- Desktop asks for permission before executing each local tool call, including opening or closing applications.
 
 ## Runtime validation still required
 

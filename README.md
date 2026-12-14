@@ -2,7 +2,7 @@
 
 A standalone Windows desktop AI assistant built as a modular .NET 10 application.
 
-> Capsule 2.0 is a clean, independent application. The legacy `Capsul-Dock` repository remains untouched and is used only as a reference for selected capabilities.
+> Запуск через CapsulDock.exe. В трее выберите «Neural Core · AI и голос». Это предварительная интеграция. См. [сборку](docs/BUILD_INSTRUCTIONS.md), [покрытие](docs/FEATURE_PARITY.md) и [ограничения](docs/KNOWN_ISSUES.md).
 
 ## Быстрый старт (русский язык по умолчанию)
 
@@ -49,7 +49,7 @@ $env:CAPSULE_AI_PROVIDER = 'Ollama'
 # $env:CAPSULE_AI_API_KEY = 'your-api-key'
 dotnet restore .\Capsule.slnx
 dotnet build .\Capsule.slnx -c Release
-dotnet run --project .\src\Capsule.Desktop\Capsule.Desktop.csproj
+dotnet run --project .\Dock\src\CapsulDock\CapsulDock.csproj
 ```
 
 ## Local data
@@ -85,9 +85,9 @@ Capsule integrates the official Codex App Server over its local stdio JSON-RPC t
 - OpenAI-compatible chat requests and Fish Audio synthesis are non-streaming. Codex agent text is received from the App Server event stream.
 - NAudio/WASAPI capture and Vosk provide local microphone dictation and wake-word activation. Codex remains the text assistant; Fish Audio provides spoken output.
 - Fish Audio is used by both VOICE and Codex LIVE; synthesis requires a configured Fish Audio key and Voice ID.
-- Local agent tools include time, app/runtime information, CPU/RAM/GPU telemetry, opening an application/file/URL and gracefully closing a visible app window. App open/close are direct user-intended actions; system inspection still requires confirmation. Arbitrary shell commands, file modification and unrestricted system access are not exposed.
+- Local agent tools include time, app/runtime information, CPU/RAM/GPU telemetry, opening an application/file/URL and gracefully closing a visible app window. Desktop agent tool calls require confirmation.
 - Wake phrase and dictation run locally through Vosk. RU / EN switches between the small Russian and English models. Automatic per-utterance language detection is not implemented.
-- Windows CPU and physical RAM are monitored. NVIDIA GPU utilization, temperature and VRAM are read through `nvidia-smi` when the NVIDIA driver utility is installed; unsupported GPUs show `--`.
+- Windows CPU and physical RAM are monitored. NVIDIA GPU utilization, temperature and VRAM are read through `nvidia-smi` when the NVIDIA driver utility is installed; when available the Dock GPU counter supplies a fallback. Missing values show `--`.
 - CI build, smoke tests and standalone Windows x64 packaging run in GitHub Actions; see the Actions tab for the latest result.
 
 See `docs/ARCHITECTURE.md`, `docs/MIGRATION.md`, `docs/PROVIDER_SETUP.md` and `docs/CODEX_SETUP.md` for design and implementation notes.
