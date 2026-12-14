@@ -9,6 +9,7 @@
   </PropertyGroup>
 
   <ItemGroup>
+    <ProjectReference Include="../../../src/Capsule.Core/Capsule.Core.csproj" />
     <ProjectReference Include="../../../src/Capsule.Monitor/Capsule.Monitor.csproj" />
     <Compile Include="..\..\src\CapsulDock\Services\SettingsFile.cs" Link="SettingsFile.cs" />
     <Compile Include="../../src/CapsulDock/Services/ErrorJournal.cs" Link="ErrorJournal.cs" />
