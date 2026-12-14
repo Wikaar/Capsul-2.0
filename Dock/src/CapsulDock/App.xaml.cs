@@ -567,6 +567,11 @@ public partial class App : Application
                     AssistantState.Set(Capsule.Core.AssistantState.Standby);
                     _assistant = null;
                 };
+                window.Loaded += async (_, _) =>
+                {
+                    try { await window.StartServicesAsync(); }
+                    catch (Exception ex) { Log.DesktopError(ex); }
+                };
                 _assistant = window;
                 if (compact) window.ShowMode(true);
                 window.Show();

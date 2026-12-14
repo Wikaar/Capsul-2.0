@@ -29,6 +29,7 @@ jobs:
       - run: dotnet build Capsule.slnx -c $env:CONFIG --no-restore
       - run: dotnet test Dock/tests/CapsulDock.Tests -c $env:CONFIG --no-build --logger trx --results-directory results
       - run: dotnet run --project tests/Capsule.SmokeTests -c $env:CONFIG --no-build | Tee-Object results/smoke.txt
+      - run: dotnet run --project tests/Capsule.LayoutTests -c $env:CONFIG --no-build -- results
       - uses: actions/upload-artifact@v4
         if: always()
         with:

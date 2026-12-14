@@ -64,7 +64,7 @@ public partial class MainWindow : Window
         _systemMonitor = monitor;
         InitializeComponent();
         RegisterAgentTools();
-        Loaded += MainWindow_Loaded;
+        Loaded += (_, _) => ApplyResponsiveLayout();
         Closed += MainWindow_Closed;
         _monitorTimer.Tick += MonitorTimer_Tick;
         _speechInput.TextRecognized += SpeechInput_TextRecognized;
@@ -95,9 +95,8 @@ public partial class MainWindow : Window
             : $"Core initialized. Provider: {name}. Model: {model}.", false);
     }
 
-    private async void MainWindow_Loaded(object sender, RoutedEventArgs e)
+    public async Task StartServicesAsync()
     {
-        ApplyResponsiveLayout();
         try { await _speechInput.InitializeAsync(_activeSpeechCulture, _windowLifetime.Token); }
         catch (OperationCanceledException) when (_closed) { return; }
         catch (UnauthorizedAccessException ex) { AddMessage("MICROPHONE ERROR", ex.Message, false, true); }
