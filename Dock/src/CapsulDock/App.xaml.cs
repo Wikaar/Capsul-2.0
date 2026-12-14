@@ -541,7 +541,7 @@ public partial class App : Application
             if (_assistant is null)
             {
                 var window = new Capsule.Desktop.MainWindow(new Capsule.Monitor.SharedSystemMonitor(
-                    ReadHostStats, Capsule.Monitor.SharedSystemMonitor.ReadNvidiaAsync));
+                    ReadHostStats, Capsule.Monitor.SharedSystemMonitor.ReadNvidiaAsync), new DesktopSettingsStore());
                 window.Closed += (_, _) => _assistant = null;
                 _assistant = window;
                 window.Show();

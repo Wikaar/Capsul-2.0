@@ -27,10 +27,15 @@ public sealed class SettingsFile
     /// <summary>Журнал (в тестах — никуда).</summary>
     public Action<string>? Log { get; set; }
 
-    public SettingsFile(string path)
+    private readonly string? _singleBlock;
+
+    // A flat local profile keeps the Desktop JSON compatible and outside Dock backups.
+    public SettingsFile(string path, string? singleBlock = null)
     {
         Path = path;
-        _root = Read(path);
+        _singleBlock = singleBlock;
+        var data = Read(path);
+        _root = singleBlock == null ? data : new JsonObject { [singleBlock] = data };
     }
 
     private JsonObject Read(string path)
@@ -94,18 +99,28 @@ public sealed class SettingsFile
         lock (_gate)
         {
             if (Frozen?.Invoke() == true) return;
+            if (_singleBlock != null && (_singleBlock != block || value is not JsonObject))
+                throw new ArgumentException("Expected a single profile object.", nameof(block));
+            bool existed = _root.TryGetPropertyValue(block, out var previous);
             _root[block] = value;
-            WriteLocked();
+            try { WriteLocked(); }
+            catch
+            {
+                if (existed) _root[block] = previous;
+                else _root.Remove(block);
+                throw;
+            }
         }
     }
 
     private void WriteLocked()
     {
         if (Frozen?.Invoke() == true) return;
-        _root["Version"] = CurrentVersion;
+        if (_singleBlock == null) _root["Version"] = CurrentVersion;
         Directory.CreateDirectory(System.IO.Path.GetDirectoryName(Path)!);
         string tmp = Path + ".tmp";
-        File.WriteAllText(tmp, _root.ToJsonString(Indented));
+        var document = _singleBlock == null ? _root : _root[_singleBlock]!;
+        File.WriteAllText(tmp, document.ToJsonString(Indented));
         File.Move(tmp, Path, true);
     }
 

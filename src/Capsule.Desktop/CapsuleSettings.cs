@@ -1,6 +1,4 @@
-using System.IO;
 using System.Globalization;
-using System.Text.Json;
 using System.Windows;
 using System.Windows.Controls;
 using Capsule.Infrastructure;
@@ -28,31 +26,10 @@ public sealed record CapsuleSettings(string ProviderName, string BaseUrl, string
         ? "" : WindowsSecretProtector.Unprotect(FishAudioApiKeyProtected);
 }
 
-internal static class CapsuleSettingsStore
+public interface IDesktopSettingsStore
 {
-    private static readonly string FilePath = Path.Combine(
-        Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),
-        "Wikaar", "Capsule", "settings.json");
-
-    public static CapsuleSettings Load()
-    {
-        try
-        {
-            if (!File.Exists(FilePath)) return CapsuleSettings.Defaults;
-            var settings = JsonSerializer.Deserialize<CapsuleSettings>(File.ReadAllText(FilePath, System.Text.Encoding.UTF8))
-                   ?? CapsuleSettings.Defaults;
-            return settings with { Language = settings.Language is "en" ? "en" : "ru" };
-        }
-        catch { return CapsuleSettings.Defaults; }
-    }
-
-    public static void Save(CapsuleSettings settings)
-    {
-        Directory.CreateDirectory(Path.GetDirectoryName(FilePath)!);
-        var temp = FilePath + ".tmp";
-        File.WriteAllText(temp, JsonSerializer.Serialize(settings, new JsonSerializerOptions { WriteIndented = true }), System.Text.Encoding.UTF8);
-        File.Move(temp, FilePath, true);
-    }
+    CapsuleSettings Load();
+    void Save(CapsuleSettings settings);
 }
 
 internal sealed class SettingsWindow : Window

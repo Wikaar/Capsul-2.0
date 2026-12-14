@@ -102,4 +102,32 @@ public sealed class SettingsFileTests : IDisposable
         Assert.True(File.Exists(P("ewelink.json.bak")));
         Assert.DoesNotContain(Directory.GetFiles(_dir), x => x.EndsWith("ewelink.json"));
     }
+
+    [Fact]
+    public void Local_profile_round_trips_without_changing_flat_layout()
+    {
+        var path = P("desktop.json");
+        File.WriteAllText(path, """{"Language":"en","VoiceDictionary":{"a":"b"}}""");
+        var profile = new SettingsFile(path, "Desktop");
+        var value = JsonNode.Parse(profile.Take("Desktop", null)!)!.AsObject();
+        value["Language"] = "ru";
+        profile.Put("Desktop", value);
+        var stored = JsonNode.Parse(File.ReadAllText(path))!;
+        Assert.Equal("ru", stored["Language"]!.GetValue<string>());
+        Assert.Equal("b", stored["VoiceDictionary"]!["a"]!.GetValue<string>());
+        Assert.Null(stored["Desktop"]);
+        Assert.Null(stored["Version"]);
+        Assert.Throws<ArgumentException>(() => profile.Put("Dock", new JsonObject()));
+    }
+
+    [Fact]
+    public void Failed_write_keeps_previous_profile_in_memory()
+    {
+        var path = P("desktop.json");
+        var profile = new SettingsFile(path, "Desktop");
+        profile.Put("Desktop", new JsonObject { ["Language"] = "en" });
+        Directory.CreateDirectory(path + ".tmp");
+        Assert.ThrowsAny<Exception>(() => profile.Put("Desktop", new JsonObject { ["Language"] = "ru" }));
+        Assert.Equal("en", JsonNode.Parse(profile.Take("Desktop", null)!)!["Language"]!.GetValue<string>());
+    }
 }

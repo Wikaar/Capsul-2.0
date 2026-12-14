@@ -22,7 +22,16 @@ public static class SettingsStore
         Log = message => CapsulDock.Services.Log.Write(message),
     });
 
+    public const string DesktopBlock = "Desktop";
+    private static readonly Lazy<SettingsFile> LocalProfile = new(() => new SettingsFile(
+        Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),
+            "Wikaar", "Capsule", "settings.json"), DesktopBlock)
+    {
+        Log = message => CapsulDock.Services.Log.Write(message)
+    });
+
     private static SettingsFile File => Lazy.Value;
+    private static SettingsFile Storage(string block) => block == DesktopBlock ? LocalProfile.Value : File;
 
     public static string FilePath => File.Path;
 
@@ -34,12 +43,12 @@ public static class SettingsStore
     public static string LegacyCapsulPath => Path.Combine(WikarIsland.Services.AppSettings.DataDir, "settings.json");
     public static string LegacyEWeLinkPath => Path.Combine(DockConfig.Folder, "ewelink.json");
 
-    public static bool Has(string block) => File.Has(block);
+    public static bool Has(string block) => Storage(block).Has(block);
 
     /// <summary>Прочитать блок (с переносом старого файла). Нет блока или он испорчен — null.</summary>
-    public static T? Load<T>(string block, string legacyPath, JsonSerializerOptions? options = null) where T : class
+    public static T? Load<T>(string block, string? legacyPath, JsonSerializerOptions? options = null) where T : class
     {
-        string? json = File.Take(block, legacyPath);
+        string? json = Storage(block).Take(block, legacyPath);
         if (json == null) return null;
         try
         {
@@ -56,7 +65,7 @@ public static class SettingsStore
     {
         try
         {
-            File.Put(block, JsonSerializer.SerializeToNode(value, options));
+            Storage(block).Put(block, JsonSerializer.SerializeToNode(value, options));
         }
         catch (Exception ex)
         {

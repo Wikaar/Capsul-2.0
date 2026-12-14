@@ -53,8 +53,11 @@ public partial class MainWindow : Window
     private GeminiLiveVoiceBridge? _liveVoice;
     private bool _isRussian = true;
 
-    public MainWindow(ISystemMonitor monitor)
+    private readonly IDesktopSettingsStore _settingsStore;
+
+    public MainWindow(ISystemMonitor monitor, IDesktopSettingsStore settingsStore)
     {
+        _settingsStore = settingsStore;
         _systemMonitor = monitor;
         InitializeComponent();
         RegisterAgentTools();
@@ -65,7 +68,7 @@ public partial class MainWindow : Window
         _speechInput.StatusChanged += SpeechInput_StatusChanged;
         _speechInput.WakeWordDetected += SpeechInput_WakeWordDetected;
 
-        _settings = CapsuleSettingsStore.Load();
+        _settings = _settingsStore.Load();
         _isRussian = _settings.Language == "ru";
         _activeSpeechCulture = Environment.GetEnvironmentVariable("CAPSULE_SPEECH_CULTURE") ?? _settings.PrimarySpeechCulture;
         LanguageButton.Content = _activeSpeechCulture.StartsWith("ru", StringComparison.OrdinalIgnoreCase) ? "RU  /  EN" : "EN  /  RU";
@@ -144,7 +147,7 @@ public partial class MainWindow : Window
         LanguageButton.Content = _activeSpeechCulture.StartsWith("ru", StringComparison.OrdinalIgnoreCase) ? "RU  /  EN" : "EN  /  RU";
         _voiceDictionary.Clear();
         foreach (var entry in _settings.VoiceDictionary) _voiceDictionary.Set(entry.Key, entry.Value);
-        CapsuleSettingsStore.Save(_settings);
+        _settingsStore.Save(_settings);
         var key = Environment.GetEnvironmentVariable("CAPSULE_AI_API_KEY") ?? "";
         var previousProvider = _provider;
         _provider = CreateProvider(_settings.ProviderName, _settings.BaseUrl, _settings.Model, key);
@@ -185,7 +188,7 @@ public partial class MainWindow : Window
                 BaseUrl = "http://127.0.0.1",
                 Model = "Codex App Server"
             };
-            CapsuleSettingsStore.Save(_settings);
+            _settingsStore.Save(_settings);
             ApplyLocalization();
             StatusText.Text = "CODEX CONNECTED";
             StatusDot.Fill = new SolidColorBrush(Color.FromRgb(66, 217, 150));
@@ -549,7 +552,7 @@ public partial class MainWindow : Window
         if (!_settings.WakeWordEnabled)
         {
             _settings = _settings with { WakeWordEnabled = true };
-            CapsuleSettingsStore.Save(_settings);
+            _settingsStore.Save(_settings);
         }
 
         try
@@ -898,7 +901,7 @@ public partial class MainWindow : Window
     {
         _isRussian = !_isRussian;
         _settings = _settings with { Language = _isRussian ? "ru" : "en" };
-        CapsuleSettingsStore.Save(_settings);
+        _settingsStore.Save(_settings);
         ApplyLocalization();
     }
 
