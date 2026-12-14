@@ -4,13 +4,10 @@
 
 ### Offline speech and wake phrase
 - Offline dictation uses NAudio/WASAPI capture and the local Vosk model. Microphone audio stays on the PC in this mode.
-- The user can start and stop a local wake phrase listener with the **WAKE** button.
-- Wake phrase is configurable in Settings (default: `Капсула`). Russian mode also matches Russian acoustic spellings for Latin phrases (for example `Jarvis` matches `джарвис`). The unrestricted Vosk recognizer inspects partial results rather than restricting decoding to a phrase-only grammar.
-- Vosk downloads its model on first use and caches it under `%LOCALAPPDATA%\Capsule\Models`; no Windows Speech language pack is needed.
-- After the wake phrase is recognized, Capsule opens a 12-second command window and routes dictation into the chat composer. The command is not sent automatically; the user reviews and presses SEND.
-- After 12 seconds without another recognized command, the listener returns to wake-phrase mode. The **STOP WAKE** button turns the microphone off.
-- Wake-word listening is opt-in in Settings and started manually. It does not silently start on application launch.
-- The microphone status reports when WASAPI receives an audio signal and warns if the selected input remains silent. While waiting for the wake phrase it displays Vosk's current partial transcript, making microphone and pronunciation issues visible.
+- Enable local name detection in Settings → Assistant. Default name is Капсулка. The final recognized phrase must start with the configured name as a whole word. Partial hypotheses and alternate names do not wake the assistant.
+- Configure a local Russian model under vosk/model or use the settings download button. The shared cache is under %LOCALAPPDATA%/Capsule/Models.
+- Keyboard and Dock shortcuts only open the interface. An ordinary spoken command returns to name detection after the reply. Selecting dictation or a Live session waits up to 20 seconds for the name. A Live session may continue until stopped.
+- Commands may use configured cloud services after recognition. Dictation goes into the composer. Text chat does not initialize Vosk.
 
 ### Russian / English speech
 - Settings store primary and secondary speech cultures (default `ru-RU` and `en-US`).
@@ -42,9 +39,9 @@ CI verifies compilation, smoke tests, standalone publishing and artifact upload.
 ## Home-PC acceptance checklist
 
 1. Confirm the selected Windows input microphone is enabled and set as the default recording device.
-2. In Capsule Settings, set primary `ru-RU`, secondary `en-US`, enable local wake-word listening, and choose a wake phrase.
-3. Press **WAKE**, speak and confirm the status reports microphone signal detected, then say the configured phrase and a short command. Confirm the command appears in the composer and is not sent until SEND is pressed.
-4. Wait 12 seconds and confirm the listener returns to wake mode; press STOP WAKE and confirm the microphone stops.
+2. With voice disabled, send a typed message without installing Vosk. Enable voice, choose a name and confirm idle background listening.
+3. Try a different name, a longer word, a phrase containing the name in the middle and then the correct name followed by a request.
+4. After the reply, verify that a second request requires the name. Check mute and unmute. Select dictation and wait 20 seconds in silence. Verify no capture session starts. Retry and speak the name, then dictate and review the draft.
 5. Press RU / EN, dictate an English app name, switch back and dictate a Russian sentence with an English proper noun. Add an alias if the recognizer mishears the name.
 6. Test "open Discord", "open Steam", "close Discord" and "close it" against the applications installed on that PC.
 7. Test **LIVE** with Fish Audio configured; verify a concise butler-style reply is spoken, the Neural Core pulses with the audio, and local Vosk listening resumes.

@@ -10,14 +10,14 @@
 |Встроенный помощник и локальные команды|Dock|Capsul. Отдельная история|
 |Расширения и Synology|Dock|PluginHost, PluginApi, plugins. Внешние DLL отдельно|
 |Датчики и системная нагрузка|Оба|SystemStats, SensorBridge, CapsulSensors, Capsule.Monitor. Общий снимок CPU, RAM и GPU для Desktop и агентов|
-|Neural Core и чат|2.0|Desktop.MainWindow и Capsule.Neural через трей|
+|Neural Core и чат|2.0|Desktop.MainWindow и Capsule.Neural из Dock, трея и по имени|
 |OpenAI и совместимые API, Codex App Server, Gemini CLI|2.0|Capsule.AI и Core. Конфигурация Desktop|
 |Вызовы инструментов Windows|2.0|Capsule.Agents и подтверждение в MainWindow|
 |Микрофон|Оба|Capsule.Core.MicrophoneCoordinator. Один встроенный режим записи за раз|
 |Уведомления о готовом ответе|Оба|Desktop.ResponseReady → NotificationService. Без текста диалога|
 |Vosk, WASAPI, Fish Audio, Codex LIVE|2.0|Capsule.Voice и Desktop. Устройства не проверены|
 |Gemini Live|2.0|GeminiLiveVoiceBridge, отдельная кнопка. Требуется проверка API|
-|Настройки|Оба|SettingsStore, отдельный локальный блок Desktop без переноса в резервные копии Dock|
+|Настройки|Оба|Общая навигация CenterWindow в MainWindow. SettingsStore, отдельный локальный блок Desktop без переноса в резервные копии Dock|
 |Диагностика исключений|Оба|ErrorJournal и окно просмотра журнала Капсулы|
 |Память, пути данных и DPAPI|2.0|Capsule.Memory и Infrastructure. Не объединены с Dock|
 |Обновления, тесты и выпуск|Оба|ReleaseAsset, xUnit, SmokeTests, Windows CI. Автопубликация отключена|
@@ -105,7 +105,7 @@
 |`src/CapsulDock/Capsul/Controls/BrainVideoEffect.cs`|`Dock/src/CapsulDock/Capsul/Controls/BrainVideoEffect.cs`|
 |`src/CapsulDock/Capsul/Controls/CoreDriver.cs`|`Dock/src/CapsulDock/Capsul/Controls/CoreDriver.cs`|
 |`src/CapsulDock/Capsul/Controls/EqualizerControl.cs`|`Dock/src/CapsulDock/Capsul/Controls/EqualizerControl.cs`|
-|`src/CapsulDock/Capsul/Controls/EyesControl.cs`|`Dock/src/CapsulDock/Capsul/Controls/EyesControl.cs`|
+|`src/CapsulDock/Capsul/Controls/EyesControl.cs`|Удалено по запросу владельца|
 |`src/CapsulDock/Capsul/Controls/LiquidPill.cs`|`Dock/src/CapsulDock/Capsul/Controls/LiquidPill.cs`|
 |`src/CapsulDock/Capsul/Controls/MatrixOverlay.cs`|`Dock/src/CapsulDock/Capsul/Controls/MatrixOverlay.cs`|
 |`src/CapsulDock/Capsul/Controls/WeatherIcon.cs`|`Dock/src/CapsulDock/Capsul/Controls/WeatherIcon.cs`|
@@ -234,8 +234,8 @@
 |`src/CapsulDock/Capsul/Views/PanelWindow.Profile.cs`|`Dock/src/CapsulDock/Capsul/Views/PanelWindow.Profile.cs`|
 |`src/CapsulDock/Capsul/Views/PanelWindow.xaml`|`Dock/src/CapsulDock/Capsul/Views/PanelWindow.xaml`|
 |`src/CapsulDock/Capsul/Views/PanelWindow.xaml.cs`|`Dock/src/CapsulDock/Capsul/Views/PanelWindow.xaml.cs`|
-|`src/CapsulDock/Capsul/Views/PillWindow.xaml`|`Dock/src/CapsulDock/Capsul/Views/PillWindow.xaml`|
-|`src/CapsulDock/Capsul/Views/PillWindow.xaml.cs`|`Dock/src/CapsulDock/Capsul/Views/PillWindow.xaml.cs`|
+|`src/CapsulDock/Capsul/Views/PillWindow.xaml`|Окно убрано. События и горячие клавиши перешли в Capsul/Views/AssistantHost.cs|
+|`src/CapsulDock/Capsul/Views/PillWindow.xaml.cs`|Окно убрано. События и горячие клавиши перешли в Capsul/Views/AssistantHost.cs|
 |`src/CapsulDock/Capsul/Views/VideoWindow.cs`|`Dock/src/CapsulDock/Capsul/Views/VideoWindow.cs`|
 |`src/CapsulDock/CapsulDock.csproj`|`Dock/src/CapsulDock/CapsulDock.csproj`|
 |`src/CapsulDock/Controls/SpaceBackground.cs`|`Dock/src/CapsulDock/Controls/SpaceBackground.cs`|
@@ -307,7 +307,7 @@
 |`src/CapsulDock/Views/ChatWidget.cs`|`Dock/src/CapsulDock/Views/ChatWidget.cs`|
 |`src/CapsulDock/Views/DesktopWidgetWindow.cs`|`Dock/src/CapsulDock/Views/DesktopWidgetWindow.cs`|
 |`src/CapsulDock/Views/Dialogs.cs`|`Dock/src/CapsulDock/Views/Dialogs.cs`|
-|`src/CapsulDock/Views/DockEyes.cs`|`Dock/src/CapsulDock/Views/DockEyes.cs`|
+|`src/CapsulDock/Views/DockEyes.cs`|Удалено по запросу владельца|
 |`src/CapsulDock/Views/DockIcon.cs`|`Dock/src/CapsulDock/Views/DockIcon.cs`|
 |`src/CapsulDock/Views/DockWindow.cs`|`Dock/src/CapsulDock/Views/DockWindow.cs`|
 |`src/CapsulDock/Views/KnowledgeCardView.cs`|`Dock/src/CapsulDock/Views/KnowledgeCardView.cs`|
