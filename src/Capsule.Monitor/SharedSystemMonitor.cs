@@ -19,8 +19,8 @@ public sealed class SharedSystemMonitor(Func<SystemSnapshot?> readHost,
         await _gate.WaitAsync(cancellationToken).ConfigureAwait(false);
         try
         {
-            var now = DateTimeOffset.UtcNow;
             var host = readHost();
+            var now = DateTimeOffset.UtcNow;
             if (host is null || !Fresh(host, now, 5))
                 host = new(now, null, null, null);
 

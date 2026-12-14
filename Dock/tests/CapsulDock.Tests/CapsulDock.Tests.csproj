@@ -9,6 +9,7 @@
   </PropertyGroup>
 
   <ItemGroup>
+    <ProjectReference Include="../../../src/Capsule.Monitor/Capsule.Monitor.csproj" />
     <Compile Include="..\..\src\CapsulDock\Services\SettingsFile.cs" Link="SettingsFile.cs" />
     <Compile Include="..\..\src\CapsulDock\Capsul\Services\CalendarWrite.cs" Link="CalendarWrite.cs" />
     <Compile Include="..\..\src\CapsulDock\Capsul\Services\SleepPhrases.cs" Link="SleepPhrases.cs" />
