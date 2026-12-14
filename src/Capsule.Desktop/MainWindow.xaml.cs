@@ -46,6 +46,7 @@ public partial class MainWindow : Window
     private readonly WindowsSystemMonitor _systemMonitor = new();
     private readonly DispatcherTimer _monitorTimer = new() { Interval = TimeSpan.FromSeconds(3) };
     private bool _monitorCaptureInProgress;
+    private bool _closed;
     private readonly WindowsSpeechInputService _speechInput = new();
     private string _activeSpeechCulture = "ru-RU";
     private GeminiLiveVoiceBridge? _liveVoice;
@@ -120,7 +121,7 @@ public partial class MainWindow : Window
             }
         }
         await RefreshSystemStatsAsync();
-        _monitorTimer.Start();
+        if (IsLoaded && !_closed) _monitorTimer.Start();
     }
 
     private async void SettingsButton_Click(object sender, RoutedEventArgs e)
@@ -795,6 +796,8 @@ public partial class MainWindow : Window
 
     private void MainWindow_Closed(object? sender, EventArgs e)
     {
+        _closed = true;
+        _monitorTimer.Tick -= MonitorTimer_Tick;
         _monitorTimer.Stop();
         _speechInput.TextRecognized -= SpeechInput_TextRecognized;
         _speechInput.StatusChanged -= SpeechInput_StatusChanged;
