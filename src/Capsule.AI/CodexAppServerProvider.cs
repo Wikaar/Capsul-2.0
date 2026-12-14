@@ -190,8 +190,11 @@ public sealed class CodexAppServerProvider : IChatProvider, IAsyncDisposable
         var id = Interlocked.Increment(ref _nextId);
         var tcs = new TaskCompletionSource<JsonObject>(TaskCreationOptions.RunContinuationsAsynchronously);
         _pending[id] = tcs;
-        await WriteMessageAsync(new { method, id, @params = parameters }, cancellationToken);
-        try { return await tcs.Task.WaitAsync(TimeSpan.FromSeconds(45), cancellationToken); }
+        try
+        {
+            await WriteMessageAsync(new { method, id, @params = parameters }, cancellationToken);
+            return await tcs.Task.WaitAsync(TimeSpan.FromSeconds(45), cancellationToken);
+        }
         finally { _pending.TryRemove(id, out _); }
     }
 
