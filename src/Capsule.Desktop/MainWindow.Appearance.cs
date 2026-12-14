@@ -91,7 +91,10 @@ public partial class MainWindow
         Label(CloseButton, _isRussian ? "Закрыть" : "Close");
         Label(ModeButton, _compact == true ? (_isRussian ? "Развернуть" : "Expand") :
             (_isRussian ? "Компактный режим" : "Compact mode"));
-        Label(MoreButton, _isRussian ? "Голос, язык и подключение" : "Voice, language and sign-in");
+        Label(MoreButton, _isRussian ? "Карточки, голос и настройки" : "Cards, voice and settings");
+        TodayButton.Content = _isRussian ? "Сегодня" : "Today";
+        WeatherButton.Content = _isRussian ? "Погода" : "Weather";
+        MusicButton.Content = _isRussian ? "Музыка" : "Music";
         Label(SendButton, _isRussian ? "Отправить" : "Send");
         PromptHint.Text = _isRussian ? "Спросить Capsul…" : "Ask Capsul…";
         AutomationProperties.SetName(MessageInput, PromptHint.Text);

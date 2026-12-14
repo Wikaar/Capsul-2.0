@@ -545,7 +545,8 @@ public partial class App : Application
             if (_assistant is null)
             {
                 var window = new Capsule.Desktop.MainWindow(new Capsule.Monitor.SharedSystemMonitor(
-                    ReadHostStats, Capsule.Monitor.SharedSystemMonitor.ReadNvidiaAsync), new DesktopSettingsStore(), Log.DesktopError);
+                    ReadHostStats, Capsule.Monitor.SharedSystemMonitor.ReadNvidiaAsync), new DesktopSettingsStore(), Log.DesktopError)
+                { ReadCard = ReadDesktopCard };
                 window.ResponseReady += russian =>
                 {
                     if (!WikarIsland.App.Started) return;
