@@ -19,18 +19,21 @@ public sealed class WindowsApplicationControl
         if (value.Length > 512) throw new ArgumentOutOfRangeException(nameof(target));
 
         var resolved = ResolveStartMenuShortcut(value) ?? value;
-        var process = Process.Start(new ProcessStartInfo
+        using var process = Process.Start(new ProcessStartInfo
         {
             FileName = resolved,
             UseShellExecute = true
         });
         _lastOpenedTarget = value;
+        int? processId = null;
+        try { processId = process?.Id; }
+        catch (InvalidOperationException) { }
         return Task.FromResult(JsonSerializer.Serialize(new
         {
             status = process is null ? "requested" : "started",
             target = value,
             resolvedTarget = resolved,
-            processId = process?.Id
+            processId
         }));
     }
 
@@ -44,13 +47,20 @@ public sealed class WindowsApplicationControl
         if (IsRecentReference(query) && !string.IsNullOrWhiteSpace(_lastOpenedTarget))
             query = Path.GetFileNameWithoutExtension(_lastOpenedTarget);
 
+        // An empty name (for example ".exe" or "C:\") would match every window and close all of them.
+        if (string.IsNullOrWhiteSpace(query))
+            return Task.FromResult(JsonSerializer.Serialize(new { status = "invalid_name", query, matches = Array.Empty<object>() }));
+
         var processNames = ResolveProcessNames(query);
         var matches = new List<object>();
+        var ownProcessId = Environment.ProcessId;
         foreach (var process in Process.GetProcesses())
         {
             cancellationToken.ThrowIfCancellationRequested();
             try
             {
+                // Never close Capsule itself, even when the query matches its name or window title.
+                if (process.Id == ownProcessId) continue;
                 var processName = process.ProcessName;
                 var windowTitle = process.MainWindowTitle;
                 var matched = processNames.Any(name =>

@@ -6,7 +6,7 @@
 - Local-first operation with optional hosted provider adapters.
 - Provider-neutral chat and speech contracts.
 - Async operations, bounded timeouts, diagnostics and recoverable failures.
-- API credentials are supplied through process environment variables and are not written to the settings JSON. OS-backed credential storage is a future improvement.
+- Chat-provider API keys are supplied through process environment variables and are not written to the settings JSON. The Fish Audio key saved in Settings is encrypted with Windows DPAPI for the current Windows user (`WindowsSecretProtector`). Codex and Gemini CLI keep their own sign-in; Capsule never reads their tokens.
 
 ## Modules
 
@@ -14,13 +14,13 @@
 |---|---|
 | Desktop | WPF shell, composition root, chat UI, tool approval prompts and audio playback |
 | Core | Chat, state, speech and tool-call contracts |
-| AI | OpenAI-compatible provider, provider registry and function-call serialization |
-| Voice | Fish Audio TTS, NAudio/WASAPI microphone capture, local Vosk recognition and wake-word activation |
+| AI | OpenAI-compatible provider, Codex App Server bridge, Gemini CLI provider, provider registry and function-call serialization |
+| Voice | Fish Audio TTS, NAudio/WASAPI microphone capture, local Vosk recognition, wake-word activation and an experimental Gemini Live voice bridge (not wired into the UI) |
 | Neural | Neural Core animation and assistant-state visualization |
 | Memory | Local JSON conversation persistence, including tool-call history |
 | Agents | Agent tool registry and execution contracts |
 | Monitor | Windows CPU/physical RAM telemetry and optional NVIDIA GPU/VRAM/temperature telemetry |
-| Infrastructure | Local application data paths |
+| Infrastructure | Local application data paths and Windows DPAPI secret protection |
 
 ## Dependency direction
 - Desktop composes all modules.
