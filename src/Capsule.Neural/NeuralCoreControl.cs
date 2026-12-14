@@ -19,6 +19,10 @@ public sealed class NeuralCoreControl : FrameworkElement, IDisposable
     private readonly DateTime _started = DateTime.UtcNow;
     private bool _subscribed;
     private bool _disposed;
+    private readonly Point[] _projected = new Point[ParticleCount];
+    private readonly double[] _depths = new double[ParticleCount];
+    private long _lastFrame;
+    public bool Compact { get; init; }
     private double _audio;
     private double _bass;
     private double _mid;
@@ -75,6 +79,7 @@ public sealed class NeuralCoreControl : FrameworkElement, IDisposable
             return;
         }
         _state = state;
+        InvalidateVisual();
     }
 
     private void BuildParticles()
@@ -133,7 +138,11 @@ public sealed class NeuralCoreControl : FrameworkElement, IDisposable
 
     private void OnRendering(object? sender, EventArgs e)
     {
-        if (_disposed || !IsVisible) return;
+        if (_disposed || !IsVisible || !SystemParameters.ClientAreaAnimation) return;
+        long now = Environment.TickCount64;
+        if (now - _lastFrame < (Compact ? 90 : 30)) return;
+        _lastFrame = now;
+        if (Window.GetWindow(this)?.WindowState == WindowState.Minimized) return;
         InvalidateVisual();
     }
 
@@ -159,10 +168,32 @@ public sealed class NeuralCoreControl : FrameworkElement, IDisposable
         double cx = w * 0.5, cy = h * 0.48;
         _rotation = t * (_state == Capsule.Core.AssistantState.Thinking ? 0.31 : 0.12);
 
-        var cyan = Color.FromRgb(54, 203, 255);
+        var cyan = _state switch
+        {
+            Capsule.Core.AssistantState.Listening => Color.FromRgb(37, 235, 179),
+            Capsule.Core.AssistantState.Thinking => Color.FromRgb(173, 131, 255),
+            Capsule.Core.AssistantState.Speaking => Color.FromRgb(28, 163, 255),
+            Capsule.Core.AssistantState.Approval => Color.FromRgb(255, 178, 67),
+            Capsule.Core.AssistantState.Error => Color.FromRgb(255, 96, 116),
+            _ => Color.FromRgb(0, 229, 255)
+        };
+        if (Compact)
+        {
+            double r = Math.Min(w, h) * .44;
+            var glow = new RadialGradientBrush(new GradientStopCollection
+            {
+                new(Color.FromRgb(16, 29, 75), 0), new(Color.FromRgb(29, 82, 133), .49),
+                new(cyan, .73), new(Colors.Transparent, 1)
+            });
+            dc.DrawEllipse(glow, null, new Point(cx, cy), r, r);
+            var rim = new LinearGradientBrush(Colors.White, cyan, t * 70);
+            dc.DrawEllipse(null, new Pen(rim, 1.4), new Point(cx, cy), r * .77, r * .77);
+            dc.DrawEllipse(Brushes.White, null, new Point(cx + .77*r*Math.Cos(t), cy + .77*r*Math.Sin(t)), 1.6, 1.6);
+            return;
+        }
         var ice = Color.FromRgb(155, 238, 255);
         var blue = Color.FromRgb(28, 102, 255);
-        var amber = Color.FromRgb(255, 164, 73);
+        var amber = Color.FromRgb(174, 145, 255);
 
         // Soft atmospheric halo and the luminous central nucleus.
         double haloAlpha = 0.035 + _stateEnergy * 0.055 + speech * 0.035;
@@ -185,8 +216,8 @@ public sealed class NeuralCoreControl : FrameworkElement, IDisposable
         dc.DrawEllipse(new SolidColorBrush(Color.FromArgb(230, 160, 238, 255)), null,
             new Point(cx, cy), coreR * 0.34, coreR * 0.34);
 
-        var projected = new Point[ParticleCount];
-        var depths = new double[ParticleCount];
+        var projected = _projected;
+        var depths = _depths;
         double cosY = Math.Cos(_rotation), sinY = Math.Sin(_rotation);
         double cosX = Math.Cos(0.23 + Math.Sin(t * 0.17) * 0.08);
         double sinX = Math.Sin(0.23 + Math.Sin(t * 0.17) * 0.08);
@@ -229,7 +260,7 @@ public sealed class NeuralCoreControl : FrameworkElement, IDisposable
             dc.DrawLine(pen, a, b);
         }
 
-        // Particles: front points glow brighter; a small amber population suggests active data paths.
+        // Particles: front points glow brighter; a lavender accent suggests active data paths.
         for (int i = 0; i < ParticleCount; i++)
         {
             double depth = depths[i];

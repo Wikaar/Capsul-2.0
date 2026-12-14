@@ -534,7 +534,11 @@ public partial class App : Application
         };
     }
 
-    private static void ShowAssistant()
+    internal static readonly Capsule.Core.AssistantStateService AssistantState = new();
+
+    private static void ShowAssistant() => OpenAssistant(false);
+
+    internal static void OpenAssistant(bool compact)
     {
         try
         {
@@ -555,12 +559,20 @@ public partial class App : Application
                         Click = ShowAssistant
                     });
                 };
-                window.Closed += (_, _) => _assistant = null;
+                window.VisualStateChanged += AssistantState.Set;
+                window.Closed += (_, _) =>
+                {
+                    window.VisualStateChanged -= AssistantState.Set;
+                    AssistantState.Set(Capsule.Core.AssistantState.Standby);
+                    _assistant = null;
+                };
                 _assistant = window;
+                if (compact) window.ShowMode(true);
                 window.Show();
             }
             if (_assistant.WindowState == WindowState.Minimized)
                 _assistant.WindowState = WindowState.Normal;
+            _assistant.ShowMode(compact);
             _assistant.Activate();
         }
         catch (Exception ex)

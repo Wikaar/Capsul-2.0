@@ -15,6 +15,7 @@ public partial class MainWindow
     private bool? _compact;
     private Size _expanded = new(1160, 700);
     private AssistantState _visualState;
+    public event Action<AssistantState>? VisualStateChanged;
 
     [DllImport("dwmapi.dll")]
     private static extern int DwmSetWindowAttribute(IntPtr hwnd, int attribute, ref int value, int size);
@@ -102,6 +103,7 @@ public partial class MainWindow
     {
         _visualState = state;
         NeuralCore.SetState(state);
+        VisualStateChanged?.Invoke(state);
         StandbyLabel.Text = state switch
         {
             AssistantState.Listening => _isRussian ? "Слушаю" : "Listening",

@@ -176,6 +176,26 @@ public sealed class DockWindow : Window
             AddIcon(icon, _items);
         }
 
+        var orb = new Capsule.Neural.NeuralCoreControl { Compact = true };
+        var assistant = new DockIcon(null, Base)
+        {
+            ToolTip = "Capsul · Диалог  /  Shift + клик · Компактный режим",
+            ContextMenu = new ContextMenu()
+        };
+        assistant.SetPicture(orb);
+        void UpdateOrb(object? sender, Capsule.Core.AssistantState state) => orb.SetState(state);
+        orb.Loaded += (_, _) =>
+        {
+            orb.SetState(App.AssistantState.Current);
+            App.AssistantState.Changed += UpdateOrb;
+        };
+        orb.Unloaded += (_, _) => App.AssistantState.Changed -= UpdateOrb;
+        assistant.Click += (_, _) => App.OpenAssistant(Keyboard.Modifiers.HasFlag(ModifierKeys.Shift));
+        var voice = new MenuItem { Header = "Компактный режим" };
+        voice.Click += (_, _) => App.OpenAssistant(true);
+        assistant.ContextMenu.Items.Add(voice);
+        AddIcon(assistant, _items);
+
         // глаза Капсулы — по центру дока, между закреплёнными программами и виджетами
         _items.Children.Add(SeparatorLine());
         _eyesTile = new DockEyes(Base) { Margin = new Thickness(Base * 0.06, 0, Base * 0.06, DotArea) };
