@@ -123,7 +123,6 @@
       <Button x:Name="TodayButton" Click="ShowCard"/>
       <Button x:Name="WeatherButton" Click="ShowCard"/>
       <Button x:Name="MusicButton" Click="ShowCard"/>
-      <Button x:Name="GeminiButton" Content="Gemini Live" Click="GeminiButton_Click"/>
       <Button x:Name="LiveButton" Click="LiveButton_Click"/>
       <Button x:Name="LanguageButton" Click="LanguageButton_Click"/>
       <Button x:Name="SpeakButton" Click="SpeakButton_Click"/>

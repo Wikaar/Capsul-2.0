@@ -30,8 +30,7 @@ Fish Audio настраивается в **Настройки → Fish Audio**: 
 - In-app provider settings persisted locally, including bilingual UI, agent-tool controls and DPAPI-protected Fish Audio credentials.
 - Provider registry and assistant orchestration contracts.
 - OpenAI-compatible function calling with a constrained local tool allow-list.
-- Windows app launch and graceful visible-window close tools, available to OpenAI-compatible/Codex and Gemini Live tool calling.
-- Gemini Live function calling for local tools; system inspection retains an approval prompt.
+- Windows app launch and graceful visible-window close tools, available to OpenAI-compatible/Codex tool calling; system inspection retains an approval prompt.
 - Live Windows CPU and physical RAM telemetry in the Neural Core footer.
 - Offline microphone dictation through the local Vosk model, with a manual RU / EN model switch.
 - Local grammar-based wake phrase listening with a configurable phrase, 12-second command capture window and manual start/stop.
@@ -75,7 +74,7 @@ $env:FISH_AUDIO_SPEED = '1.0'        # 0.5–2.0
 After an assistant reply, press **VOICE** to synthesize and play it; press **STOP** to stop playback. The settings file contains only the DPAPI-protected key. The endpoint currently uses non-streaming MP3 synthesis.
 
 ## Голосовые режимы
-В меню «+» выберите диктовку или в разделе «Ещё» выберите Codex Live или Gemini Live. Назовите помощника в течение 20 секунд. Для Gemini Live дополнительно требуется согласие на передачу звука. Диктовка добавляет текст в поле ввода. Codex Live использует Codex и Fish Audio. Активный сеанс Live допускает диалог до остановки.
+В меню «+» выберите диктовку или в разделе «Ещё» выберите Codex Live. Назовите помощника в течение 20 секунд. Диктовка добавляет текст в поле ввода. Codex Live использует Codex и Fish Audio. Активный сеанс Live допускает диалог до остановки.
 
 ## Codex browser sign-in
 Capsule integrates the official Codex App Server over its local stdio JSON-RPC transport. Press **CONNECT CODEX** to launch the official ChatGPT OAuth browser flow. Codex owns the callback, token refresh and credential storage; Capsule does not read, export or persist OAuth tokens. Once connected, Codex becomes the primary brain and the selection is remembered in Capsule settings. The Codex CLI must be installed and available on PATH. The current integration runs Codex with read-only sandbox permissions and no automatic approval of write actions. Codex App Server is currently documented as an experimental CLI interface, so protocol compatibility may require updates as the CLI evolves. Codex keeps its own thread during the current Capsule process; Capsule conversation history is also persisted locally.

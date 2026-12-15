@@ -50,7 +50,6 @@ public partial class MainWindow : Window
     private bool _closed;
     private readonly WindowsSpeechInputService _speechInput = new();
     private string _activeSpeechCulture = "ru-RU";
-    private GeminiLiveVoiceBridge? _liveVoice;
     private bool _isRussian = true;
 
     private readonly IDesktopSettingsStore _settingsStore;
@@ -106,7 +105,7 @@ public partial class MainWindow : Window
             if (_closed) return;
             _history.Clear();
             _history.AddRange(saved.TakeLast(40));
-            foreach (var item in _history)
+            foreach (var item in _history.Where(x => x.Role is "user" or "assistant" && !string.IsNullOrWhiteSpace(x.Content)))
                 AddMessage(item.Role == "user" ? "YOU" : "CAPSULE", item.Content, item.Role == "user");
             _lastAssistantResponse = _history.LastOrDefault(x => x.Role == "assistant")?.Content;
         }
@@ -181,7 +180,9 @@ public partial class MainWindow : Window
         ConnectCodexButton.IsEnabled = false;
         IChatProvider previous = _provider;
         var codex = previous as CodexAppServerProvider ?? new CodexAppServerProvider();
-        codex.StatusChanged += status => Dispatcher.InvokeAsync(() => StatusText.Text = status);
+        // Re-subscribing on every click used to stack duplicate handlers on the same provider.
+        codex.StatusChanged -= CodexStatusChanged;
+        codex.StatusChanged += CodexStatusChanged;
         try
         {
             await codex.LoginAsync();
@@ -212,6 +213,9 @@ public partial class MainWindow : Window
         }
         finally { ConnectCodexButton.IsEnabled = true; }
     }
+
+    private void CodexStatusChanged(string status) =>
+        Dispatcher.InvokeAsync(() => StatusText.Text = status);
 
     public event Action<bool>? ResponseReady;
     private CancellationTokenSource? _pendingRequest;
@@ -248,25 +252,25 @@ public partial class MainWindow : Window
         }
     }
 
-    private async void SendButton_Click(object sender, RoutedEventArgs e) => await SendAsync();
+    private async void SendButton_Click(object sender, RoutedEventArgs e) => await SendFromInputAsync();
+
+    // In Codex LIVE a typed message goes through the live turn, so the answer is spoken and the
+    // microphone is turned back on; a plain send stopped the microphone while LIVE stayed on.
+    private Task SendFromInputAsync() => _codexLiveMode ? ProcessCodexLiveTurnAsync() : SendAsync();
 
     private async void MessageInput_PreviewKeyDown(object sender, KeyEventArgs e)
     {
         var key = e.Key == Key.System ? e.SystemKey : e.Key;
         if (key != Key.Enter || (Keyboard.Modifiers & ModifierKeys.Shift) != 0) return;
         e.Handled = true;
-        await SendAsync();
+        await SendFromInputAsync();
     }
 
-    private async Task SendAsync()
+    /// <summary>Sends the input box text. Returns true when the provider produced a new final answer.</summary>
+    private async Task<bool> SendAsync()
     {
         var prompt = MessageInput.Text.Trim();
-        if (prompt.Length == 0 || !SendButton.IsEnabled) return;
-        if (_liveVoice?.IsRunning == true)
-        {
-            AddMessage("SYSTEM", "Stop LIVE before sending a separate text request.", false, true);
-            return;
-        }
+        if (prompt.Length == 0 || !SendButton.IsEnabled) return false;
         SetBusy(true, AssistantState.Thinking, "THINKING");
         try
         {
@@ -275,7 +279,7 @@ public partial class MainWindow : Window
                 await StopLocalAudioAsync();
                 MicButton.Content = _isRussian ? "Диктовка" : "Dictate";
             }
-            if (_closed) return;
+            if (_closed) return false;
             MessageInput.Clear();
             AddMessage("YOU", prompt, true);
             _history.Add(new ChatMessage("user", prompt, DateTimeOffset.UtcNow));
@@ -283,15 +287,15 @@ public partial class MainWindow : Window
             ChatResponse? response = null;
             for (var round = 0; round < 4; round++)
             {
-                if (_closed) return;
-                response = await RequestCompletionAsync(new ChatRequest(_history.TakeLast(40).ToArray(),
+                if (_closed) return false;
+                response = await RequestCompletionAsync(new ChatRequest(BuildContextWindow(_history, 40),
                     "You are Capsule, a poised digital butler with calm, concise, quietly confident warmth and restrained dry wit, inspired by a polished cinematic AI assistant. Never copy famous character lines. Reply in the user's language, adapt naturally between Russian and English, address the user respectfully, anticipate useful next steps without being overbearing, and use local tools when asked. Never claim an action ran unless its result is returned.",
                     _settings.EnableAgentTools ? LocalAgentTools : null));
 
                 if (response is null)
                 {
                     if (!_closed) SetBusy(false, AssistantState.Standby, _isRussian ? "ОТМЕНЕНО" : "CANCELLED");
-                    return;
+                    return false;
                 }
                 if (response.ToolCalls is not { Count: > 0 })
                     break;
@@ -322,13 +326,26 @@ public partial class MainWindow : Window
                 try { ResponseReady?.Invoke(_isRussian); }
                 catch (Exception notificationError) { _logError(notificationError); }
             }
+            return true;
         }
         catch (Exception ex)
         {
             _logError(ex);
             AddMessage("SYSTEM ERROR", ex.Message, false, true);
             SetBusy(false, AssistantState.Error, "PROVIDER ERROR");
+            return false;
         }
+    }
+
+    /// <summary>
+    /// Takes the last <paramref name="maxMessages"/> messages without starting in the middle of a tool exchange:
+    /// OpenAI-compatible APIs reject a "tool" message whose assistant tool_calls message was cut off.
+    /// </summary>
+    internal static ChatMessage[] BuildContextWindow(IReadOnlyList<ChatMessage> history, int maxMessages)
+    {
+        var start = Math.Max(0, history.Count - maxMessages);
+        while (start < history.Count && history[start].Role == "tool") start++;
+        return history.Skip(start).ToArray();
     }
 
 
@@ -448,124 +465,6 @@ public partial class MainWindow : Window
         }
     }
 
-    private async Task HandleLiveToolCallAsync(GeminiLiveVoiceBridge bridge, GeminiLiveToolCall call)
-    {
-        var allowed = !_closed && _settings.EnableAgentTools && call.Name is "get_local_time" or "get_system_status" or "get_app_info" or "open_application" or "close_application";
-        var previousState = _visualState;
-        if (allowed) SetVisualState(AssistantState.Approval);
-        var approval = !allowed ? MessageBoxResult.No :
-            MessageBox.Show(this,
-                $"Gemini wants to run the local tool '{call.Name}'.\n\nArguments: {call.ArgumentsJson}\n\nAllow this action?",
-                "Capsule — Tool permission", MessageBoxButton.YesNo, MessageBoxImage.Question);
-
-        object result;
-        if (allowed) SetVisualState(previousState);
-        if (!allowed || approval != MessageBoxResult.Yes)
-        {
-            result = new { status = "denied", reason = "The user did not approve this tool or it is not allow-listed." };
-            AddMessage("AGENT", $"Tool denied: {call.Name}", false, true);
-        }
-        else
-        {
-            try
-            {
-                var json = await _agentTools.ExecuteAsync(call.Name, call.ArgumentsJson);
-                using var document = JsonDocument.Parse(json);
-                result = document.RootElement.Clone();
-                AddMessage("AGENT", $"Approved and executed: {call.Name}", false);
-            }
-            catch (Exception ex)
-            {
-                _logError(ex);
-                result = new { error = ex.Message };
-                AddMessage("AGENT ERROR", ex.Message, false, true);
-            }
-        }
-
-        try { await bridge.SendToolResponseAsync(call, result); }
-        catch (Exception ex) { _logError(ex); AddMessage("AGENT ERROR", $"Could not return tool result: {ex.Message}", false, true); }
-    }
-
-
-    private CancellationTokenSource? _connecting;
-
-    private async Task StopGeminiAsync()
-    {
-        _connecting?.Cancel();
-        var bridge = _liveVoice;
-        _liveVoice = null;
-        GeminiButton.Content = "Gemini Live";
-        LiveButton.IsEnabled = MicButton.IsEnabled = true;
-        if (bridge is null) return;
-        try { await bridge.DisposeAsync(); }
-        catch (Exception ex) { _logError(ex); StatusText.Text = "GEMINI LIVE · AUDIO CLEANUP FAILED"; }
-        finally { ReleaseVoice(); }
-    }
-
-    private async void GeminiButton_Click(object sender, RoutedEventArgs e)
-    {
-        if (_liveVoice is not null)
-        {
-            await StopGeminiAsync();
-            return;
-        }
-        var key = Environment.GetEnvironmentVariable("GEMINI_API_KEY");
-        var model = Environment.GetEnvironmentVariable("GEMINI_LIVE_MODEL");
-        if (string.IsNullOrWhiteSpace(key) || string.IsNullOrWhiteSpace(model))
-        {
-            AddMessage("Gemini Live", "Set GEMINI_API_KEY and GEMINI_LIVE_MODEL before starting Capsule.", false, true);
-            return;
-        }
-        if (_codexLiveMode || _speechInput.IsListening)
-        {
-            AddMessage("Gemini Live", "Stop local speech recognition first.", false, true);
-            return;
-        }
-        if (MessageBox.Show(this, _isRussian
-            ? "Передавать звук микрофона в Google Gemini Live до остановки сеанса?"
-            : "Stream microphone audio to Google Gemini Live until the session stops?",
-            "Gemini Live", MessageBoxButton.YesNo, MessageBoxImage.Question, MessageBoxResult.No) != MessageBoxResult.Yes) return;
-
-        if (!await AcquireVoiceAsync()) return;
-        using var timeout = new CancellationTokenSource(TimeSpan.FromSeconds(30));
-        _connecting = timeout;
-        GeminiButton.IsEnabled = LiveButton.IsEnabled = MicButton.IsEnabled = false;
-        try
-        {
-            var bridge = _liveVoice = new GeminiLiveVoiceBridge();
-            void Post(Action action) => Dispatcher.InvokeAsync(() =>
-            {
-                if (!_closed && bridge == _liveVoice) action();
-            });
-            bridge.StatusChanged += status => Post(() =>
-            {
-                StatusText.Text = status;
-                if (status.EndsWith("CONNECTION CLOSED", StringComparison.Ordinal)) _ = StopGeminiAsync();
-            });
-            bridge.ErrorReceived += error => Post(() =>
-            {
-                StatusText.Text = "GEMINI LIVE · SESSION ERROR";
-                _ = StopGeminiAsync();
-            });
-            bridge.InputTranscriptReceived += t => Post(() => AddMessage("YOU", t, true));
-            bridge.OutputTranscriptReceived += t => Post(() => AddMessage("Gemini", t, false));
-            bridge.ToolCallReceived += call => Post(() => _ = HandleLiveToolCallAsync(bridge, call));
-            await bridge.StartAsync(key, model, enableTools: _settings.EnableAgentTools, cancellationToken: timeout.Token);
-            if (bridge == _liveVoice) GeminiButton.Content = "STOP Gemini";
-        }
-        catch (Exception ex)
-        {
-            _logError(ex);
-            await StopGeminiAsync();
-            if (!_closed) StatusText.Text = ex is MicrophoneBusyException ? ex.Message : "GEMINI LIVE · CONNECTION OR AUDIO ERROR";
-        }
-        finally
-        {
-            _connecting = null;
-            GeminiButton.IsEnabled = true;
-        }
-    }
-
     private async Task StopLocalAudioAsync()
     {
         await _speechInput.StopAsync();
@@ -641,11 +540,6 @@ public partial class MainWindow : Window
 
     private async void MicButton_Click(object sender, RoutedEventArgs e)
     {
-        if (_liveVoice?.IsRunning == true)
-        {
-            AddMessage("MICROPHONE", "Stop LIVE before switching to offline dictation.", false, true);
-            return;
-        }
         try
         {
             if (_speechInput.IsListening)
@@ -713,20 +607,24 @@ public partial class MainWindow : Window
     {
         try
         {
-            var previousResponse = _lastAssistantResponse;
-            await SendAsync();
-            if (!_codexLiveMode) return;
-            if (string.IsNullOrWhiteSpace(_lastAssistantResponse) ||
-                string.Equals(previousResponse, _lastAssistantResponse, StringComparison.Ordinal))
+            var answered = await SendAsync();
+            if (!_codexLiveMode || _closed) return;
+            // Speak only a new answer, but return to listening in every case: after a provider error the
+            // microphone used to stay off while the button still showed STOP LIVE.
+            if (answered && !string.IsNullOrWhiteSpace(_lastAssistantResponse))
             {
-                _codexLiveMode = false;
-                LiveButton.Content = "Codex Live";
-                await StopLocalAudioAsync();
-                return;
+                try { await PlayFishAudioAsync(_lastAssistantResponse, waitForPlayback: true); }
+                catch (Exception ex)
+                {
+                    // A speech failure must not end the conversation: show it and keep listening.
+                    _logError(ex);
+                    StopPlayback();
+                    AddMessage("VOICE ERROR", ex.Message, false, true);
+                }
             }
-            await PlayFishAudioAsync(_lastAssistantResponse, waitForPlayback: true);
-            if (!_codexLiveMode) return;
-            await _speechInput.StartAsync(GetAvailableSpeechCulture(), _windowLifetime.Token);
+            if (!_codexLiveMode || _closed) return;
+            if (!_speechInput.IsListening)
+                await _speechInput.StartAsync(GetAvailableSpeechCulture(), _windowLifetime.Token);
             SetVisualState(AssistantState.Listening);
         }
         catch (Exception ex)
@@ -915,10 +813,9 @@ public partial class MainWindow : Window
         _speechInput.TextRecognized -= SpeechInput_TextRecognized;
         _speechInput.StatusChanged -= SpeechInput_StatusChanged;
         _speechInput.Dispose();
-        if (_liveVoice == null) ReleaseVoice();
+        ReleaseVoice();
         (_provider as IDisposable)?.Dispose();
         if (_provider is CodexAppServerProvider codex) _ = codex.DisposeAsync();
-        _ = StopGeminiAsync();
         try { _audioOutput?.Stop(); } catch { }
         DisposeAudio();
     }

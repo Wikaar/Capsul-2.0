@@ -1,7 +1,6 @@
 name: Capsul Windows
 on:
   push:
-    tags: [v2.0.5-rc.1]
     branches: [main]
   pull_request:
     branches: [main]
@@ -45,36 +44,3 @@ jobs:
           name: Capsul-2.0-win-x64
           path: artifacts
           if-no-files-found: error
-  publish-rc:
-    if: github.event_name == 'push' && github.ref == 'refs/tags/v2.0.5-rc.1' && github.repository == 'Wikaar/Capsul-2.0'
-    needs: verify
-    runs-on: ubuntu-latest
-    permissions:
-      contents: write
-      actions: read
-    steps:
-      - name: Verify and publish tested Windows archive
-        env:
-          GH_TOKEN: ${{ github.token }}
-          GH_REPO: ${{ github.repository }}
-        run: |
-          set -euo pipefail
-          archive=Capsul-2.0-2.0.5-rc.1-win-x64.zip
-          api="repos/$GH_REPO/actions/runs/$GITHUB_RUN_ID/artifacts"
-          gh api "$api" --jq '.artifacts[] | select(.name=="Capsul-2.0-win-x64")' > asset.json
-          id=$(jq -er .id asset.json)
-          digest=$(jq -er .digest asset.json)
-          gh api "repos/$GH_REPO/actions/artifacts/$id/zip" > "$archive"
-          echo "${digest#sha256:}  $archive" > "$archive.sha256"
-          sha256sum --check "$archive.sha256"
-          unzip -tq "$archive"
-          unzip -Z1 "$archive" > files.txt
-          for file in CapsulDock.exe Capsule.dll sensors/CapsulSensors.exe CapsulDock.PluginApi.dll Assets/brain.mp4; do
-            grep -Fx "$file" files.txt
-          done
-          cat > notes.md <<'NOTES'
-          Предварительный выпуск Capsul 2.0 для Windows x64. Распакуйте весь ZIP в отдельную папку, запустите CapsulDock.exe и выберите «Neural Core · AI и голос» в трее.
-
-          Общий мониторинг, координация микрофона, отмена запросов и уведомления о готовности ответа. Сохраните резервную копию настроек перед первым запуском. Внешние AI-сервисы требуют настройки. Работа с реальными аудиоустройствами, несколькими мониторами и сторонними плагинами требует ручной проверки. История диалогов пока разделена.
-          NOTES
-          gh release create "$GITHUB_REF_NAME" "$archive" "$archive.sha256" --verify-tag --prerelease --latest=false --title 'Capsul 2.0.5 RC 1 · Windows x64' --notes-file notes.md

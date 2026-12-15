@@ -21,7 +21,7 @@
 - `open_application` opens a Start Menu shortcut, file path, or URL using the Windows shell.
 - `close_application` requests graceful closure of matching visible application windows; it does not force-kill processes.
 - Start Menu shortcut lookup supports natural app names. Browser aliases include common Windows browsers. Conversational references such as "close it" / "закрой это" resolve to the most recently opened target.
-- Both OpenAI-compatible/Codex tool calling and Gemini Live can request these tools. Local agent tools must be enabled in Settings.
+- OpenAI-compatible/Codex tool calling can request these tools. Local agent tools must be enabled in Settings.
 - Desktop asks for permission before executing each local tool call, including opening or closing applications.
 
 ## Runtime validation still required
@@ -33,7 +33,7 @@ CI verifies compilation, smoke tests, standalone publishing and artifact upload.
 - Wake phrase recognition uses the selected local Vosk model's partial and final transcripts; it is not a dedicated acoustic wake-word model. Recognition quality depends on the model, microphone and pronunciation.
 - Wake phrase and command recognition use the primary culture in wake mode. After wake, commands are dictated with the same recognizer culture. Use the RU / EN button to select the local Vosk model before starting wake mode.
 - The offline dictation service loads one local Vosk model per session. It does not perform automatic language identification or guarantee Russian-English code-switching in one utterance.
-- Gemini Live is cloud-based and requires a Google API key and internet access. Offline dictation and wake phrase recognition do not require a cloud connection.
+- Offline dictation and wake phrase recognition do not require a cloud connection.
 - PC control currently covers launching targets and graceful closure of visible windows. It does not automate arbitrary mouse/keyboard sequences or elevated system changes.
 
 ## Home-PC acceptance checklist
@@ -47,4 +47,4 @@ CI verifies compilation, smoke tests, standalone publishing and artifact upload.
 7. Test **LIVE** with Fish Audio configured; verify a concise butler-style reply is spoken, the Neural Core pulses with the audio, and local Vosk listening resumes.
 
 ## Переключение микрофона
-Встроенные режимы Dock Voice, диктофон с микрофоном, Desktop Vosk и Gemini Live занимают микрофон по очереди. Если видите «Микрофон занят», остановите указанный режим и повторите запуск. Для Dock Voice отключите голосового помощника в настройках Капсулы. Отключение звука без остановки сохраняет устройство за текущим режимом. Запись только звука компьютера доступна независимо.
+Встроенные режимы Dock Voice, диктофон с микрофоном и Desktop Vosk занимают микрофон по очереди. Если видите «Микрофон занят», остановите указанный режим и повторите запуск. Для Dock Voice отключите голосового помощника в настройках Капсулы. Отключение звука без остановки сохраняет устройство за текущим режимом. Запись только звука компьютера доступна независимо.

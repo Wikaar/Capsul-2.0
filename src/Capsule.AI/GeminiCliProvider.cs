@@ -74,10 +74,22 @@ public sealed class GeminiCliProvider : IChatProvider, IDisposable
     public async Task<ChatResponse> CompleteAsync(ChatRequest request, CancellationToken cancellationToken = default)
     {
         ThrowIfDisposed();
-        var prompt = string.IsNullOrWhiteSpace(_currentSessionId)
-            ? BuildConversationPrompt(request)
-            : BuildLatestUserPrompt(request);
-        var result = await SendMessageAsync(prompt, _options.DefaultTier, cancellationToken: cancellationToken).ConfigureAwait(false);
+        if (!string.IsNullOrWhiteSpace(_currentSessionId))
+        {
+            try
+            {
+                var resumed = await SendMessageAsync(BuildLatestUserPrompt(request), _options.DefaultTier, cancellationToken: cancellationToken).ConfigureAwait(false);
+                return new ChatResponse(resumed.Text, Name, resumed.ModelId);
+            }
+            catch (InvalidOperationException) when (!cancellationToken.IsCancellationRequested)
+            {
+                // The saved CLI session can disappear (cleared history, another machine, CLI update).
+                // Without this fallback every later request would fail on the same stale --resume.
+                ResetSession();
+            }
+        }
+
+        var result = await SendMessageAsync(BuildConversationPrompt(request), _options.DefaultTier, cancellationToken: cancellationToken).ConfigureAwait(false);
         return new ChatResponse(result.Text, Name, result.ModelId);
     }
 
@@ -120,7 +132,7 @@ public sealed class GeminiCliProvider : IChatProvider, IDisposable
             Directory.CreateDirectory(_options.WorkingDirectory);
             var executable = ResolveExecutablePath(_options.ExecutableName);
             var prompt = BuildEffectivePrompt(userPrompt);
-            var startInfo = CreateStartInfo(executable, prompt, modelId);
+            var startInfo = CreateStartInfo(executable, modelId);
 
             var channel = Channel.CreateUnbounded<GeminiStreamChunk>(new UnboundedChannelOptions
             {
@@ -128,7 +140,7 @@ public sealed class GeminiCliProvider : IChatProvider, IDisposable
                 SingleWriter = true
             });
 
-            var readerTask = RunProcessAndPumpEventsAsync(startInfo, channel.Writer, cancellationToken);
+            var readerTask = RunProcessAndPumpEventsAsync(startInfo, prompt, channel.Writer, cancellationToken);
             await foreach (var chunk in channel.Reader.ReadAllAsync(cancellationToken).ConfigureAwait(false))
                 yield return chunk;
 
@@ -140,7 +152,12 @@ public sealed class GeminiCliProvider : IChatProvider, IDisposable
         }
     }
 
-    private ProcessStartInfo CreateStartInfo(string executable, string prompt, string modelId)
+    // The prompt itself goes through stdin: Gemini CLI prepends stdin to --prompt. On the command line a
+    // long conversation overflows the 32,767-character Windows limit (the Base64 PowerShell wrapper below
+    // inflates Cyrillic text about 7x), and the npm .cmd shim cuts arguments at the first line break.
+    internal const string PromptArgument = "Respond to the latest user message above. Keep the conversation in the user's language.";
+
+    private ProcessStartInfo CreateStartInfo(string executable, string modelId)
     {
         var args = new List<string>
         {
@@ -155,7 +172,7 @@ public sealed class GeminiCliProvider : IChatProvider, IDisposable
         foreach (var extra in _options.ExtraArguments)
             if (!string.IsNullOrWhiteSpace(extra)) args.Add(extra);
         args.Add("--prompt");
-        args.Add(prompt);
+        args.Add(PromptArgument);
 
         var info = new ProcessStartInfo
         {
@@ -176,6 +193,8 @@ public sealed class GeminiCliProvider : IChatProvider, IDisposable
             // every value as UTF-8 Base64 so prompts cannot be interpreted as shell syntax.
             var script = new StringBuilder();
             script.AppendLine("$OutputEncoding = [Console]::OutputEncoding = [System.Text.UTF8Encoding]::new($false)");
+            script.AppendLine("[Console]::InputEncoding = [System.Text.UTF8Encoding]::new($false)");
+            script.AppendLine("$stdinText = [Console]::In.ReadToEnd()");
             script.Append("$exe = [Text.Encoding]::UTF8.GetString([Convert]::FromBase64String('")
                 .Append(Convert.ToBase64String(Encoding.UTF8.GetBytes(executable))).AppendLine("'))");
             script.AppendLine("$cliArgs = @()");
@@ -184,7 +203,7 @@ public sealed class GeminiCliProvider : IChatProvider, IDisposable
                 script.Append("$cliArgs += [Text.Encoding]::UTF8.GetString([Convert]::FromBase64String('")
                     .Append(Convert.ToBase64String(Encoding.UTF8.GetBytes(arg))).AppendLine("'))");
             }
-            script.AppendLine("& $exe @cliArgs");
+            script.AppendLine("$stdinText | & $exe @cliArgs");
             script.AppendLine("exit $LASTEXITCODE");
 
             info.FileName = "powershell.exe";
@@ -207,6 +226,7 @@ public sealed class GeminiCliProvider : IChatProvider, IDisposable
 
     private async Task RunProcessAndPumpEventsAsync(
         ProcessStartInfo startInfo,
+        string prompt,
         ChannelWriter<GeminiStreamChunk> writer,
         CancellationToken cancellationToken)
     {
@@ -216,7 +236,7 @@ public sealed class GeminiCliProvider : IChatProvider, IDisposable
             if (!process.Start())
                 throw new InvalidOperationException("Не удалось запустить Gemini CLI. Проверьте установку Gemini CLI и PATH.");
 
-            process.StandardInput.Close();
+            var stdinTask = WritePromptAsync(process.StandardInput, prompt, cancellationToken);
             var stderrBuffer = new StringBuilder();
             var stderrTask = DrainStderrAsync(process.StandardError, stderrBuffer, cancellationToken);
             var accumulatedText = new StringBuilder();
@@ -234,7 +254,7 @@ public sealed class GeminiCliProvider : IChatProvider, IDisposable
                 {
                     ParseStreamJsonLine(trimmed, accumulatedText, writer, ref cliError);
                 }
-                catch (JsonException)
+                catch (Exception ex) when (ex is JsonException or InvalidOperationException)
                 {
                     // Ignore non-event JSON diagnostics; the process exit code remains authoritative.
                 }
@@ -242,6 +262,8 @@ public sealed class GeminiCliProvider : IChatProvider, IDisposable
 
             await process.WaitForExitAsync(cancellationToken).ConfigureAwait(false);
             await stderrTask.ConfigureAwait(false);
+            try { await stdinTask.ConfigureAwait(false); }
+            catch (IOException) { /* The CLI exited before reading stdin; its exit code is reported below. */ }
 
             if (!string.IsNullOrWhiteSpace(cliError))
                 throw new InvalidOperationException($"Gemini CLI вернул ошибку: {cliError}");
@@ -379,8 +401,7 @@ public sealed class GeminiCliProvider : IChatProvider, IDisposable
             else if (message.Role.Equals("assistant", StringComparison.OrdinalIgnoreCase))
                 prompt.Append("Assistant: ").AppendLine(message.Content);
         }
-        prompt.AppendLine().Append("Respond to the latest user message. Keep the conversation in the user's language.");
-        return prompt.ToString();
+        return prompt.ToString().TrimEnd();
     }
 
     private static string ResolveExecutablePath(string executableName)
@@ -405,6 +426,19 @@ public sealed class GeminiCliProvider : IChatProvider, IDisposable
         }
         throw new FileNotFoundException(
             $"Не найден Gemini CLI ('{executableName}'). Установите его и проверьте PATH, затем перезапустите Capsule.");
+    }
+
+    private static async Task WritePromptAsync(StreamWriter stdin, string prompt, CancellationToken cancellationToken)
+    {
+        try
+        {
+            await stdin.WriteAsync(prompt.AsMemory(), cancellationToken).ConfigureAwait(false);
+            await stdin.FlushAsync(cancellationToken).ConfigureAwait(false);
+        }
+        finally
+        {
+            try { stdin.Close(); } catch (IOException) { }
+        }
     }
 
     private static async Task DrainStderrAsync(StreamReader stderr, StringBuilder buffer, CancellationToken cancellationToken)

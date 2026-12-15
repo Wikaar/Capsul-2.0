@@ -1,0 +1,60 @@
+name: Windows x64 release
+
+on:
+  workflow_dispatch:
+    inputs:
+      version:
+        description: Release version (for example 2.0.7)
+        required: true
+
+permissions:
+  contents: write
+
+jobs:
+  release:
+    if: github.ref == 'refs/heads/main'
+    runs-on: windows-latest
+    env:
+      RELEASE_VERSION: ${{ inputs.version }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: 10.0.x
+      - name: Check version
+        run: if ($env:RELEASE_VERSION -notmatch '^2\.\d+\.\d+$') { throw "Version must look like 2.0.7" }
+      - name: Restore
+        run: dotnet restore Capsule.slnx
+      - name: Build Release
+        run: dotnet build Capsule.slnx -c Release --no-restore -p:Version=$env:RELEASE_VERSION
+      - name: Dock tests
+        run: dotnet test Dock/tests/CapsulDock.Tests -c Release --no-build
+      - name: Smoke tests
+        run: dotnet run --project tests/Capsule.SmokeTests -c Release --no-build
+      - name: Layout tests
+        run: dotnet run --project tests/Capsule.LayoutTests -c Release --no-build -- results
+      - name: Publish Windows x64
+        run: |
+          dotnet publish Dock/src/CapsulDock -c Release -r win-x64 --self-contained true -p:Version=$env:RELEASE_VERSION -o artifacts
+          dotnet publish Dock/src/CapsulSensors -c Release -r win-x64 --self-contained true -p:Version=$env:RELEASE_VERSION -o artifacts/sensors
+      - name: Package release asset
+        run: |
+          $archive = "Capsul-2.0-$env:RELEASE_VERSION-win-x64.zip"
+          Compress-Archive -Path artifacts\* -DestinationPath $archive
+          Add-Type -AssemblyName System.IO.Compression.FileSystem
+          $names = [IO.Compression.ZipFile]::OpenRead((Resolve-Path $archive)).Entries | ForEach-Object { $_.FullName -replace '\\','/' }
+          foreach ($file in 'CapsulDock.exe','Capsule.dll','sensors/CapsulSensors.exe','CapsulDock.PluginApi.dll','Assets/brain.mp4') {
+            if ($names -notcontains $file) { throw "Missing $file in $archive" }
+          }
+      - name: Create GitHub Release
+        uses: softprops/action-gh-release@v2
+        with:
+          name: Capsul ${{ env.RELEASE_VERSION }} · Windows x64
+          tag_name: ${{ env.RELEASE_VERSION }}
+          target_commitish: ${{ github.sha }}
+          generate_release_notes: true
+          body: |
+            Распакуйте весь ZIP в отдельную папку и запустите CapsulDock.exe. Перед первым запуском сохраните резервную копию настроек.
+          files: Capsul-2.0-${{ env.RELEASE_VERSION }}-win-x64.zip

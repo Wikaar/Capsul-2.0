@@ -6,7 +6,7 @@
     <EnableWindowsTargeting>true</EnableWindowsTargeting>
     <RootNamespace>Capsule.Desktop</RootNamespace>
     <AssemblyName>Capsule</AssemblyName>
-    <Version>2.0.5-rc.1</Version>
+    <Version>2.0.7</Version>
     <AssemblyVersion>2.0.5.0</AssemblyVersion>
     <FileVersion>2.0.5.0</FileVersion>
     <Product>Capsule</Product>
@@ -14,7 +14,6 @@
   </PropertyGroup>
   <ItemGroup>
     <PackageReference Include="NAudio" Version="2.2.1" />
-    <PackageReference Include="System.Speech" Version="10.0.0" />
   </ItemGroup>
   <ItemGroup>
     <ProjectReference Include="../Capsule.Core/Capsule.Core.csproj" />
