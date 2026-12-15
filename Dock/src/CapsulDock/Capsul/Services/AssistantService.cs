@@ -107,6 +107,9 @@ public sealed partial class AssistantService
     private bool _pendingSoft;           // вопрос не про действие: на постороннюю фразу — просто выполняем её
     private DateTime _pendingUntil;
 
+    /// <summary>Забыть вопрос «вы уверены?»: пользователь отменил разговор.</summary>
+    public void ClearPending() => _pending = null;
+
     /// <summary>Вопрос «да/нет» не от команды (долгая память спрашивает «запомнить?»): ответ ловится как подтверждение.</summary>
     public void AskPending(Func<string> yes, Func<string> no, int seconds)
     {
@@ -232,6 +235,9 @@ public sealed partial class AssistantService
                 return new AssistantReply(action(), Silent: true);
             if (inTime && (!soft || Regex.IsMatch(text, @"^(нет|не надо|не нужно|не запоминай|не стоит|забудь|отмена|ни в коем)\b")))
                 return new AssistantReply(no?.Invoke() ?? "Отменил, сэр.", Silent: true);
+            // запоздалое «да» не выполняем и не принимаем за новую команду
+            if (!inTime && Regex.IsMatch(text, @"^(да|да да|конечно|подтверждаю|давай|выполняй|ага|угу|так точно)$"))
+                return new AssistantReply("Время на подтверждение вышло, сэр. Повторите команду.");
             // посторонняя фраза на мягкий вопрос — это новая команда, выполняем как обычно
         }
 

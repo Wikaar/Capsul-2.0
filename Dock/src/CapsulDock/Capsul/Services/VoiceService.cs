@@ -298,6 +298,8 @@ public sealed partial class VoiceService : IDisposable
             EndLive();
             return;
         }
+        _dispatchGen++; // недописанный ответ и фраза у Whisper после отмены не выполняются и не звучат
+        App.Assistant.ClearPending(); // «да» после отмены не подтверждает прежний вопрос
         App.Speech.Stop();
         _command = false;
         _deaf = false;
@@ -704,6 +706,9 @@ public sealed partial class VoiceService : IDisposable
         _deaf = true;
         ResetRecognizer();
         Set(VoiceState.Thinking, voskCommand);
+        // отмена, перебивание или перезапуск, пока Whisper расшифровывает, — эту фразу уже не выполняем
+        int generation = Volatile.Read(ref _generation);
+        int dispatchGen = ++_dispatchGen;
         Task.Run(async () =>
         {
             string command = voskCommand;
@@ -713,8 +718,11 @@ public sealed partial class VoiceService : IDisposable
                 string fromCloud = AfterWake(heard.ToLowerInvariant());
                 if (fromCloud.Length > 0) command = fromCloud;
             }
-            if (State == VoiceState.Off) return;
-            Dispatch(command);
+            _ = _ui.BeginInvoke(() =>
+            {
+                if (State == VoiceState.Off || generation != Volatile.Read(ref _generation) || dispatchGen != _dispatchGen) return;
+                Dispatch(command);
+            });
         });
     }
 
