@@ -625,7 +625,7 @@
                     <StackPanel x:Name="NotesList"/>
                 </ScrollViewer>
                 <TextBox x:Name="NoteEditor" Grid.Row="1" Visibility="Collapsed"
-                         AcceptsReturn="True" AcceptsTab="True" TextWrapping="Wrap" VerticalScrollBarVisibility="Auto"
+                         AcceptsReturn="True" TextWrapping="Wrap" VerticalScrollBarVisibility="Auto"
                          Padding="12,10" FontSize="14.5" FontFamily="{StaticResource UiFont}"
                          Background="{DynamicResource ThB_FF17171D}" Foreground="{DynamicResource ThF_FFF2F2F5}" BorderThickness="0" CaretBrush="{DynamicResource ThF_FFF2F2F5}"
                          TextChanged="NoteEditor_TextChanged"/>

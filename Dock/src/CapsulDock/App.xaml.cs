@@ -54,7 +54,12 @@ public partial class App : Application
         int waitIndex = Array.IndexOf(e.Args, "--wait-for");
         if (waitIndex >= 0 && waitIndex + 1 < e.Args.Length && int.TryParse(e.Args[waitIndex + 1], out int oldPid))
         {
-            try { System.Diagnostics.Process.GetProcessById(oldPid).WaitForExit(10000); }
+            // окон ещё нет, ждать здесь безопасно: без этого новый экземпляр не получит мьютекс и сразу закроется
+            try
+            {
+                using var old = System.Diagnostics.Process.GetProcessById(oldPid);
+                old.WaitForExit(10000);
+            }
             catch { /* уже закрылся */ }
         }
 
@@ -770,7 +775,6 @@ public partial class App : Application
     /// Запуск Капсулы внутри дока. Если рядом работает сама Капсула (WikarIsland.exe) — ждём, пока её закроют:
     /// две капсулы сразу — это две пилюли, два микрофона на «Капсулку» и общие горячие клавиши.
     /// </summary>
-    /// <summary>Глаза, по которым кликнули последними: панель Капсулы и карточки событий — у них.</summary>
     private static void StartCapsul()
     {
         WikarIsland.App.QuitRequested = Quit;

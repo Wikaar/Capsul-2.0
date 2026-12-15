@@ -34,7 +34,11 @@ public static class ProcessCleanup
         List<AppUsage> apps = Apps();
         bool gameRunning = apps.Any(a => a.IsGame);
         List<AppUsage> heavy = apps
-            .Where(a => !a.IsGame && !IsExplorer(a.ProcessName) && !(gameRunning && IsLauncher(a.ProcessName)) && a.Bytes >= MinBytes)
+            .Where(a => !a.IsGame && !IsExplorer(a.ProcessName) && !(gameRunning && IsLauncher(a.ProcessName)))
+            // разные процессы с одним названием (msedge и msedgewebview2) — одна строка, иначе «Edge» звучит дважды
+            .GroupBy(a => a.Shown, StringComparer.OrdinalIgnoreCase)
+            .Select(g => g.First() with { Bytes = g.Sum(a => a.Bytes), Windows = g.SelectMany(a => a.Windows).ToList() })
+            .Where(a => a.Bytes >= MinBytes)
             .OrderByDescending(a => a.Bytes)
             .Take(5)
             .ToList();
@@ -144,10 +148,13 @@ public static class ProcessCleanup
     }
 
     private static List<string>? _epicFolders;
+    private static DateTime _epicFoldersAt;
 
     private static List<string> EpicFolders()
     {
-        if (_epicFolders != null) return _epicFolders;
+        // перечитываем раз в минуту: игру, установленную после запуска дока, тоже узнаём
+        if (_epicFolders != null && DateTime.UtcNow - _epicFoldersAt < TimeSpan.FromMinutes(1)) return _epicFolders;
+        _epicFoldersAt = DateTime.UtcNow;
         var list = new List<string>();
         try
         {

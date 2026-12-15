@@ -568,8 +568,8 @@ public sealed class RadioProvider : IMusicProvider
             return null;
         }
 
-        // первый блок метаданных бывает пустым (длина 0) — смотрим до трёх блоков
-        for (int block = 0; block < 3; block++)
+        // блоки метаданных бывают пустыми (длина 0 или StreamTitle='') — смотрим до шести блоков
+        for (int block = 0; block < 6; block++)
         {
             if (!await reader.SkipAsync(interval, ct).ConfigureAwait(false)) return null;
             int len = await reader.ReadByteAsync(ct).ConfigureAwait(false);
@@ -578,10 +578,10 @@ public sealed class RadioProvider : IMusicProvider
             byte[] meta = await reader.ReadExactAsync(len * 16, ct).ConfigureAwait(false);
             string text = Decode(meta).TrimEnd('\0');
             Match m = Regex.Match(text, @"StreamTitle='(.*?)';", RegexOptions.Singleline);
-            if (!m.Success) return "";
+            if (!m.Success) continue;
             string title = m.Groups[1].Value.Trim();
-            // заглушки вместо названия
-            if (title is "-" or " - " || Regex.IsMatch(title, @"^(?:unknown|n/?a|\-+)$", RegexOptions.IgnoreCase)) return "";
+            // пусто или заглушка вместо названия — ждём следующий блок
+            if (title.Length == 0 || Regex.IsMatch(title, @"^(?:unknown|n/?a|\-+)$", RegexOptions.IgnoreCase)) continue;
             return title;
         }
         return "";
