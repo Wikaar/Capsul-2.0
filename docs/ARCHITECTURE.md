@@ -1,57 +1,17 @@
-# Capsule 2.0 — Architecture
+# Архитектура
+Хост CapsulDock.App управляет WPF, треем и завершением. Capsule.Desktop становится библиотекой окон с зависимостями от восьми модулей. Направление ссылок Dock → Desktop → сервисы. CapsulSensors остаётся отдельной вспомогательной программой. История диалогов пока разделена.
 
-## Principles
-- Standalone Windows desktop application; legacy Capsule Dock is reference-only and remains untouched.
-- Modular boundaries; WPF is confined to the Desktop composition root.
-- Local-first operation with optional hosted provider adapters.
-- Provider-neutral chat and speech contracts.
-- Async operations, bounded timeouts, diagnostics and recoverable failures.
-- Chat-provider API keys are supplied through process environment variables and are not written to the settings JSON. The Fish Audio key saved in Settings is encrypted with Windows DPAPI for the current Windows user (`WindowsSecretProtector`). Codex and Gemini CLI keep their own sign-in; Capsule never reads their tokens.
+## Сервисы окна Desktop
+Хост передаёт MainWindow реализацию ISystemMonitor, IDesktopSettingsStore и обработчик исключений. Окно и агент используют SharedSystemMonitor. Dock обновляет CPU и RAM каждые 1,5 секунды. Показания старше 5 секунд не используются. Если доступны свежие полные сведения GPU из SystemMonitorService, опрос NVIDIA пропускается. Иначе результаты nvidia-smi доступны повторно в течение двух секунд. Запросы сериализованы. WindowsSystemMonitor остаётся доступен для самостоятельных потребителей.
 
-## Modules
+SettingsStore маршрутизирует блок Desktop в локальный settings.json прежнего формата, сохраняя границу резервных копий Dock. Файлы истории и голосовой журнал не переносятся. ErrorJournal объединяет исключения трёх компонентов в Capsul/error.log, доступном через существующие кнопки просмотра журнала. После достижения 1 МБ следующая запись начинает новый журнал.
 
-| Project | Responsibility |
-|---|---|
-| Desktop | WPF shell, composition root, chat UI, tool approval prompts and audio playback |
-| Core | Chat, state, speech and tool-call contracts |
-| AI | OpenAI-compatible provider, Codex App Server bridge, Gemini CLI provider, provider registry and function-call serialization |
-| Voice | Fish Audio TTS, NAudio/WASAPI microphone capture, local Vosk recognition, wake-word activation |
-| Neural | Neural Core animation and assistant-state visualization |
-| Memory | Local JSON conversation persistence, including tool-call history |
-| Agents | Agent tool registry and execution contracts |
-| Monitor | Windows CPU/physical RAM telemetry and optional NVIDIA GPU/VRAM/temperature telemetry |
-| Infrastructure | Local application data paths and Windows DPAPI secret protection |
+## Микрофон и события Desktop
+MicrophoneCoordinator в Capsule.Core выдаёт право на один сеанс захвата в процессе. Dock Voice сохраняет его при смене устройства. При остановке освобождается только право текущего владельца. Системный звук через loopback не требует доступа к микрофону.
 
-## Dependency direction
-- Desktop composes all modules.
-- Feature modules depend on Core, not on Desktop.
-- Core does not depend on WPF or provider SDKs.
-- Voice and Monitor provide Windows-specific adapters; the desktop project is Windows-only.
+При получении ответа в неактивном окне Desktop событие ResponseReady передаёт хосту только выбор языка. Хост публикует «Ответ готов» через NotificationService с идентификатором capsul.desktop. Действие по клику открывает Neural Core. История уведомлений ограничена 30 элементами, действуют фильтры Dock и режим «Не беспокоить».
 
-## Runtime flows
+## Единое окно
+Dock, трей и распознавание имени используют один экземпляр Desktop.MainWindow. Настройки CenterWindow, панель PanelWindow, быстрая строка и карточка ScreenAnswerCard встроены как UserControl. Окно AssistantHost не показывается. Его HWND обслуживает регистрацию сочетаний клавиш и буфер обмена. AssistantHost передаёт активность в заголовок помощника.
 
-**Text assistant:** UI → OpenAI-compatible provider → response. Function calls are serialized through the provider adapter; the Desktop allow-list and user confirmation gate execute local tools and append tool results to the conversation.
-
-**Offline dictation:** Windows microphone → NAudio/WASAPI → mono 16 kHz PCM → local Vosk model → composer text → user presses Send → text assistant.
-
-**Wake word:** WASAPI microphone → continuous local Vosk recognition → partial transcript phrase match → command capture. Keeping the recognizer unrestricted preserves speech spoken immediately after the wake phrase. Models are downloaded on first use and cached under `%LOCALAPPDATA%\Capsule\Models`; `CAPSULE_VOSK_MODEL_PATH` can point at an existing model folder.
-
-**Codex LIVE:** Windows microphone → NAudio/WASAPI → local Vosk recognition → Codex text response → Fish Audio synthesis → measured MP3 playback through NAudio. Audio peak data drives the Neural Core pulse while speech plays. The assistant persona is a concise digital butler; microphone audio remains local.
-
-**Fish Audio:** latest assistant response → Fish Audio HTTP synthesis → MP3 playback through NAudio. This is non-streaming output-only TTS.
-
-**Telemetry:** Windows kernel/system memory APIs provide CPU and physical RAM data; NVIDIA `nvidia-smi` is queried when found in standard driver locations. Telemetry updates the Neural Core footer and is available to approved local tools.
-
-Neural Core consumes Standby, Listening, Thinking, Speaking and Error states; it never owns AI or audio services.
-
-## Current limitations
-- Text chat and Fish Audio synthesis are non-streaming.
-- Fish Audio provides speech output; microphone input is handled separately by local Vosk recognition.
-- Vosk partial recognition may produce transcription mistakes; the WAKE status shows the text it currently hears so input selection and phrase pronunciation can be diagnosed.
-- NVIDIA metrics require the NVIDIA driver utility; other GPUs display unavailable values.
-- Only read-only local agent tools are exposed. Arbitrary command execution, file mutation and unrestricted system access are deliberately excluded.
-- End-to-end audio device and cloud credential testing must be performed on the target Windows PC; CI validates compile, smoke tests and packaging.
-
-## Excluded
-ManagedShell, taskbar replacement, Dock/Launchpad behavior and legacy window-management behavior.
-
+Голос из состояния ожидания активируется по AssistantName.Address. VoiceService ждёт итоговой фразы Vosk. При выборе отдельного голосового режима он освобождает микрофон после совпадения имени. Desktop возвращает управление при окончании сеанса. Текстовый чат загружается независимо от Vosk. Данные и провайдеры голосовых команд и чата пока хранятся отдельно.

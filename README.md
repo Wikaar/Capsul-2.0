@@ -2,11 +2,17 @@
 
 A standalone Windows desktop AI assistant built as a modular .NET 10 application.
 
-> Capsule 2.0 is a clean, independent application. The legacy `Capsul-Dock` repository remains untouched and is used only as a reference for selected capabilities.
+Запустите **CapsulDock.exe**. Нажмите на ядро в Dock, чтобы писать в чат. Enter отправляет сообщение, Shift+Enter добавляет строку. Клавиша Shift при щелчке по ядру открывает компактный режим.
+
+**Голос** включается один раз через ⚙ → Помощник → Пробуждение по имени. Если требуется, скачайте русскую модель Vosk кнопкой в этом разделе. Скажите «Капсулка, который час?» или задайте своё имя. Распознавание имени выполняется локально. Обычная команда требует имени в начале фразы. Включение голосового режима означает фоновую работу микрофона и при закрытом окне чата.
+
+**Инструменты** доступны через «+». Параметры чата, голоса, команд, памяти, дополнений и Dock собраны под одной шестерёнкой. Кнопка «К диалогу» возвращает к черновику.
+
+[Сборка](docs/BUILD_INSTRUCTIONS.md) · [Функции](docs/FEATURE_PARITY.md) · [Ограничения](docs/KNOWN_ISSUES.md)
 
 ## Быстрый старт (русский язык по умолчанию)
 
-Capsule запускается с Codex как основным интеллектом и не требует Gemini API. Установите .NET 10 SDK и Codex CLI, запустите приложение и выберите **ПОДКЛЮЧИТЬ CODEX** для входа через ChatGPT. Переключатель **EN** в заголовке меняет язык интерфейса; выбор русской и английской моделей Vosk управляется отдельно.
+Capsule запускается с Codex как основным интеллектом и не требует Gemini API. Установите .NET 10 SDK и Codex CLI, запустите приложение и выберите **ПОДКЛЮЧИТЬ CODEX** для входа через ChatGPT. Переключатель **EN** в меню «+ → Ещё» меняет язык интерфейса; выбор русской и английской моделей Vosk управляется отдельно.
 
 Локальный захват микрофона использует NAudio/WASAPI, а распознавание диктовки и wake-фразы — Vosk.
 
@@ -27,7 +33,7 @@ Fish Audio настраивается в **Настройки → Fish Audio**: 
 - Windows app launch and graceful visible-window close tools, available to OpenAI-compatible/Codex tool calling; system inspection retains an approval prompt.
 - Live Windows CPU and physical RAM telemetry in the Neural Core footer.
 - Offline microphone dictation through the local Vosk model, with a manual RU / EN model switch.
-- Local wake phrase listening with a configurable name, tolerant matching, automatic sending and spoken answers, a 12-second command window and an on/off toggle that is remembered between launches.
+- Local grammar-based wake phrase listening with a configurable phrase, 12-second command capture window and manual start/stop.
 - Codex LIVE voice mode with local Vosk recognition and Fish Audio speech output.
 - Windows GitHub Actions build workflow.
 
@@ -48,7 +54,7 @@ $env:CAPSULE_AI_PROVIDER = 'Ollama'
 # $env:CAPSULE_AI_API_KEY = 'your-api-key'
 dotnet restore .\Capsule.slnx
 dotnet build .\Capsule.slnx -c Release
-dotnet run --project .\src\Capsule.Desktop\Capsule.Desktop.csproj
+dotnet run --project .\Dock\src\CapsulDock\CapsulDock.csproj
 ```
 
 ## Local data
@@ -67,14 +73,8 @@ $env:FISH_AUDIO_SPEED = '1.0'        # 0.5–2.0
 
 After an assistant reply, press **VOICE** to synthesize and play it; press **STOP** to stop playback. The settings file contains only the DPAPI-protected key. The endpoint currently uses non-streaming MP3 synthesis.
 
-## Offline microphone input
-Press **MIC** to start or stop local Vosk dictation. Audio is captured from the default Windows microphone through NAudio/WASAPI, resampled to mono 16 kHz, and recognized on-device. Transcript text is inserted into the composer; review it and press **SEND**. Russian (`ru-RU`) is the default; English (`en-US`) is available through the language selector. The selected small Vosk model downloads during startup initialization or first voice use and is stored under `%LOCALAPPDATA%\Capsule\Models`; set `CAPSULE_VOSK_MODEL_PATH` to use a model already installed on disk. In the message box, **Enter** sends and **Shift+Enter** inserts a new line.
-
-## Local voice capture and wake word
-Press **WAKE** (RU: **ПО ИМЕНИ**) and Capsule keeps listening locally for its name. Say the name with a command ("Капсула, который час") or pause after the name: Capsule beeps, sends the command and answers aloud when Fish Audio is configured, then waits for the name again. Matching tolerates Vosk's inflections and word splits (`капсулу`, `кап сула`). The toggle is remembered between launches. **MIC** starts dictation directly. Audio stays on the PC; no Windows speech language pack or Gemini API key is required.
-
-## Codex LIVE voice
-Press **LIVE** to start a Codex voice conversation. Vosk recognizes microphone input locally, Codex generates each reply, and Fish Audio synthesizes speech. Configure a Fish Audio key and Voice ID in Settings before starting. Capsule responds as a poised digital butler with calm, concise warmth and restrained wit. While Fish Audio speaks, the Neural Core pulses to the measured audio level.
+## Голосовые режимы
+В меню «+» выберите диктовку или в разделе «Ещё» выберите Codex Live. Назовите помощника в течение 20 секунд. Диктовка добавляет текст в поле ввода. Codex Live использует Codex и Fish Audio. Активный сеанс Live допускает диалог до остановки.
 
 ## Codex browser sign-in
 Capsule integrates the official Codex App Server over its local stdio JSON-RPC transport. Press **CONNECT CODEX** to launch the official ChatGPT OAuth browser flow. Codex owns the callback, token refresh and credential storage; Capsule does not read, export or persist OAuth tokens. Once connected, Codex becomes the primary brain and the selection is remembered in Capsule settings. The Codex CLI must be installed and available on PATH. The current integration runs Codex with read-only sandbox permissions and no automatic approval of write actions. Codex App Server is currently documented as an experimental CLI interface, so protocol compatibility may require updates as the CLI evolves. Codex keeps its own thread during the current Capsule process; Capsule conversation history is also persisted locally.
@@ -84,11 +84,19 @@ Capsule integrates the official Codex App Server over its local stdio JSON-RPC t
 - OpenAI-compatible chat requests and Fish Audio synthesis are non-streaming. Codex agent text is received from the App Server event stream.
 - NAudio/WASAPI capture and Vosk provide local microphone dictation and wake-word activation. Codex remains the text assistant; Fish Audio provides spoken output.
 - Fish Audio is used by both VOICE and Codex LIVE; synthesis requires a configured Fish Audio key and Voice ID.
-- Local agent tools include time, app/runtime information, CPU/RAM/GPU telemetry, opening an application/file/URL and gracefully closing a visible app window. App open/close are direct user-intended actions; system inspection still requires confirmation. Arbitrary shell commands, file modification and unrestricted system access are not exposed.
+- Local agent tools include time, app/runtime information, CPU/RAM/GPU telemetry, opening an application/file/URL and gracefully closing a visible app window. Desktop agent tool calls require confirmation.
 - Wake phrase and dictation run locally through Vosk. RU / EN switches between the small Russian and English models. Automatic per-utterance language detection is not implemented.
-- Windows CPU and physical RAM are monitored. NVIDIA GPU utilization, temperature and VRAM are read through `nvidia-smi` when the NVIDIA driver utility is installed; unsupported GPUs show `--`.
+- Desktop and agent tools share Dock CPU and RAM readings. Complete GPU sensor data takes priority, with nvidia-smi and Dock counters as fallbacks. Missing values show `--`.
 - CI build, smoke tests and standalone Windows x64 packaging run in GitHub Actions; see the Actions tab for the latest result.
 
 See `docs/ARCHITECTURE.md`, `docs/MIGRATION.md`, `docs/PROVIDER_SETUP.md` and `docs/CODEX_SETUP.md` for design and implementation notes.
 
 
+
+### Голос и фоновые ответы
+Остановите текущий режим микрофона перед запуском другого. См. [переключение микрофона](docs/VOICE_AND_PC_CONTROL.md). Во время ожидания ответа текстового провайдера кнопка «Отмена» передаёт ему сигнал остановки. Уже отправленный запрос остаётся в истории. Если окно неактивно, Dock может показать «Ответ готов» без содержимого диалога.
+
+### Новый интерфейс в рабочей ветке
+На рабочем столе по умолчанию остаётся Dock. При первом запуске после обновления виджеты и дополнительный экран скрыты. Раскладка сохранена. Их можно снова включить в разделах «Виджеты» и «Капс-экран».
+
+Для проверки изменений скачайте Capsul-2.0-win-x64 в артефактах последней успешной проверки PR №12. Опубликованная версия 2.0.5 RC 1 предшествует этим изменениям.

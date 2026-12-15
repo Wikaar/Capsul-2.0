@@ -25,6 +25,7 @@ public sealed class WindowsSpeechInputService : IDisposable
     private Model? _model;
     private string? _loadedModelCulture;
     private VoskRecognizer? _recognizer;
+    private IDisposable? _microphone;
     private WasapiCapture? _capture;
     private Channel<byte[]>? _audioQueue;
     private Task? _consumer;
@@ -57,6 +58,7 @@ public sealed class WindowsSpeechInputService : IDisposable
         await _lifecycle.WaitAsync(cancellationToken);
         try
         {
+            ObjectDisposedException.ThrowIf(_disposed, this);
             var requestedCulture = ResolveCulture(cultureName ?? _cultureName);
             if (_running && !_cultureName.Equals(requestedCulture, StringComparison.OrdinalIgnoreCase))
                 throw new InvalidOperationException("Stop microphone capture before changing the Vosk language.");
@@ -146,9 +148,13 @@ public sealed class WindowsSpeechInputService : IDisposable
         await _lifecycle.WaitAsync(cancellationToken);
         try
         {
+            ObjectDisposedException.ThrowIf(_disposed, this);
             if (_running) return;
             _cultureName = ResolveCulture(cultureName ?? _cultureName);
             await EnsureModelAsync(_cultureName, cancellationToken);
+            ObjectDisposedException.ThrowIf(_disposed, this);
+            cancellationToken.ThrowIfCancellationRequested();
+            _microphone = Capsule.Core.MicrophoneCoordinator.Shared.Acquire("Desktop Vosk");
             _wakeMode = wakePhrase is not null;
             _wakePhrase = wakePhrase;
             _awaitingCommand = false;
@@ -179,15 +185,11 @@ public sealed class WindowsSpeechInputService : IDisposable
             {
                 throw new UnauthorizedAccessException("Capsule cannot access the microphone. Allow microphone access for desktop apps in Windows Privacy settings.", ex);
             }
-            catch
-            {
-                await CleanupCaptureAsync();
-                throw;
-            }
         }
         catch
         {
-            if (!_running) await CleanupCaptureAsync();
+            _running = false;
+            await CleanupCaptureAsync();
             throw;
         }
         finally { _lifecycle.Release(); }
@@ -196,57 +198,65 @@ public sealed class WindowsSpeechInputService : IDisposable
     private async Task EnsureModelAsync(string cultureName, CancellationToken cancellationToken)
     {
         if (_model is not null && _loadedModelCulture?.Equals(cultureName, StringComparison.OrdinalIgnoreCase) == true) return;
-        if (!Models.TryGetValue(cultureName, out var descriptor))
+        if (!Models.ContainsKey(cultureName))
             throw new NotSupportedException($"Vosk model is not configured for {cultureName}. Supported: {string.Join(", ", Models.Keys)}.");
 
         _model?.Dispose();
         _model = null;
         var modelPath = Environment.GetEnvironmentVariable("CAPSULE_VOSK_MODEL_PATH");
         if (string.IsNullOrWhiteSpace(modelPath))
-            modelPath = await DownloadModelIfNeededAsync(descriptor.ModelName, descriptor.Url, cancellationToken);
+            modelPath = await EnsureCachedModelAsync(cultureName, cancellationToken, text => StatusChanged?.Invoke(text));
         if (!Directory.Exists(modelPath))
             throw new DirectoryNotFoundException($"Vosk model folder was not found: {modelPath}");
 
         StatusChanged?.Invoke($"LOADING VOSK MODEL · {cultureName}");
-        _model = await Task.Run(() => new Model(modelPath), cancellationToken);
+        var loaded = await Task.Run(() => new Model(modelPath), cancellationToken);
+        if (_disposed || cancellationToken.IsCancellationRequested)
+        {
+            loaded.Dispose();
+            cancellationToken.ThrowIfCancellationRequested();
+            throw new ObjectDisposedException(nameof(WindowsSpeechInputService));
+        }
+        _model = loaded;
         _loadedModelCulture = cultureName;
         _cultureName = cultureName;
     }
 
-    private async Task<string> DownloadModelIfNeededAsync(string modelName, string url, CancellationToken cancellationToken)
+    private static readonly SemaphoreSlim ModelInstall = new(1, 1);
+
+    public static string CachedModelPath(string culture) => Path.Combine(
+        Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),
+        "Capsule", "Models", Models[culture].ModelName);
+
+    public static async Task<string> EnsureCachedModelAsync(string culture, CancellationToken token, Action<string>? report = null)
     {
-        var modelsRoot = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "Capsule", "Models");
-        var modelPath = Path.Combine(modelsRoot, modelName);
-        if (Directory.Exists(Path.Combine(modelPath, "conf"))) return modelPath;
-        Directory.CreateDirectory(modelsRoot);
-        var zipPath = Path.Combine(modelsRoot, modelName + ".zip.part");
-        var finalZip = Path.Combine(modelsRoot, modelName + ".zip");
-        var staging = Path.Combine(modelsRoot, modelName + ".extracting");
+        var (modelName, url) = Models[culture];
+        string target = CachedModelPath(culture);
+        string staging = target + "." + Guid.NewGuid().ToString("N");
+        await ModelInstall.WaitAsync(token);
         try
         {
-            StatusChanged?.Invoke($"DOWNLOADING VOSK MODEL · {modelName}");
-            using var response = await Http.GetAsync(url, HttpCompletionOption.ResponseHeadersRead, cancellationToken);
-            response.EnsureSuccessStatusCode();
-            await using (var output = File.Create(zipPath))
-                await response.Content.CopyToAsync(output, cancellationToken);
-            File.Move(zipPath, finalZip, overwrite: true);
-            StatusChanged?.Invoke("EXTRACTING VOSK SPEECH MODEL");
-            if (Directory.Exists(staging)) Directory.Delete(staging, recursive: true);
+            if (Directory.Exists(Path.Combine(target, "conf"))) return target;
             Directory.CreateDirectory(staging);
-            System.IO.Compression.ZipFile.ExtractToDirectory(finalZip, staging);
-            var extracted = Directory.GetDirectories(staging).FirstOrDefault()
-                ?? throw new InvalidDataException("The downloaded Vosk archive did not contain a model folder.");
-            if (Directory.Exists(modelPath)) Directory.Delete(modelPath, recursive: true);
-            Directory.Move(extracted, modelPath);
-            File.Delete(finalZip);
-            Directory.Delete(staging, recursive: true);
-            return modelPath;
+            string archive = Path.Combine(staging, "model.zip");
+            report?.Invoke($"DOWNLOADING VOSK MODEL · {modelName}");
+            using var response = await Http.GetAsync(url, HttpCompletionOption.ResponseHeadersRead, token).ConfigureAwait(false);
+            response.EnsureSuccessStatusCode();
+            await using (var output = File.Create(archive))
+                await response.Content.CopyToAsync(output, token).ConfigureAwait(false);
+            report?.Invoke("EXTRACTING VOSK SPEECH MODEL");
+            await Task.Run(() => System.IO.Compression.ZipFile.ExtractToDirectory(archive, staging), token).ConfigureAwait(false);
+            token.ThrowIfCancellationRequested();
+            string extracted = Path.Combine(staging, modelName);
+            if (!Directory.Exists(Path.Combine(extracted, "conf")) || !File.Exists(Path.Combine(extracted, "am", "final.mdl")))
+                throw new InvalidDataException("Incomplete Vosk model.");
+            Directory.Move(extracted, target);
+            return target;
         }
-        catch
+        finally
         {
-            if (File.Exists(zipPath)) File.Delete(zipPath);
-            if (Directory.Exists(staging)) Directory.Delete(staging, recursive: true);
-            throw;
+            try { if (Directory.Exists(staging)) Directory.Delete(staging, recursive: true); }
+            finally { ModelInstall.Release(); }
         }
     }
 
@@ -498,25 +508,34 @@ public sealed class WindowsSpeechInputService : IDisposable
         {
             if (!_running && _capture is null) return;
             _running = false;
-            _commandWindow?.Cancel();
-            _commandWindow?.Dispose();
-            _commandWindow = null;
             await CleanupCaptureAsync();
             StatusChanged?.Invoke("MICROPHONE OFF");
         }
         finally { _lifecycle.Release(); }
     }
 
+    private void ReleaseDevice()
+    {
+        var capture = _capture;
+        _capture = null;
+        try
+        {
+            if (capture == null) return;
+            capture.DataAvailable -= OnDataAvailable;
+            capture.RecordingStopped -= OnRecordingStopped;
+            try { capture.StopRecording(); }
+            finally { capture.Dispose(); }
+        }
+        catch (Exception ex) { StatusChanged?.Invoke($"AUDIO RELEASE ERROR · {ex.GetType().Name}"); }
+        finally { Interlocked.Exchange(ref _microphone, null)?.Dispose(); }
+    }
+
     private async Task CleanupCaptureAsync()
     {
-        if (_capture is not null)
-        {
-            _capture.DataAvailable -= OnDataAvailable;
-            _capture.RecordingStopped -= OnRecordingStopped;
-            try { _capture.StopRecording(); } catch (InvalidOperationException) { }
-            _capture.Dispose();
-            _capture = null;
-        }
+        ReleaseDevice();
+        _commandWindow?.Cancel();
+        _commandWindow?.Dispose();
+        _commandWindow = null;
         _audioQueue?.Writer.TryComplete();
         if (_consumer is not null)
         {
@@ -530,12 +549,18 @@ public sealed class WindowsSpeechInputService : IDisposable
         _recognizer = null;
     }
 
-    private void OnRecordingStopped(object? sender, StoppedEventArgs args)
+    private async void OnRecordingStopped(object? sender, StoppedEventArgs args)
     {
-        if (args.Exception is null) return;
-        _running = false;
-        _audioQueue?.Writer.TryComplete();
-        StatusChanged?.Invoke($"AUDIO CAPTURE ERROR · {args.Exception.Message}");
+        await _lifecycle.WaitAsync();
+        try
+        {
+            if (_disposed || !ReferenceEquals(sender, _capture)) return;
+            _running = false;
+            await CleanupCaptureAsync();
+            StatusChanged?.Invoke(args.Exception is null ? "MICROPHONE OFF" : "AUDIO CAPTURE ERROR");
+        }
+        catch (Exception ex) { StatusChanged?.Invoke($"AUDIO ERROR · {ex.GetType().Name}"); }
+        finally { _lifecycle.Release(); }
     }
 
     private static byte[] ConvertToPcm16Mono(byte[] input, int bytesRecorded, WaveFormat format)
@@ -623,14 +648,7 @@ public sealed class WindowsSpeechInputService : IDisposable
         _commandWindow?.Cancel();
         _commandWindow?.Dispose();
         _commandWindow = null;
-        if (_capture is not null)
-        {
-            _capture.DataAvailable -= OnDataAvailable;
-            _capture.RecordingStopped -= OnRecordingStopped;
-            try { _capture.StopRecording(); } catch { }
-            _capture.Dispose();
-            _capture = null;
-        }
+        ReleaseDevice();
         _audioQueue?.Writer.TryComplete();
         var consumer = _consumer;
         try { consumer?.GetAwaiter().GetResult(); } catch { }

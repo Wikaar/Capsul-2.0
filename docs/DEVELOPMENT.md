@@ -9,7 +9,7 @@
 ```powershell
 dotnet restore .\Capsule.slnx
 dotnet build .\Capsule.slnx
-dotnet run --project .\src\Capsule.Desktop\Capsule.Desktop.csproj
+dotnet run --project .\Dock\src\CapsulDock\CapsulDock.csproj
 ```
 
 Use async APIs for I/O, pass CancellationToken through service boundaries, keep UI-thread work short, and isolate external providers behind interfaces. Never commit secrets or machine-specific configuration.

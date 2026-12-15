@@ -1,0 +1,2031 @@
+using System;
+using System.Collections.Generic;
+using System.Globalization;
+using System.IO;
+using System.Linq;
+using System.Reflection;
+using System.Runtime.InteropServices;
+using System.Threading.Tasks;
+using System.Windows;
+using System.Windows.Controls;
+using System.Windows.Input;
+using System.Windows.Interop;
+using System.Windows.Media;
+using System.Windows.Threading;
+using Microsoft.Web.WebView2.Core;
+using Microsoft.Web.WebView2.Wpf;
+using WikarIsland.Controls;
+using WikarIsland.Services;
+using Windows.Devices.Radios;
+
+namespace WikarIsland.Views;
+
+/// <summary>
+/// Раскрытый остров: «Главная» (часы, плеер, звук), «Погода», ИИ-чаты (веб-версии в WebView2) и настройки.
+/// Это обычное непрозрачное окно — WebView2 не умеет рисоваться в прозрачных окнах WPF.
+/// </summary>
+public partial class PanelWindow : UserControl
+{
+    private static readonly Dictionary<string, string> AiUrls = new()
+    {
+        ["chatgpt"] = "https://chatgpt.com/",
+        ["claude"] = "https://claude.ai/new",
+        ["gemini"] = "https://gemini.google.com/app",
+        ["deepseek"] = "https://chat.deepseek.com/",
+        ["deepl"] = "https://www.deepl.com/translator",
+    };
+
+    private static readonly CultureInfo Ru = new("ru-RU");
+    private static Task<CoreWebView2Environment>? _environment;
+
+    private readonly Dictionary<string, WebView2> _views = new();
+    private readonly DispatcherTimer _tickTimer;
+    private string _current = "home";
+    private bool _updatingSlider;
+    private IntPtr _previousForeground;
+
+    private string? _pendingPower;
+
+    [DllImport("user32.dll")]
+    private static extern bool LockWorkStation();
+
+    public PanelWindow()
+    {
+        InitializeComponent();
+
+        _tickTimer = new DispatcherTimer { Interval = TimeSpan.FromMilliseconds(500) };
+        _tickTimer.Tick += (_, _) =>
+        {
+            UpdateHomeClock();
+            UpdateProgress();
+            UpdateLyrics();
+            UpdateMusicProgress();
+        };
+        PreviewKeyDown += (_, e) =>
+        {
+            if (e.Key == Key.Escape && !DevicePopup.IsOpen) HideIsland();
+        };
+        IsVisibleChanged += (_, _) =>
+        {
+            if (IsVisible)
+            {
+                if (_current is "system" or "control") App.SystemMonitor.Start();
+                _tickTimer.Start();
+                UpdateHomeClock();
+                RefreshSound();
+            }
+            else
+            {
+                DevicePopup.IsOpen = false;
+                PowerConfirm.Visibility = Visibility.Collapsed;
+                App.SystemMonitor.Stop();
+                App.Settings.Save();
+                _tickTimer.Stop();
+            }
+        };
+
+    }
+
+    /// <summary>Общая среда WebView2: вход в аккаунты сохраняется между запусками.</summary>
+    public static Task<CoreWebView2Environment> GetEnvironmentAsync() =>
+        _environment ??= CoreWebView2Environment.CreateAsync(
+            browserExecutableFolder: null,
+            userDataFolder: Path.Combine(
+                Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "CapsulDock", "WebView2"),
+            // YouTube Music во встроенном плеере играет в невидимой странице — без «клика» пользователя
+            // расширения — для блокировщика рекламы во встроенном YouTube (AdBlock)
+            options: new CoreWebView2EnvironmentOptions
+            {
+                AdditionalBrowserArguments = "--autoplay-policy=no-user-gesture-required",
+                AreBrowserExtensionsEnabled = true,
+            });
+
+    /// <summary>
+    /// Всплывающие окна (например, вход через Google) открываем в своём окне поверх острова,
+    /// иначе они окажутся под ним.
+    /// </summary>
+    public static void HookNewWindows(CoreWebView2 core)
+    {
+        core.NewWindowRequested += async (_, e) =>
+        {
+            CoreWebView2Deferral deferral = e.GetDeferral();
+            try
+            {
+                var popup = new AiWindow(url: null) { Topmost = true, Width = 520, Height = 700 };
+                popup.Show();
+                await popup.InitAsync();
+                e.NewWindow = popup.Web.CoreWebView2;
+                e.Handled = true;
+            }
+            catch (Exception ex)
+            {
+                App.LogError(ex);
+            }
+            finally
+            {
+                deferral.Complete();
+            }
+        };
+    }
+
+    // ---------- показ и скрытие ----------
+
+    /// <summary>Клик по пилюле: открыто — закрыть, закрыто — открыть.</summary>
+    public void TogglePill()
+    {
+        if (IsVisible) HideIsland();
+        else ShowNearPill(activate: !App.Settings.OpenOnHover);
+    }
+
+    public void Toggle(bool activate)
+    {
+        if (IsVisible && (Window.GetWindow(this)?.IsActive == true || !activate)) HideIsland();
+        else ShowNearPill(activate);
+    }
+
+    public void ShowTab(string key, bool activate)
+    {
+        // настройки переехали в отдельное окно «Центр Капсулы»
+        if (key == "settings")
+        {
+            CapsulDock.Views.CenterWindow.Open("control");
+            return;
+        }
+        SelectTab(key);
+        ShowNearPill(activate);
+    }
+
+    public void ShowNearPill(bool activate)
+    {
+        if (!NativeMethods.ForegroundIsOurs()) _previousForeground = NativeMethods.GetForegroundWindow();
+        CapsulDock.App.GetAssistant(activate)?.ShowPage(this);
+        if (activate && _views.TryGetValue(_current, out var view)) view.Focus();
+    }
+
+    public void HideIsland()
+    {
+        if (IsVisible) CapsulDock.App.ReturnToChat();
+    }
+
+    // Колёсико над вкладками листает их вбок, если все не влезли в узкую панель
+    private void TabsScroll_Wheel(object sender, System.Windows.Input.MouseWheelEventArgs e)
+    {
+        if (TabsScroll.ScrollableWidth <= 0) return;
+        TabsScroll.ScrollToHorizontalOffset(TabsScroll.HorizontalOffset - e.Delta / 2.0);
+        e.Handled = true;
+    }
+
+    private void Tab_Checked(object sender, RoutedEventArgs e)
+    {
+        if (sender is RadioButton { Tag: string key }) SelectTab(key);
+    }
+
+    private void SelectTab(string key)
+    {
+        if (key is not ("home" or "control" or "system" or "weather" or "clipboard" or "music") && !AiUrls.ContainsKey(key)) key = "home";
+        _current = key;
+
+        RadioButton tab = key switch
+        {
+            "control" => TabCenter,
+            "system" => TabSystem,
+            "weather" => TabWeather,
+            "clipboard" => TabClipboard,
+            "music" => TabMusic,
+            "chatgpt" => TabChatGpt,
+            "claude" => TabClaude,
+            "gemini" => TabGemini,
+            "deepseek" => TabDeepSeek,
+            "deepl" => TabDeepL,
+            _ => TabHome,
+        };
+        if (tab.IsChecked != true) tab.IsChecked = true; // вызовет Tab_Checked ещё раз, это безопасно
+        // выбранная вкладка не должна прятаться за правым краем узкой панели
+        Dispatcher.BeginInvoke(() => tab.BringIntoView(), System.Windows.Threading.DispatcherPriority.Loaded);
+
+        bool isAi = AiUrls.ContainsKey(key);
+        HomeView.Visibility = key == "home" ? Visibility.Visible : Visibility.Collapsed;
+        WeatherView.Visibility = key == "weather" ? Visibility.Visible : Visibility.Collapsed;
+        ClipboardView.Visibility = key == "clipboard" ? Visibility.Visible : Visibility.Collapsed;
+        MusicView.Visibility = key == "music" ? Visibility.Visible : Visibility.Collapsed;
+        ControlView.Visibility = key == "control" ? Visibility.Visible : Visibility.Collapsed;
+        SystemView.Visibility = key == "system" ? Visibility.Visible : Visibility.Collapsed;
+        if (key is "system" or "control")
+        {
+            App.SystemMonitor.Start();
+            if (key == "system" && App.Settings.BatteryEnabled) _ = App.Batteries.RefreshAsync();
+            UpdateSystem();
+        }
+        else App.SystemMonitor.Stop();
+        TimerView.Visibility = Visibility.Collapsed;
+        NotesView.Visibility = Visibility.Collapsed;
+        FocusView.Visibility = Visibility.Collapsed;
+        if (_currentNote != null) SaveCurrentNote();
+        AiHost.Visibility = isAi ? Visibility.Visible : Visibility.Collapsed;
+        PopOutButton.Visibility = isAi ? Visibility.Visible : Visibility.Collapsed;
+        ReloadButton.Visibility = isAi ? Visibility.Visible : Visibility.Collapsed;
+
+        foreach (KeyValuePair<string, WebView2> pair in _views)
+            pair.Value.Visibility = pair.Key == key ? Visibility.Visible : Visibility.Collapsed;
+
+        if (isAi && !_views.ContainsKey(key)) _ = CreateAiViewAsync(key);
+        if (key == "weather") BuildWeatherView();
+        if (key == "home") { UpdateHomeClock(); RefreshSound(); UpdateSteam(); UpdateTimer(); UpdateAgenda(); }
+        if (key == "clipboard") UpdateClipboard();
+        if (key == "music") UpdateMusicView();
+        if (key == "control") { _ = RefreshControlAsync(); UpdateDnd(); UpdateTimer(); UpdateNotifications(); }
+        if (key == "home") { BuildLauncher(); UpdateWeather(); UpdateNotesTile(); UpdateFocusTile(); }
+
+        App.Settings.LastTab = key;
+    }
+
+    private readonly Dictionary<string, string> _pendingAiUrl = new();
+
+    /// <summary>Открыть ИИ-вкладку сразу с вопросом (ChatGPT/Claude — через ?q=, DeepL — через #auto/ru/…).</summary>
+    public void AskAi(string key, string query)
+    {
+        string q = Uri.EscapeDataString(query);
+        string url = key switch
+        {
+            "claude" => "https://claude.ai/new?q=" + q,
+            "deepl" => "https://www.deepl.com/translator#auto/" + (System.Text.RegularExpressions.Regex.IsMatch(query, "[а-яё]", System.Text.RegularExpressions.RegexOptions.IgnoreCase) ? "en" : "ru") + "/" + q,
+            _ => "https://chatgpt.com/?q=" + q,
+        };
+        if (key is not ("claude" or "deepl")) key = "chatgpt";
+        if (_views.TryGetValue(key, out WebView2? view) && view.CoreWebView2 != null) view.CoreWebView2.Navigate(url);
+        else _pendingAiUrl[key] = url;
+        ShowTab(key, activate: true);
+    }
+
+    public void Screenshot(bool full)
+    {
+        if (full) FullTile_Click(this, new RoutedEventArgs());
+        else AreaTile_Click(this, new RoutedEventArgs());
+    }
+
+    private async Task CreateAiViewAsync(string key)
+    {
+        var view = new WebView2
+        {
+            DefaultBackgroundColor = Theme.DrawingArgb(255, 20, 20, 23),
+        };
+        _views[key] = view;
+        AiHost.Children.Add(view);
+
+        try
+        {
+            CoreWebView2Environment env = await GetEnvironmentAsync();
+            await view.EnsureCoreWebView2Async(env);
+            view.CoreWebView2.Settings.IsStatusBarEnabled = false;
+            HookNewWindows(view.CoreWebView2);
+            view.CoreWebView2.Navigate(_pendingAiUrl.Remove(key, out string? pending) ? pending : AiUrls[key]);
+        }
+        catch (Exception ex)
+        {
+            App.LogError(ex);
+            AiHost.Children.Remove(view);
+            _views.Remove(key);
+            AiHost.Children.Add(new TextBlock
+            {
+                Text = "Не удалось запустить встроенный браузер (WebView2).\n" +
+                       "Установи «Microsoft Edge WebView2 Runtime» с сайта Microsoft и перезапусти остров.\n\n" + ex.Message,
+                Style = (Style)FindResource("Hint"),
+                Margin = new Thickness(28),
+            });
+        }
+    }
+
+    private void PopOut_Click(object sender, RoutedEventArgs e)
+    {
+        if (!_views.TryGetValue(_current, out WebView2? view) || view.CoreWebView2 == null) return;
+        string url = view.CoreWebView2.Source;
+        HideIsland();
+        new AiWindow(url).Show();
+    }
+
+    private void Reload_Click(object sender, RoutedEventArgs e)
+    {
+        if (_views.TryGetValue(_current, out WebView2? view)) view.CoreWebView2?.Reload();
+    }
+
+    private void Close_Click(object sender, RoutedEventArgs e) => HideIsland();
+
+    // ---------- главная: часы ----------
+
+    private void UpdateHomeClock()
+    {
+
+        if (_current != "home") return;
+        string date = DateTime.Now.ToString("dddd, d MMMM", Ru);
+        HomeDate.Text = char.ToUpper(date[0], Ru) + date[1..];
+        HomeHint.Text = $"{App.Settings.Hotkey} — открыть Capsul • Esc — к диалогу";
+    }
+
+    // ---------- главная: плеер ----------
+
+    public void UpdateMedia()
+    {
+        MediaInfo? m = App.Media.Current;
+        PlayerEmpty.Visibility = m == null ? Visibility.Visible : Visibility.Collapsed;
+        PlayerContent.Visibility = m == null ? Visibility.Collapsed : Visibility.Visible;
+
+        Color accent = m?.Accent ?? Theme.FgRgb(0xF2, 0xF2, 0xF5);
+        PlayerCard.Background = m?.Accent is Color a
+            ? new LinearGradientBrush(Theme.Map(Color.FromRgb((byte)(a.R * 0.42), (byte)(a.G * 0.42), (byte)(a.B * 0.42))),
+                                      Theme.Rgb(0x17, 0x17, 0x1D), new Point(0, 0), new Point(1, 1))
+            : (Brush)new SolidColorBrush(Theme.Rgb(0x17, 0x17, 0x1D));
+        ProgressFill.Background = new SolidColorBrush(accent);
+        if (m == null) return;
+
+        CardCover.Source = m.Cover ?? m.AppIcon;
+        CardAppIcon.Source = m.AppIcon;
+        CardSource.Text = (string.IsNullOrWhiteSpace(m.AppName) ? "Музыка" : m.AppName).ToUpper(Ru);
+        CardSource.ToolTip = m.AppId;
+        CardTitle.Text = m.Title;
+        CardArtist.Text = m.Artist;
+        PlayPauseButton.Content = m.IsPlaying ? "\uE769" : "\uE768";
+        LoadLyrics(m);
+        UpdateProgress();
+    }
+
+    // ---------- текст песни ----------
+
+    private string _lyricsKey = "";
+
+    /// <summary>Включили или выключили текст песни — перечитать его заново.</summary>
+    internal void ResetLyrics() => _lyricsKey = "";
+
+    /// <summary>Шестерёнка в шапке панели — «Центр Капсулы».</summary>
+    private void OpenCenter_Click(object sender, RoutedEventArgs e)
+    {
+        HideIsland();
+        CapsulDock.Views.CenterWindow.Open("control");
+    }
+    private Lyrics? _lyrics;
+    private int _lyricIndex = int.MinValue;
+
+    private void LoadLyrics(MediaInfo m)
+    {
+        LyricsButton.Opacity = App.Settings.MusicLyrics ? 1 : 0.55;
+        LyricsBox.Visibility = App.Settings.MusicLyrics ? Visibility.Visible : Visibility.Collapsed;
+        string key = LyricsService.Key(m.Title, m.Artist);
+        if (key == _lyricsKey) return;
+        _lyricsKey = key;
+        _lyrics = null;
+        _lyricIndex = int.MinValue;
+        ShowLyricLines("", "Ищу текст…", "");
+        if (!App.Settings.MusicLyrics) return;
+        _ = FetchLyricsAsync(m, key);
+    }
+
+    private async Task FetchLyricsAsync(MediaInfo m, string key)
+    {
+        Lyrics? found = await LyricsService.GetAsync(m.Title, m.Artist, m.Duration);
+        if (key != _lyricsKey) return; // трек уже сменился
+        _lyrics = found;
+        _lyricIndex = int.MinValue;
+        if (found == null) ShowLyricLines("", "Текст не нашёлся", "");
+        UpdateLyrics();
+    }
+
+    private void UpdateLyrics()
+    {
+        if (!App.Settings.MusicLyrics || _lyrics == null || !IsVisible) return;
+        if (!_lyrics.IsSynced)
+        {
+            LyricPrev.Visibility = LyricCur.Visibility = LyricNext.Visibility = Visibility.Collapsed;
+            LyricsPlainScroll.Visibility = Visibility.Visible;
+            LyricsPlain.Text = _lyrics.Plain;
+            return;
+        }
+        MediaInfo? m = App.Media.Current;
+        if (m == null) return;
+        int i = _lyrics.IndexAt(m.LivePosition + TimeSpan.FromMilliseconds(300));
+        if (i == _lyricIndex) return;
+        _lyricIndex = i;
+        var lines = _lyrics.Synced;
+        ShowLyricLines(i > 0 ? lines[i - 1].line : "", i >= 0 ? lines[i].line : "♪", i + 1 < lines.Count ? lines[i + 1].line : "");
+    }
+
+    private void ShowLyricLines(string prev, string cur, string next)
+    {
+        LyricsPlainScroll.Visibility = Visibility.Collapsed;
+        LyricPrev.Visibility = LyricCur.Visibility = LyricNext.Visibility = Visibility.Visible;
+        LyricPrev.Text = prev;
+        LyricCur.Text = cur;
+        LyricNext.Text = next;
+    }
+
+    private void Lyrics_Click(object sender, RoutedEventArgs e)
+    {
+        App.Settings.MusicLyrics = !App.Settings.MusicLyrics;
+        App.Settings.Save();
+        _lyricsKey = "";
+        if (App.Media.Current is { } m) LoadLyrics(m);
+    }
+
+    /// <summary>«Покажи текст песни» голосом.</summary>
+    public void ShowLyrics()
+    {
+        if (!App.Settings.MusicLyrics)
+        {
+            App.Settings.MusicLyrics = true;
+            App.Settings.Save();
+            _lyricsKey = "";
+        }
+        ShowTab("home", activate: true);
+        if (App.Media.Current is { } m) LoadLyrics(m);
+    }
+
+    private void UpdateProgress()
+    {
+        if (_seekDragging) return;
+        MediaInfo? m = App.Media.Current;
+        if (m == null || m.Duration <= TimeSpan.Zero)
+        {
+            ProgressFill.Width = 0;
+            PosText.Text = RemainText.Text = "";
+            return;
+        }
+
+        TimeSpan pos = m.LivePosition;
+        double width = ProgressArea.ActualWidth;
+        ProgressFill.Width = width > 0 ? width * Math.Clamp(pos / m.Duration, 0, 1) : 0;
+        PosText.Text = FormatTime(pos);
+        RemainText.Text = "-" + FormatTime(m.Duration - pos);
+    }
+
+    private static string FormatTime(TimeSpan t) =>
+        t.TotalHours >= 1 ? t.ToString(@"h\:mm\:ss") : t.ToString(@"m\:ss");
+
+    private bool _seekDragging;
+
+    private void Progress_Click(object sender, MouseButtonEventArgs e)
+    {
+        MediaInfo? m = App.Media.Current;
+        if (m == null || m.Duration <= TimeSpan.Zero || ProgressArea.ActualWidth <= 0) return;
+        _seekDragging = true;
+        ProgressArea.CaptureMouse();
+        PreviewSeek(e.GetPosition(ProgressArea).X, m);
+    }
+
+    /// <summary>Перемотка перетаскиванием: полоса и время двигаются сразу, сама перемотка — когда отпустишь.</summary>
+    private void Progress_Drag(object sender, MouseEventArgs e)
+    {
+        if (!_seekDragging || App.Media.Current is not { } m) return;
+        PreviewSeek(e.GetPosition(ProgressArea).X, m);
+    }
+
+    private void Progress_Release(object sender, MouseButtonEventArgs e)
+    {
+        if (!_seekDragging) return;
+        _seekDragging = false;
+        ProgressArea.ReleaseMouseCapture();
+        MediaInfo? m = App.Media.Current;
+        if (m == null || m.Duration <= TimeSpan.Zero || ProgressArea.ActualWidth <= 0) return;
+        double ratio = Math.Clamp(e.GetPosition(ProgressArea).X / ProgressArea.ActualWidth, 0, 1);
+        App.Media.Seek(TimeSpan.FromTicks((long)(m.Duration.Ticks * ratio)));
+        _lyricIndex = int.MinValue;
+    }
+
+    private void PreviewSeek(double x, MediaInfo m)
+    {
+        double ratio = Math.Clamp(x / ProgressArea.ActualWidth, 0, 1);
+        ProgressFill.Width = ProgressArea.ActualWidth * ratio;
+        var pos = TimeSpan.FromTicks((long)(m.Duration.Ticks * ratio));
+        PosText.Text = FormatTime(pos);
+        RemainText.Text = "-" + FormatTime(m.Duration - pos);
+    }
+
+    private void PlayPause_Click(object sender, RoutedEventArgs e) => App.Media.PlayPause();
+    private void Next_Click(object sender, RoutedEventArgs e) => App.Media.Next();
+    private void Prev_Click(object sender, RoutedEventArgs e) => App.Media.Previous();
+
+    // ---------- главная: звук ----------
+
+    public void RefreshSound()
+    {
+        if (!IsVisible) return;
+        float level = App.Audio.Volume;
+        bool muted = App.Audio.Muted;
+
+        _updatingSlider = true;
+        VolumeSlider.Value = level < 0 ? 0 : Math.Round(level * 100);
+        _updatingSlider = false;
+        VolumeSlider.IsEnabled = level >= 0;
+        VolumePercent.Text = level < 0 ? "—" : muted ? "выкл" : $"{Math.Round(level * 100)}";
+        MuteButton.Content = muted ? "\uE74F" : "\uE767";
+
+        List<AudioDevice> devices = App.Audio.GetOutputDevices();
+        AudioDevice? current = devices.FirstOrDefault(d => d.IsDefault);
+        DeviceButtonText.Text = current != null ? ShortName(current.Name) : "Нет устройства";
+        DeviceButton.ToolTip = current?.Name ?? "Устройства вывода не найдены";
+
+        DevicesPanel.Children.Clear();
+        foreach (AudioDevice device in devices)
+        {
+            var row = new StackPanel { Orientation = Orientation.Horizontal };
+            row.Children.Add(new TextBlock
+            {
+                Text = device.IsDefault ? "\uE73E" : "",
+                Width = 22,
+                FontFamily = (FontFamily)FindResource("Icons"),
+                FontSize = 12,
+                Foreground = (Brush)FindResource("Accent"),
+                VerticalAlignment = VerticalAlignment.Center,
+            });
+            var name = new StackPanel();
+            name.Children.Add(new TextBlock { Text = ShortName(device.Name), FontSize = 13.5, Foreground = (Brush)FindResource("TextMain") });
+            if (ShortName(device.Name) != device.Name)
+                name.Children.Add(new TextBlock { Text = device.Name, FontSize = 11, Foreground = (Brush)FindResource("TextDim") });
+            row.Children.Add(name);
+
+            var button = new Button
+            {
+                Content = row,
+                Style = (Style)FindResource("FlatButton"),
+                Background = Brushes.Transparent,
+                HorizontalAlignment = HorizontalAlignment.Stretch,
+                HorizontalContentAlignment = HorizontalAlignment.Left,
+                Margin = new Thickness(0, 0, 0, 2),
+                Padding = new Thickness(8, 6, 12, 6),
+            };
+            button.Click += (_, _) =>
+            {
+                App.Audio.SetDefaultOutput(device.Id);
+                DevicePopup.IsOpen = false;
+                RefreshSound();
+            };
+            DevicesPanel.Children.Add(button);
+        }
+        if (devices.Count == 0)
+            DevicesPanel.Children.Add(new TextBlock { Text = "Устройства вывода не найдены", Style = (Style)FindResource("Hint"), Margin = new Thickness(8) });
+    }
+
+    /// <summary>«Динамики (JBL Quantum350 Wireless)» → «JBL Quantum350 Wireless».</summary>
+    private static string ShortName(string name)
+    {
+        int open = name.IndexOf('(');
+        int close = name.LastIndexOf(')');
+        if (open >= 0 && close > open + 1)
+        {
+            string inner = name[(open + 1)..close].Trim();
+            // «Наушники (Oculus Virtual Audio Device)» — внутри скобок только тип драйвера, оставляем начало
+            if (!inner.Contains("Audio Device", StringComparison.OrdinalIgnoreCase)) return inner;
+            return name[..open].Trim();
+        }
+        return name;
+    }
+
+    private void DeviceButton_Click(object sender, RoutedEventArgs e)
+    {
+        RefreshSound();
+        DevicePopup.IsOpen = !DevicePopup.IsOpen;
+    }
+
+    private void VolumeSlider_ValueChanged(object sender, RoutedPropertyChangedEventArgs<double> e)
+    {
+        if (_updatingSlider || !IsLoaded) return;
+        App.Audio.Volume = (float)(e.NewValue / 100);
+        VolumePercent.Text = $"{Math.Round(e.NewValue)}";
+        MuteButton.Content = "";
+    }
+
+    private void Mute_Click(object sender, RoutedEventArgs e)
+    {
+        App.Audio.Muted = !App.Audio.Muted;
+        RefreshSound();
+    }
+
+    // ---------- буфер обмена ----------
+
+    public void UpdateClipboard()
+    {
+        if (_current != "clipboard") return;
+        ClipList.Children.Clear();
+        string filter = ClipSearch.Text.Trim();
+
+        IEnumerable<ClipItem> items = App.ClipboardHistory.Items
+            .OrderByDescending(i => i.Pinned)
+            .ThenByDescending(i => i.Time);
+        if (filter.Length > 0)
+            items = items.Where(i => i.Text?.Contains(filter, StringComparison.CurrentCultureIgnoreCase) == true);
+
+        int count = 0;
+        foreach (ClipItem item in items)
+        {
+            count++;
+            var grid = new Grid();
+            grid.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
+            grid.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
+
+            FrameworkElement content = item.Image != null
+                ? new Image { Source = item.Image, MaxHeight = 90, HorizontalAlignment = HorizontalAlignment.Left, Stretch = Stretch.Uniform }
+                : new TextBlock
+                {
+                    Text = item.Text!.Length > 400 ? item.Text[..400] : item.Text,
+                    TextWrapping = TextWrapping.Wrap,
+                    TextTrimming = TextTrimming.CharacterEllipsis,
+                    MaxHeight = 40,
+                    FontSize = 13.5,
+                    Foreground = (Brush)FindResource("TextMain"),
+                    FontFamily = (FontFamily)FindResource("UiFont"),
+                };
+            grid.Children.Add(content);
+
+            var buttons = new StackPanel { Orientation = Orientation.Horizontal, VerticalAlignment = VerticalAlignment.Top, Margin = new Thickness(10, 0, 0, 0) };
+            var pin = IconButton(item.Pinned ? "\uE77A" : "\uE718", item.Pinned ? "Открепить" : "Закрепить");
+            if (item.Pinned) pin.Foreground = (Brush)FindResource("Accent");
+            pin.Click += (_, e) => { App.ClipboardHistory.TogglePin(item); e.Handled = true; };
+            var del = IconButton("\uE74D", "Удалить");
+            del.Click += (_, e) => { App.ClipboardHistory.Remove(item); e.Handled = true; };
+            buttons.Children.Add(pin);
+            buttons.Children.Add(del);
+            Grid.SetColumn(buttons, 1);
+            grid.Children.Add(buttons);
+
+            var card = new Border
+            {
+                Child = grid,
+                Background = new SolidColorBrush(Theme.Rgb(0x1C, 0x1C, 0x22)),
+                CornerRadius = new CornerRadius(10),
+                Padding = new Thickness(12, 9, 8, 9),
+                Margin = new Thickness(0, 0, 0, 6),
+                Cursor = Cursors.Hand,
+                ToolTip = "Нажми, чтобы вставить",
+            };
+            card.MouseEnter += (_, _) => card.Background = new SolidColorBrush(Theme.Rgb(0x26, 0x26, 0x2E));
+            card.MouseLeave += (_, _) => card.Background = new SolidColorBrush(Theme.Rgb(0x1C, 0x1C, 0x22));
+            card.MouseLeftButtonUp += async (_, _) =>
+            {
+                HideIsland();
+                await App.ClipboardHistory.PasteAsync(item, _previousForeground);
+            };
+            ClipList.Children.Add(card);
+        }
+
+        if (count == 0)
+            ClipList.Children.Add(Text(filter.Length > 0 ? "Ничего не нашлось" : "Скопируй что-нибудь (Ctrl+C) — оно появится здесь.", 13.5, dim: true));
+    }
+
+    private Button IconButton(string glyph, string tip) => new()
+    {
+        Content = glyph,
+        ToolTip = tip,
+        Style = (Style)FindResource("FlatButton"),
+        FontFamily = (FontFamily)FindResource("Icons"),
+        FontSize = 13,
+        Padding = new Thickness(8, 5, 8, 5),
+        Background = Brushes.Transparent,
+    };
+
+    private void ClipSearch_TextChanged(object sender, TextChangedEventArgs e) => UpdateClipboard();
+
+    private void ClipClear_Click(object sender, RoutedEventArgs e) => App.ClipboardHistory.ClearUnpinned();
+
+    // ---------- Steam ----------
+
+    public void UpdateSteam()
+    {
+        if (_current != "home") return;
+        SteamService steam = App.Steam;
+        bool any = steam.RunningAppId != 0 || steam.Downloads.Count > 0;
+        SteamCard.Visibility = any ? Visibility.Visible : Visibility.Collapsed;
+        if (!any) return;
+
+        SteamCardIcon.Source = steam.SteamIcon;
+        SteamList.Children.Clear();
+        if (steam.RunningAppId != 0)
+        {
+            TimeSpan t = DateTime.Now - steam.RunningSince;
+            SteamList.Children.Add(Text($"▶ Играешь в {steam.RunningName} · {(int)t.TotalHours} ч {t.Minutes:00} мин", 14));
+        }
+        foreach (SteamDownload d in steam.Downloads)
+        {
+            var row = new StackPanel { Margin = new Thickness(0, 8, 0, 0), Cursor = Cursors.Hand, Background = Brushes.Transparent };
+            row.Children.Add(Text(d.Total > 0
+                ? $"{d.Name} — {d.Progress * 100:0}% ({d.Done / 1073741824.0:0.0} из {d.Total / 1073741824.0:0.0} ГБ)"
+                : $"{d.Name} — готовится к загрузке", 13.5));
+            var bar = new Grid { Height = 4, Margin = new Thickness(0, 5, 0, 0) };
+            bar.Children.Add(new Border { Background = new SolidColorBrush(Theme.Argb(0x33, 0xFF, 0xFF, 0xFF)), CornerRadius = new CornerRadius(2) });
+            bar.Children.Add(new Border
+            {
+                Background = new SolidColorBrush(Theme.Rgb(0x66, 0xC0, 0xF4)),
+                CornerRadius = new CornerRadius(2),
+                HorizontalAlignment = HorizontalAlignment.Left,
+                Width = Math.Max(0, 560 * d.Progress),
+            });
+            row.Children.Add(bar);
+            row.ToolTip = "Открыть загрузки Steam";
+            row.MouseLeftButtonUp += (_, _) => SteamService.OpenDownloads();
+            SteamList.Children.Add(row);
+        }
+    }
+
+    // ---------- таймер выключения ----------
+
+    public void UpdateTimer()
+    {
+        PowerTimerService timer = App.PowerTimer;
+        TimerTileState.Visibility = timer.Active ? Visibility.Visible : Visibility.Collapsed;
+        if (timer.AfterTrack) TimerTileState.Text = "после трека";
+        else if (timer.Target != null)
+        {
+            TimeSpan left = timer.Remaining;
+            TimerTileState.Text = left.TotalHours >= 1 ? $"через {(int)left.TotalHours}:{left.Minutes:00}:{left.Seconds:00}" : $"через {left.Minutes}:{left.Seconds:00}";
+        }
+        CcTimerCircle.Background = timer.Active ? TimerOn : TileOff;
+        CcTimerCancel.Visibility = timer.Active ? Visibility.Visible : Visibility.Collapsed;
+        CcTimerState.Text = !timer.Active ? "Выключен"
+            : timer.AfterTrack ? $"{PowerTimerService.ActionName(timer.Action)} после трека"
+            : $"{PowerTimerService.ActionName(timer.Action)} в {timer.Target:HH:mm}";
+        TimerStatusRow.Visibility = timer.Active ? Visibility.Visible : Visibility.Collapsed;
+        TimerHint.Visibility = timer.Active ? Visibility.Collapsed : Visibility.Visible;
+        if (!timer.Active) return;
+
+        string action = PowerTimerService.ActionName(timer.Action);
+        if (timer.AfterTrack)
+        {
+            TimerStatus.Text = $"{action} после текущего трека";
+        }
+        else
+        {
+            TimeSpan r = timer.Remaining;
+            string left = r.TotalHours >= 1 ? $"{(int)r.TotalHours}:{r.Minutes:00}:{r.Seconds:00}" : $"{r.Minutes}:{r.Seconds:00}";
+            TimerStatus.Text = $"{action} через {left} (в {timer.Target:HH:mm})";
+        }
+    }
+
+    private PowerAction SelectedAction() =>
+        ActRestart.IsChecked == true ? PowerAction.Restart
+        : ActSleep.IsChecked == true ? PowerAction.Sleep
+        : ActHibernate.IsChecked == true ? PowerAction.Hibernate
+        : PowerAction.Shutdown;
+
+    private void TimerPreset_Click(object sender, RoutedEventArgs e)
+    {
+        if (sender is Button { Tag: string minutes })
+            App.PowerTimer.StartIn(TimeSpan.FromMinutes(int.Parse(minutes)), SelectedAction());
+    }
+
+    private void TimerAfterTrack_Click(object sender, RoutedEventArgs e)
+    {
+        if (App.Media.Current == null)
+        {
+            TimerHint.Text = "Сейчас ничего не играет — включи музыку и нажми ещё раз.";
+            return;
+        }
+        App.PowerTimer.StartAfterTrack(SelectedAction());
+    }
+
+    private void TimerCustomBox_KeyDown(object sender, KeyEventArgs e)
+    {
+        if (e.Key == Key.Enter) TimerCustom_Click(sender, e);
+    }
+
+    private void TimerCustom_Click(object sender, RoutedEventArgs e)
+    {
+        string text = TimerCustomBox.Text.Trim();
+        if (TimeSpan.TryParseExact(text, new[] { @"h\:mm", @"hh\:mm" }, CultureInfo.InvariantCulture, out TimeSpan at))
+        {
+            DateTime target = DateTime.Today + at;
+            if (target <= DateTime.Now) target = target.AddDays(1);
+            App.PowerTimer.StartIn(target - DateTime.Now, SelectedAction());
+        }
+        else if (int.TryParse(text, out int minutes) && minutes > 0 && minutes < 24 * 60)
+        {
+            App.PowerTimer.StartIn(TimeSpan.FromMinutes(minutes), SelectedAction());
+        }
+        else
+        {
+            TimerHint.Visibility = Visibility.Visible;
+            TimerHint.Text = "Не понял время. Напиши число минут (45) или время (01:30).";
+            return;
+        }
+        TimerCustomBox.Text = "";
+    }
+
+    private void TimerPlus_Click(object sender, RoutedEventArgs e) => App.PowerTimer.AddMinutes(15);
+
+    private void TimerCancel_Click(object sender, RoutedEventArgs e) => App.PowerTimer.Cancel();
+
+    // ---------- уведомления ----------
+
+    public void UpdateNotifications()
+    {
+        NotificationsList.Children.Clear();
+        if (!App.Notifications.Available)
+        {
+            NotificationsList.Children.Add(Text("Не нашёл базу уведомлений Windows — эта функция здесь не работает.", 13, dim: true));
+            return;
+        }
+
+        int shown = 0;
+        foreach (NotificationItem n in App.Notifications.History)
+        {
+            if (shown++ >= 6) break;
+
+            var row = new Grid { Margin = new Thickness(0, 4, 0, 4), Cursor = Cursors.Hand, Background = Brushes.Transparent };
+            row.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(30) });
+            row.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
+            row.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
+
+            row.Children.Add(new Image { Source = n.AppIcon, Width = 22, Height = 22, VerticalAlignment = VerticalAlignment.Top });
+            var texts = new StackPanel();
+            texts.Children.Add(new TextBlock
+            {
+                Text = n.Title, FontSize = 13.5, FontWeight = FontWeights.SemiBold, TextTrimming = TextTrimming.CharacterEllipsis,
+                Foreground = (Brush)FindResource("TextMain"), FontFamily = (FontFamily)FindResource("UiFont"),
+            });
+            if (!string.IsNullOrEmpty(n.Body))
+                texts.Children.Add(new TextBlock
+                {
+                    Text = n.Body, FontSize = 12.5, TextTrimming = TextTrimming.CharacterEllipsis,
+                    Foreground = (Brush)FindResource("TextDim"), FontFamily = (FontFamily)FindResource("UiFont"),
+                });
+            Grid.SetColumn(texts, 1);
+            row.Children.Add(texts);
+            var right = new StackPanel { Orientation = Orientation.Horizontal, VerticalAlignment = VerticalAlignment.Top };
+            var time = Text(n.Time.ToString("HH:mm"), 12, dim: true);
+            time.Margin = new Thickness(10, 1, 4, 0);
+            right.Children.Add(time);
+            var close = IconButton("\uE711", "Закрыть уведомление");
+            close.FontSize = 10;
+            close.Padding = new Thickness(6, 3, 6, 3);
+            close.Click += (_, e) =>
+            {
+                App.Notifications.Dismiss(n);
+                e.Handled = true;
+            };
+            right.Children.Add(close);
+            Grid.SetColumn(right, 2);
+            row.Children.Add(right);
+
+            row.ToolTip = $"{n.AppName}: нажми, чтобы открыть";
+            row.MouseLeftButtonUp += (_, _) =>
+            {
+                if (n.IsDiscord) App.Notifications.ResetDiscord();
+                n.OpenApp();
+                HideIsland();
+            };
+            NotificationsList.Children.Add(row);
+        }
+
+        ClearNotificationsButton.Visibility = shown > 0 ? Visibility.Visible : Visibility.Collapsed;
+        if (shown == 0)
+            NotificationsList.Children.Add(Text("Пока пусто. Новые уведомления (Discord, мессенджеры, почта) появятся здесь и карточкой на пилюле.", 13, dim: true));
+    }
+
+    private void ClearNotifications_Click(object sender, RoutedEventArgs e) => App.Notifications.ClearHistory();
+
+    // ---------- погода ----------
+
+    public void UpdateWeather()
+    {
+        WeatherData? w = App.Weather.Current;
+        HomeWeatherIcon.Visibility = w == null ? Visibility.Collapsed : Visibility.Visible;
+        if (w != null) HomeWeatherIcon.Symbol = w.Symbol;
+        HomeWeather.Text = w == null
+            ? (App.Settings.WeatherLat == null ? "Погода: выбери город в настройках" : "Погода загружается…")
+            : $"{w.TempText}  {w.Text} · {w.City}";
+        if (_current == "weather") BuildWeatherView();
+    }
+
+    private void HomeWeather_Click(object sender, MouseButtonEventArgs e)
+    {
+        if (App.Settings.WeatherLat == null) CapsulDock.Views.CenterWindow.Open("general", "ПОГОДА");
+        else SelectTab("weather");
+    }
+
+    private void BuildWeatherView()
+    {
+        WeatherContent.Children.Clear();
+        WeatherData? w = App.Weather.Current;
+
+        if (w == null)
+        {
+            WeatherContent.Children.Add(Text(App.Settings.WeatherLat == null
+                ? "Город не выбран. Откройте «Центр Капсулы» → «Основные» → «Погода» и найдите свой город."
+                : "Загружаю прогноз…", 15, dim: true));
+            if (App.Settings.WeatherLat == null)
+            {
+                var go = new Button { Content = "Выбрать город", Style = (Style)FindResource("FlatButton"),
+                                      Margin = new Thickness(0, 12, 0, 0), HorizontalAlignment = HorizontalAlignment.Left };
+                go.Click += (_, _) => CapsulDock.Views.CenterWindow.Open("general", "ПОГОДА");
+                WeatherContent.Children.Add(go);
+            }
+            return;
+        }
+
+        WeatherContent.Children.Add(Text(w.City, 15, dim: true));
+
+        var now = new StackPanel { Orientation = Orientation.Horizontal, Margin = new Thickness(0, 6, 0, 4) };
+        now.Children.Add(new WeatherIcon { Symbol = w.Symbol, Width = 76, Height = 76 });
+        now.Children.Add(new TextBlock
+        {
+            Text = w.TempText, FontSize = 48, FontWeight = FontWeights.SemiBold, Margin = new Thickness(14, 0, 0, 0),
+            Foreground = (Brush)FindResource("TextMain"), VerticalAlignment = VerticalAlignment.Center,
+            FontFamily = new FontFamily("Segoe UI Variable Display, Segoe UI"),
+        });
+        var details = new StackPanel { Margin = new Thickness(20, 0, 0, 0), VerticalAlignment = VerticalAlignment.Center };
+        details.Children.Add(Text(w.Text, 16));
+        details.Children.Add(Text($"Ощущается как {Math.Round(w.Feels):0}°", 13, dim: true));
+        details.Children.Add(Text($"Ветер {w.Wind:0.#} м/с · влажность {w.Humidity:0}%", 13, dim: true));
+        if (w.Precipitation > 0) details.Children.Add(Text($"Осадки {w.Precipitation:0.#} мм/ч", 13, dim: true));
+        now.Children.Add(details);
+        WeatherContent.Children.Add(now);
+
+        // по часам
+        WeatherContent.Children.Add(Text("По часам", 14, bold: true, top: 12));
+        var hours = new StackPanel { Orientation = Orientation.Horizontal, Margin = new Thickness(0, 8, 0, 0) };
+        foreach (HourForecast h in w.Hours)
+        {
+            var cell = new StackPanel { Width = 52 };
+            cell.Children.Add(Text(h.Time.ToString("HH:mm"), 11.5, dim: true, center: true));
+            cell.Children.Add(new WeatherIcon { Symbol = h.Symbol, Width = 28, Height = 28, Margin = new Thickness(0, 4, 0, 4) });
+            cell.Children.Add(Text($"{Math.Round(h.Temp):0}°", 13.5, center: true));
+            hours.Children.Add(cell);
+        }
+        WeatherContent.Children.Add(new ScrollViewer
+        {
+            Content = hours,
+            HorizontalScrollBarVisibility = ScrollBarVisibility.Auto,
+            VerticalScrollBarVisibility = ScrollBarVisibility.Disabled,
+        });
+
+        // по дням
+        WeatherContent.Children.Add(Text("На неделю", 14, bold: true, top: 16));
+        foreach (DayForecast d in w.Days)
+        {
+            var row = new Grid { Margin = new Thickness(0, 6, 0, 0) };
+            row.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(110) });
+            row.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(36) });
+            row.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
+            row.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
+
+            string day = d.Date.Date == DateTime.Today ? "Сегодня"
+                : d.Date.Date == DateTime.Today.AddDays(1) ? "Завтра"
+                : d.Date.ToString("ddd, d MMM", Ru);
+            var c0 = Text(day, 13.5);
+            var c1 = new WeatherIcon { Symbol = d.Symbol, Width = 24, Height = 24 };
+            var c2 = Text(WeatherSymbols.Text(d.Symbol), 13, dim: true);
+            c2.TextTrimming = TextTrimming.CharacterEllipsis;
+            c2.TextWrapping = TextWrapping.NoWrap;
+            var c3 = Text($"{Math.Round(d.Max):0}° / {Math.Round(d.Min):0}°", 13.5, bold: true);
+            Grid.SetColumn(c1, 1);
+            Grid.SetColumn(c2, 2);
+            Grid.SetColumn(c3, 3);
+            row.Children.Add(c0);
+            row.Children.Add(c1);
+            row.Children.Add(c2);
+            row.Children.Add(c3);
+            WeatherContent.Children.Add(row);
+        }
+
+        WeatherContent.Children.Add(Text($"Обновлено в {w.Updated:HH:mm} · данные MET Norway", 11.5, dim: true, top: 14));
+    }
+
+    private TextBlock Text(string text, double size, bool dim = false, bool bold = false, bool emoji = false,
+                           bool center = false, double top = 0) => new()
+    {
+        Text = text,
+        FontSize = size,
+        FontWeight = bold ? FontWeights.SemiBold : FontWeights.Normal,
+        Foreground = (Brush)FindResource(dim ? "TextDim" : "TextMain"),
+        FontFamily = new FontFamily(emoji ? "Segoe UI Emoji" : "Segoe UI Variable Text, Segoe UI"),
+        TextAlignment = center ? TextAlignment.Center : TextAlignment.Left,
+        TextWrapping = TextWrapping.Wrap,
+        VerticalAlignment = VerticalAlignment.Center,
+        Margin = new Thickness(0, top, 0, 0),
+    };
+
+    // ---------- ярлыки ----------
+
+    private void BuildLauncher()
+    {
+        LauncherPanel.Children.Clear();
+        foreach (LauncherItem item in App.Settings.Launcher.ToList())
+        {
+            var tile = new Button
+            {
+                Style = (Style)FindResource("FlatButton"),
+                Width = 54,
+                Height = 54,
+                Padding = new Thickness(0),
+                Margin = new Thickness(0, 0, 8, 8),
+                Background = new SolidColorBrush(Theme.Rgb(0x1E, 0x1E, 0x25)),
+                Content = new Image { Source = ShellHelper.GetIcon(item.Path), Width = 34, Height = 34 },
+                ToolTip = item.Name,
+            };
+            tile.Click += (_, _) =>
+            {
+                HideIsland();
+                ShellHelper.Open(item.Path);
+            };
+
+            var menu = new ContextMenu();
+            var open = new MenuItem { Header = "Открыть" };
+            open.Click += (_, _) => ShellHelper.Open(item.Path);
+            var show = new MenuItem { Header = "Показать в папке" };
+            show.Click += (_, _) => ShellHelper.ShowInExplorer(item.Path);
+            var remove = new MenuItem { Header = "Убрать ярлык" };
+            remove.Click += (_, _) =>
+            {
+                App.Settings.Launcher.Remove(item);
+                App.Settings.Save();
+                BuildLauncher();
+            };
+            menu.Items.Add(open);
+            menu.Items.Add(show);
+            menu.Items.Add(new Separator());
+            menu.Items.Add(remove);
+            tile.ContextMenu = menu;
+            LauncherPanel.Children.Add(tile);
+        }
+
+        // плитка «+»
+        var plusContent = new Grid { Width = 54, Height = 54 };
+        plusContent.Children.Add(new System.Windows.Shapes.Rectangle
+        {
+            Stroke = new SolidColorBrush(Theme.Argb(0x55, 0xFF, 0xFF, 0xFF)),
+            StrokeDashArray = new DoubleCollection { 3, 3 },
+            StrokeThickness = 1.2,
+            RadiusX = 10,
+            RadiusY = 10,
+        });
+        plusContent.Children.Add(new TextBlock
+        {
+            Text = "\uE710", FontFamily = (FontFamily)FindResource("Icons"), FontSize = 16,
+            Foreground = (Brush)FindResource("TextDim"),
+            HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Center,
+        });
+        var plus = new Button
+        {
+            Style = (Style)FindResource("FlatButton"),
+            Padding = new Thickness(0),
+            Margin = new Thickness(0, 0, 8, 8),
+            Background = Brushes.Transparent,
+            Content = plusContent,
+            ToolTip = "Добавить ярлык (или перетащи сюда файл, папку, программу)",
+        };
+        var addMenu = new ContextMenu();
+        var addFile = new MenuItem { Header = "Программа или файл…" };
+        addFile.Click += (_, _) => AddLauncherFromDialog(folder: false);
+        var addFolder = new MenuItem { Header = "Папка…" };
+        addFolder.Click += (_, _) => AddLauncherFromDialog(folder: true);
+        addMenu.Items.Add(addFile);
+        addMenu.Items.Add(addFolder);
+        plus.ContextMenu = addMenu;
+        plus.Click += (_, _) =>
+        {
+            addMenu.PlacementTarget = plus;
+            addMenu.IsOpen = true;
+        };
+        LauncherPanel.Children.Add(plus);
+
+        DesktopIconsButton.Content = ShellHelper.DesktopIconsVisible ? "Скрыть значки стола" : "Показать значки стола";
+    }
+
+    private void AddLauncherFromDialog(bool folder)
+    {
+        if (folder)
+        {
+            var dialog = new Microsoft.Win32.OpenFolderDialog { Title = "Папка для ярлыка", Multiselect = true };
+            if (dialog.ShowDialog(Window.GetWindow(this)) == true)
+                foreach (string path in dialog.FolderNames) AddLauncher(path);
+        }
+        else
+        {
+            var dialog = new Microsoft.Win32.OpenFileDialog
+            {
+                Title = "Программа или файл для ярлыка",
+                Filter = "Программы и ярлыки|*.exe;*.lnk;*.url;*.bat;*.cmd|Все файлы|*.*",
+                Multiselect = true,
+                DereferenceLinks = false,
+            };
+            if (dialog.ShowDialog(Window.GetWindow(this)) == true)
+                foreach (string path in dialog.FileNames) AddLauncher(path);
+        }
+    }
+
+    private void AddLauncher(string path)
+    {
+        if (App.Settings.Launcher.Any(i => string.Equals(i.Path, path, StringComparison.OrdinalIgnoreCase))) return;
+        App.Settings.Launcher.Add(new LauncherItem { Path = path, Name = ShellHelper.DisplayName(path) });
+        App.Settings.Save();
+        BuildLauncher();
+    }
+
+    private void Launcher_DragOver(object sender, DragEventArgs e)
+    {
+        e.Effects = e.Data.GetDataPresent(DataFormats.FileDrop) ? DragDropEffects.Link : DragDropEffects.None;
+        e.Handled = true;
+    }
+
+    private void Launcher_Drop(object sender, DragEventArgs e)
+    {
+        if (e.Data.GetData(DataFormats.FileDrop) is string[] paths)
+            foreach (string path in paths) AddLauncher(path);
+    }
+
+    private void DesktopIcons_Click(object sender, RoutedEventArgs e)
+    {
+        ShellHelper.SetDesktopIcons(!ShellHelper.DesktopIconsVisible);
+        BuildLauncher();
+        _ = RefreshControlAsync();
+    }
+
+    // ---------- центр управления ----------
+
+    // как в iOS/Atoll: выключено — графит, включено — системный синий
+    private static readonly Brush TileOff = Frozen(0x2A, 0x2A, 0x31);
+    private static readonly Brush TileOn = Frozen(0x0A, 0x84, 0xFF);
+    private static readonly Brush DndOn = Frozen(0x5E, 0x5C, 0xE6);
+    private static readonly Brush TimerOn = Frozen(0xFF, 0x9F, 0x0A);
+
+    private static Brush Frozen(byte r, byte g, byte b)
+    {
+        var brush = new SolidColorBrush(Theme.Rgb(r, g, b));
+        brush.Freeze();
+        return brush;
+    }
+
+    private async Task RefreshControlAsync()
+    {
+        Radio? wifi = await RadioService.FindAsync(RadioKind.WiFi);
+        Radio? bt = await RadioService.FindAsync(RadioKind.Bluetooth);
+
+        SetTile(WifiTile, WifiCircle, WifiState, wifi);
+        SetTile(BluetoothTile, BluetoothCircle, BluetoothState, bt);
+
+        bool icons = ShellHelper.DesktopIconsVisible;
+        IconsCircle.Background = icons ? TileOff : TileOn;
+        IconsState.Text = icons ? "выкл." : "вкл.";
+
+        RadioHint.Visibility = wifi == null && bt == null ? Visibility.Visible : Visibility.Collapsed;
+        RadioHint.Text = "Windows не дала доступ к Wi-Fi и Bluetooth. Проверь: Параметры → Конфиденциальность → Радио → разрешить приложениям управлять радио.";
+    }
+
+    private static void SetTile(Button tile, Border circle, TextBlock state, Radio? radio)
+    {
+        if (radio == null)
+        {
+            circle.Background = TileOff;
+            tile.Opacity = 0.45;
+            state.Text = "нет";
+            return;
+        }
+        bool on = radio.State == RadioState.On;
+        tile.Opacity = 1;
+        circle.Background = on ? TileOn : TileOff;
+        state.Text = on ? "вкл." : "выкл.";
+    }
+
+    private void CcStats_Click(object sender, MouseButtonEventArgs e) => SelectTab("system");
+
+    private void CcTimer_Click(object sender, MouseButtonEventArgs e)
+    {
+        SelectTab("home");
+        ShowSubView(TimerView);
+    }
+
+    private void CcDnd_Click(object sender, MouseButtonEventArgs e) => App.SetDnd(!App.Settings.DndManual);
+
+    private void CcDndFor_Click(object sender, RoutedEventArgs e)
+    {
+        if (sender is Button { Tag: string minutes }) App.SetDndFor(TimeSpan.FromMinutes(int.Parse(minutes)));
+    }
+
+    private void CcDndOff_Click(object sender, RoutedEventArgs e) => App.SetDnd(false);
+
+    /// <summary>Плитки процессора, видеокарты и памяти в центре управления.</summary>
+    private void UpdateControlStats(SystemSnapshot? snap)
+    {
+        if (snap == null) return;
+        CcCpuValue.Text = snap.Cpu?.Load is double cpu ? $"{cpu:0}%" : "—";
+        CcCpuBar.Content = Bar(snap.Cpu?.Load ?? 0, Theme.Rgb(0x0A, 0x84, 0xFF), thin: true);
+
+        CcGpuTitle.Text = snap.Gpu != null ? ShortGpuName(snap.Gpu.Name) : "ВИДЕОКАРТА";
+        CcGpuTitle.ToolTip = snap.Gpu?.Name;
+        CcGpuValue.Text = snap.Gpu?.Load is double gpu ? $"{gpu:0}%" : "—";
+        CcGpuBar.Content = Bar(snap.Gpu?.Load ?? 0, Theme.Rgb(0x30, 0xD1, 0x58), thin: true);
+
+        double ramPct = snap.RamTotalGb > 0 ? snap.RamUsedGb / snap.RamTotalGb * 100 : 0;
+        CcRamValue.Text = snap.RamTotalGb > 0 ? $"{snap.RamUsedGb:0.0} / {snap.RamTotalGb:0} ГБ" : "—";
+        CcRamBar.Content = Bar(ramPct, Theme.Rgb(0xBF, 0x5A, 0xF2), thin: true);
+    }
+
+    /// <summary>«NVIDIA GeForce RTX 4060 Laptop GPU» → «GEFORCE RTX 4060».</summary>
+    private static string ShortGpuName(string name)
+    {
+        string n = name;
+        foreach (string junk in new[] { "NVIDIA", "AMD", "Intel(R)", "Intel", "(R)", "(TM)", "Laptop GPU", "Graphics", "GPU" })
+            n = n.Replace(junk, "", StringComparison.OrdinalIgnoreCase);
+        n = string.Join(' ', n.Split(' ', StringSplitOptions.RemoveEmptyEntries));
+        return n.Length == 0 ? "ВИДЕОКАРТА" : n.ToUpper(Ru);
+    }
+
+    private async void WifiTile_Click(object sender, RoutedEventArgs e)
+    {
+        await RadioService.ToggleAsync(RadioKind.WiFi);
+        await RefreshControlAsync();
+    }
+
+    private async void BluetoothTile_Click(object sender, RoutedEventArgs e)
+    {
+        await RadioService.ToggleAsync(RadioKind.Bluetooth);
+        await RefreshControlAsync();
+    }
+
+    private void Power_Click(object sender, RoutedEventArgs e)
+    {
+        if (sender is not Button { Tag: string action }) return;
+        switch (action)
+        {
+            case "lock":
+                HideIsland();
+                LockWorkStation();
+                break;
+            case "sleep":
+                HideIsland();
+                PowerTimerService.Execute(PowerAction.Sleep);
+                break;
+            default:
+                // выключение и перезагрузка — только после подтверждения
+                _pendingPower = action;
+                PowerConfirmText.Text = action == "restart"
+                    ? "Перезагрузить компьютер сейчас? Несохранённые данные в программах пропадут."
+                    : "Выключить компьютер сейчас? Несохранённые данные в программах пропадут.";
+                PowerConfirmButton.Content = action == "restart" ? "Перезагрузить" : "Выключить";
+                PowerConfirm.Visibility = Visibility.Visible;
+                break;
+        }
+    }
+
+    private void PowerConfirm_Click(object sender, RoutedEventArgs e)
+    {
+        PowerConfirm.Visibility = Visibility.Collapsed;
+        PowerAction action = _pendingPower == "restart" ? PowerAction.Restart : PowerAction.Shutdown;
+        _pendingPower = null;
+        PowerTimerService.Execute(action);
+    }
+
+    private void PowerCancel_Click(object sender, RoutedEventArgs e)
+    {
+        _pendingPower = null;
+        PowerConfirm.Visibility = Visibility.Collapsed;
+    }
+
+    // ---------- быстрые действия ----------
+
+    private void ShowSubView(FrameworkElement view)
+    {
+        HomeView.Visibility = Visibility.Collapsed;
+        TimerView.Visibility = view == TimerView ? Visibility.Visible : Visibility.Collapsed;
+        NotesView.Visibility = view == NotesView ? Visibility.Visible : Visibility.Collapsed;
+        FocusView.Visibility = view == FocusView ? Visibility.Visible : Visibility.Collapsed;
+    }
+
+    private void Back_Click(object sender, RoutedEventArgs e)
+    {
+        TimerView.Visibility = Visibility.Collapsed;
+        NotesView.Visibility = Visibility.Collapsed;
+        FocusView.Visibility = Visibility.Collapsed;
+        HomeView.Visibility = Visibility.Visible;
+        UpdateNotesTile();
+    }
+
+    private void TimerTile_Click(object sender, RoutedEventArgs e)
+    {
+        ShowSubView(TimerView);
+        UpdateTimer();
+    }
+
+    private async void RecordTile_Click(object sender, RoutedEventArgs e)
+    {
+        if (App.Recorder.IsRecording)
+        {
+            App.Recorder.Stop();
+            return;
+        }
+        HideIsland();
+        await Task.Delay(400); // даём панели свернуться, чтобы она не попала в кадр
+        App.Recorder.Start(ScreenHelper.ScreenOf(Window.GetWindow(this) ?? App.Pill));
+    }
+
+    private void AudioTile_Click(object sender, RoutedEventArgs e)
+    {
+        if (App.AudioRecorder.IsRecording)
+        {
+            App.AudioRecorder.Stop();
+            return;
+        }
+        if (App.Recorder.IsRecording) return; // экран уже пишется со звуком
+
+        var menu = new ContextMenu { PlacementTarget = AudioTile, Placement = System.Windows.Controls.Primitives.PlacementMode.Bottom };
+        foreach ((AudioSourceKind kind, string title) in new[]
+                 {
+                     (AudioSourceKind.Speakers, "Колонки — что слышно"),
+                     (AudioSourceKind.Microphone, "Микрофон"),
+                     (AudioSourceKind.Both, "Колонки + микрофон"),
+                 })
+        {
+            var item = new MenuItem { Header = title };
+            item.Click += (_, _) => App.AudioRecorder.Start(kind);
+            menu.Items.Add(item);
+        }
+        menu.IsOpen = true;
+    }
+
+    public void UpdateRecording()
+    {
+        bool audio = App.AudioRecorder.IsRecording;
+        AudioTileText.Text = audio ? "Остановить запись" : "Запись звука";
+        AudioTileIcon.Text = audio ? "\uE71A" : "\uE720";
+        AudioTileState.Visibility = audio ? Visibility.Visible : Visibility.Collapsed;
+        AudioTileState.Text = audio ? AudioRecorderService.SourceName(App.AudioRecorder.Source) : "";
+
+        bool rec = App.Recorder.IsRecording;
+        RecordTileText.Text = rec ? "Остановить запись" : "Запись экрана";
+        RecordTileIcon.Text = rec ? "\uE71A" : "\uE714";
+        RecordTileState.Visibility = rec ? Visibility.Visible : Visibility.Collapsed;
+    }
+
+    private async void AreaTile_Click(object sender, RoutedEventArgs e)
+    {
+        HideIsland();
+        await Task.Delay(350);
+        ScreenTools.WinShift('S');
+    }
+
+    private async void FullTile_Click(object sender, RoutedEventArgs e)
+    {
+        HideIsland();
+        await Task.Delay(400);
+        try
+        {
+            string path = ScreenTools.TakeFullScreenshot();
+            App.Pill.ShowNotification(new NotificationItem
+            {
+                AppId = "screenshot",
+                AppName = "Скриншот",
+                AppIcon = ShellHelper.GetIcon(path),
+                Title = "Скриншот сохранён и скопирован",
+                Body = System.IO.Path.GetFileName(path) + " — нажми, чтобы открыть",
+                Time = DateTime.Now,
+                Click = () => ShellHelper.Open(path),
+            });
+        }
+        catch (Exception ex)
+        {
+            App.LogError(ex);
+        }
+    }
+
+    // ---------- заметки ----------
+
+    private Note? _currentNote;
+    private DispatcherTimer? _noteSaveTimer;
+
+    private void UpdateNotesTile()
+    {
+        int count = App.Notes.Notes.Count(n => !string.IsNullOrWhiteSpace(n.Text));
+        NotesTileState.Text = count == 0 ? "пусто" : $"{count} шт.";
+    }
+
+    private void NotesTile_Click(object sender, RoutedEventArgs e)
+    {
+        ShowSubView(NotesView);
+        ShowNotesList();
+    }
+
+    private void ShowNotesList()
+    {
+        if (_currentNote != null) SaveCurrentNote();
+        _currentNote = null;
+        NoteEditor.Visibility = Visibility.Collapsed;
+        NotesListScroll.Visibility = Visibility.Visible;
+        NoteDeleteButton.Visibility = Visibility.Collapsed;
+        NoteNewButton.Visibility = Visibility.Visible;
+        NotesHeader.Text = "Заметки";
+
+        App.Notes.Notes.RemoveAll(n => string.IsNullOrWhiteSpace(n.Text));
+        NotesList.Children.Clear();
+        foreach (Note note in App.Notes.Notes.OrderByDescending(n => n.Updated))
+        {
+            var texts = new StackPanel();
+            texts.Children.Add(new TextBlock
+            {
+                Text = note.Title, FontSize = 14, FontWeight = FontWeights.SemiBold, TextTrimming = TextTrimming.CharacterEllipsis,
+                Foreground = (Brush)FindResource("TextMain"), FontFamily = (FontFamily)FindResource("UiFont"),
+            });
+            texts.Children.Add(new TextBlock
+            {
+                Text = (note.Updated.Date == DateTime.Today ? note.Updated.ToString("HH:mm") : note.Updated.ToString("d MMM", Ru))
+                       + (note.Preview.Length > 0 ? "  " + note.Preview : ""),
+                FontSize = 12.5, TextTrimming = TextTrimming.CharacterEllipsis,
+                Foreground = (Brush)FindResource("TextDim"), FontFamily = (FontFamily)FindResource("UiFont"),
+            });
+            var card = new Border
+            {
+                Child = texts,
+                Background = new SolidColorBrush(Theme.Rgb(0x17, 0x17, 0x1D)),
+                CornerRadius = new CornerRadius(12),
+                Padding = new Thickness(14, 10, 14, 10),
+                Margin = new Thickness(0, 0, 0, 6),
+                Cursor = Cursors.Hand,
+            };
+            card.MouseLeftButtonUp += (_, _) => OpenNote(note);
+            NotesList.Children.Add(card);
+        }
+        if (NotesList.Children.Count == 0)
+            NotesList.Children.Add(Text("Заметок пока нет. Нажми «+ Новая».", 13.5, dim: true));
+        UpdateNotesTile();
+    }
+
+    private void OpenNote(Note note)
+    {
+        _currentNote = note;
+        NotesListScroll.Visibility = Visibility.Collapsed;
+        NoteEditor.Visibility = Visibility.Visible;
+        NoteDeleteButton.Visibility = Visibility.Visible;
+        NoteNewButton.Visibility = Visibility.Collapsed;
+        NotesHeader.Text = note.Updated.ToString("d MMMM, HH:mm", Ru);
+        NoteEditor.Text = note.Text;
+        NoteEditor.CaretIndex = NoteEditor.Text.Length;
+        Window.GetWindow(this)?.Activate();
+        NoteEditor.Focus();
+    }
+
+    private void NoteNew_Click(object sender, RoutedEventArgs e) => OpenNote(App.Notes.Create());
+
+    private void NoteDelete_Click(object sender, RoutedEventArgs e)
+    {
+        if (_currentNote == null) return;
+        Note note = _currentNote;
+        _currentNote = null;
+        App.Notes.Delete(note);
+        ShowNotesList();
+    }
+
+    private void NotesBack_Click(object sender, RoutedEventArgs e)
+    {
+        if (_currentNote != null) ShowNotesList();
+        else Back_Click(sender, e);
+    }
+
+    private void NoteEditor_TextChanged(object sender, TextChangedEventArgs e)
+    {
+        if (_currentNote == null) return;
+        _currentNote.Text = NoteEditor.Text;
+        _currentNote.Updated = DateTime.Now;
+        // сохраняем через секунду после последнего нажатия
+        _noteSaveTimer ??= CreateNoteSaveTimer();
+        _noteSaveTimer.Stop();
+        _noteSaveTimer.Start();
+    }
+
+    private DispatcherTimer CreateNoteSaveTimer()
+    {
+        var t = new DispatcherTimer { Interval = TimeSpan.FromSeconds(1) };
+        t.Tick += (_, _) =>
+        {
+            t.Stop();
+            App.Notes.Save();
+        };
+        return t;
+    }
+
+    private void SaveCurrentNote()
+    {
+        _noteSaveTimer?.Stop();
+        App.Notes.Save();
+    }
+
+    // ---------- система ----------
+
+    public void UpdateSystem()
+    {
+        if (_current == "control" && IsVisible)
+        {
+            UpdateControlStats(App.SystemMonitor.Current);
+            return;
+        }
+        if (_current != "system" || !IsVisible) return;
+        SystemContent.Children.Clear();
+        SystemSnapshot? snap = App.SystemMonitor.Current;
+
+        if (snap == null)
+        {
+            SystemContent.Children.Add(Text("Собираю данные с датчиков… первый раз это занимает пару секунд.", 13.5, dim: true, top: 6));
+            return;
+        }
+
+        var grid = new System.Windows.Controls.Primitives.UniformGrid { Columns = 2 };
+        grid.Children.Add(ChipCard("Процессор", "\uE950", snap.Cpu, null));
+        grid.Children.Add(ChipCard("Видеокарта", "\uE7F4", snap.Gpu, null));
+        SystemContent.Children.Add(grid);
+
+        // оперативная память
+        var ram = new StackPanel();
+        ram.Children.Add(CardHeader("\uE964", "Оперативная память"));
+        double ramPct = snap.RamTotalGb > 0 ? snap.RamUsedGb / snap.RamTotalGb * 100 : 0;
+        var ramRow = new DockPanel { Margin = new Thickness(0, 4, 0, 0) };
+        var ramText = Text($"{snap.RamUsedGb:0.0} из {snap.RamTotalGb:0.0} ГБ", 13.5, dim: true);
+        DockPanel.SetDock(ramText, Dock.Right);
+        ramRow.Children.Add(ramText);
+        ramRow.Children.Add(Text($"{ramPct:0}%", 22, bold: true));
+        ram.Children.Add(ramRow);
+        ram.Children.Add(Bar(ramPct, LoadColor(ramPct)));
+        SystemContent.Children.Add(Card(ram));
+
+        if (App.Settings.BatteryEnabled) SystemContent.Children.Add(BatteryCard());
+
+        // все датчики температуры
+        var temps = new StackPanel();
+        temps.Children.Add(CardHeader("\uE9CA", "Температуры по датчикам"));
+        if (snap.Temperatures.Count > 0)
+        {
+            double max = snap.Temperatures.Max(t => t.Celsius);
+            TempSensor hottest = snap.Temperatures.First(t => t.Celsius == max);
+            var summary = Text($"Самое горячее: {hottest.Group} — {hottest.Name}, {max:0}°", 13, dim: true);
+            summary.Margin = new Thickness(0, 0, 0, 6);
+            temps.Children.Add(summary);
+            foreach (IGrouping<string, TempSensor> group in snap.Temperatures.GroupBy(t => t.Group))
+            {
+                temps.Children.Add(Text(group.Key, 12.5, bold: true, top: 8));
+                foreach (TempSensor t in group.OrderByDescending(t => t.Celsius))
+                {
+                    var row = new DockPanel { Margin = new Thickness(0, 3, 0, 0) };
+                    var value = new TextBlock
+                    {
+                        Text = $"{t.Celsius:0}°", FontSize = 13.5, FontWeight = FontWeights.SemiBold,
+                        Foreground = new SolidColorBrush(TempColor(t.Celsius)),
+                    };
+                    DockPanel.SetDock(value, Dock.Right);
+                    row.Children.Add(value);
+                    row.Children.Add(Text(t.Name, 13, dim: true));
+                    temps.Children.Add(row);
+                }
+            }
+        }
+        else
+        {
+            temps.Children.Add(Text("Датчики температуры недоступны.", 13, dim: true));
+        }
+        SystemContent.Children.Add(Card(temps));
+
+        // подсказка про права администратора
+        if (snap.Cpu?.Temperature == null && SystemMonitorService.EnableSensorsInstead is { } enableSensors)
+        {
+            // Док: от администратора его не перезапускаем — температуру даёт помощник датчиков
+            var hint = new StackPanel();
+            hint.Children.Add(Text("Температуру процессора Windows отдаёт только с правами администратора и драйвером PawnIO. " +
+                                   "Док от администратора запускать не нужно: включи маленький помощник датчиков — он прочитает температуру за него.", 13, dim: true));
+            var buttons = new StackPanel { Orientation = Orientation.Horizontal, Margin = new Thickness(0, 10, 0, 0) };
+            var sensors = new Button { Content = "Включить датчик температуры", Style = (Style)FindResource("FlatButton"), Margin = new Thickness(0, 0, 8, 0) };
+            sensors.Click += (_, _) => enableSensors();
+            buttons.Children.Add(sensors);
+            var pawnIo = new Button { Content = "Скачать PawnIO", Style = (Style)FindResource("FlatButton"), Margin = new Thickness(0) };
+            pawnIo.Click += (_, _) => ShellHelper.Open("https://github.com/namazso/PawnIO.Setup/releases");
+            buttons.Children.Add(pawnIo);
+            hint.Children.Add(buttons);
+            SystemContent.Children.Add(Card(hint));
+        }
+        else if (SystemMonitorService.EnableSensorsInstead == null && (!snap.IsAdmin || snap.Cpu?.Temperature == null))
+        {
+            var hint = new StackPanel();
+            hint.Children.Add(Text(snap.IsAdmin
+                ? "Температура процессора не читается. Установи драйвер PawnIO (через него LibreHardwareMonitor читает датчики CPU) и перезапусти остров."
+                : "Температуру процессора и часть датчиков платы Windows отдаёт только программам с правами администратора (и с установленным драйвером PawnIO).", 13, dim: true));
+            var buttons = new StackPanel { Orientation = Orientation.Horizontal, Margin = new Thickness(0, 10, 0, 0) };
+            if (!snap.IsAdmin)
+            {
+                var admin = new Button { Content = "Перезапустить от администратора", Style = (Style)FindResource("FlatButton"), Margin = new Thickness(0, 0, 8, 0) };
+                admin.Click += (_, _) =>
+                {
+                    if (SystemMonitorService.RestartAsAdmin()) App.Quit();
+                };
+                buttons.Children.Add(admin);
+            }
+            var pawn = new Button { Content = "Скачать PawnIO", Style = (Style)FindResource("FlatButton"), Margin = new Thickness(0) };
+            pawn.Click += (_, _) => ShellHelper.Open("https://github.com/namazso/PawnIO.Setup/releases");
+            buttons.Children.Add(pawn);
+            hint.Children.Add(buttons);
+            SystemContent.Children.Add(Card(hint));
+        }
+    }
+
+    private Border Card(UIElement child) => new()
+    {
+        Child = child,
+        Background = new SolidColorBrush(Theme.Rgb(0x17, 0x17, 0x1D)),
+        CornerRadius = new CornerRadius(16),
+        Padding = new Thickness(14, 12, 14, 12),
+        Margin = new Thickness(0, 0, 0, 10),
+    };
+
+    private StackPanel CardHeader(string glyph, string title)
+    {
+        var header = new StackPanel { Orientation = Orientation.Horizontal, Margin = new Thickness(0, 0, 0, 4) };
+        header.Children.Add(new TextBlock
+        {
+            Text = glyph, FontFamily = (FontFamily)FindResource("Icons"), FontSize = 14,
+            Foreground = (Brush)FindResource("TextDim"), VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(0, 0, 8, 0),
+        });
+        header.Children.Add(Text(title, 13.5, bold: true));
+        return header;
+    }
+
+    private Border ChipCard(string title, string glyph, ChipStats? chip, string? _)
+    {
+        var body = new StackPanel();
+        body.Children.Add(CardHeader(glyph, title));
+        if (chip == null)
+        {
+            body.Children.Add(Text("Нет данных", 13, dim: true));
+            var empty = Card(body);
+            empty.Margin = new Thickness(0, 0, title == "Процессор" ? 5 : 0, 10);
+            empty.Margin = new Thickness(title == "Процессор" ? 0 : 5, 0, title == "Процессор" ? 5 : 0, 10);
+            return empty;
+        }
+
+        var name = Text(chip.Name, 11.5, dim: true);
+        name.TextTrimming = TextTrimming.CharacterEllipsis;
+        name.TextWrapping = TextWrapping.NoWrap;
+        name.ToolTip = chip.Name;
+        body.Children.Add(name);
+
+        // температура крупно
+        var temp = new TextBlock
+        {
+            Text = chip.Temperature is double t ? $"{t:0}°" : "—°",
+            FontSize = 34, FontWeight = FontWeights.SemiBold, Margin = new Thickness(0, 4, 0, 0),
+            Foreground = new SolidColorBrush(chip.Temperature is double tc ? TempColor(tc) : Theme.FgRgb(0xA0, 0xA0, 0xAA)),
+            FontFamily = new FontFamily("Segoe UI Variable Display, Segoe UI"),
+            ToolTip = chip.Temperature == null ? "Нужны права администратора" : null,
+        };
+        body.Children.Add(temp);
+
+        double load = chip.Load ?? 0;
+        var loadRow = new DockPanel { Margin = new Thickness(0, 4, 0, 0) };
+        var loadValue = Text(chip.Load is double l ? $"{l:0}%" : "—", 13, bold: true);
+        DockPanel.SetDock(loadValue, Dock.Right);
+        loadRow.Children.Add(loadValue);
+        loadRow.Children.Add(Text("Нагрузка", 13, dim: true));
+        body.Children.Add(loadRow);
+        body.Children.Add(Bar(load, LoadColor(load)));
+
+        body.Children.Add(StatRow("Частота", chip.ClockMHz is double mhz ? (mhz >= 1000 ? $"{mhz / 1000:0.00} ГГц" : $"{mhz:0} МГц") : "—"));
+        if (chip.Power is double w) body.Children.Add(StatRow("Мощность", $"{w:0} Вт"));
+        if (chip.MemoryTotalGb is double total && total > 0)
+            body.Children.Add(StatRow("Видеопамять", $"{chip.MemoryUsedGb ?? 0:0.0} / {total:0.0} ГБ"));
+
+        Border card = Card(body);
+        card.Margin = new Thickness(title == "Процессор" ? 0 : 5, 0, title == "Процессор" ? 5 : 0, 10);
+        return card;
+    }
+
+    private DockPanel StatRow(string label, string value)
+    {
+        var row = new DockPanel { Margin = new Thickness(0, 6, 0, 0) };
+        var v = Text(value, 13, bold: true);
+        DockPanel.SetDock(v, Dock.Right);
+        row.Children.Add(v);
+        row.Children.Add(Text(label, 13, dim: true));
+        return row;
+    }
+
+    private static Grid Bar(double percent, Color color, bool thin = false)
+    {
+        double h = thin ? 3 : 5;
+        var bar = new Grid { Height = h, Margin = new Thickness(0, 5, 0, 0) };
+        bar.Children.Add(new Border { Background = new SolidColorBrush(Color.FromArgb(thin ? (byte)0x1F : (byte)0x33, 0xFF, 0xFF, 0xFF)), CornerRadius = new CornerRadius(h / 2) });
+        var fill = new Border { Background = new SolidColorBrush(color), CornerRadius = new CornerRadius(h / 2), HorizontalAlignment = HorizontalAlignment.Left };
+        bar.SizeChanged += (_, _) => fill.Width = bar.ActualWidth * Math.Clamp(percent / 100, 0, 1);
+        bar.Children.Add(fill);
+        return bar;
+    }
+
+    private static Color TempColor(double c) =>
+        c >= 85 ? Theme.Rgb(0xFF, 0x5A, 0x52) : c >= 70 ? Theme.Rgb(0xFF, 0xB0, 0x40) : c >= 55 ? Theme.Rgb(0xF5, 0xD7, 0x5A) : Theme.Rgb(0x6E, 0xE0, 0x9A);
+
+    private static Color LoadColor(double p) =>
+        p >= 90 ? Theme.Rgb(0xFF, 0x5A, 0x52) : p >= 70 ? Theme.Rgb(0xFF, 0xB0, 0x40) : Theme.Rgb(0x7C, 0x9C, 0xFF);
+
+    // ---------- Google Календарь и Задачи на «Главной» ----------
+
+    public void UpdateAgenda()
+    {
+        GoogleService g = App.Google;
+        CapsulSettings.Current?.UpdateGoogleStatus();
+        if (!g.IsSignedIn)
+        {
+            AgendaCard.Visibility = Visibility.Collapsed;
+            return;
+        }
+        AgendaCard.Visibility = Visibility.Visible;
+        AgendaContent.Children.Clear();
+
+        var head = new DockPanel { Margin = new Thickness(0, 0, 0, 4) };
+        var refresh = new Button { Content = "\uE72C", Style = (Style)FindResource("RoundIcon"), Width = 28, Height = 28, FontSize = 12, Margin = new Thickness(0), ToolTip = "Обновить" };
+        refresh.Click += async (_, _) => await g.RefreshAsync();
+        DockPanel.SetDock(refresh, Dock.Right);
+        head.Children.Add(refresh);
+        head.Children.Add(Text("Календарь и задачи", 14, bold: true));
+        AgendaContent.Children.Add(head);
+
+        if (g.LastError != null)
+            AgendaContent.Children.Add(Text("Google: " + g.LastError, 12.5, dim: true, top: 2));
+
+        var events = g.Events.Where(e => e.Start.Date <= DateTime.Today.AddDays(1)).Take(6).ToList();
+        if (events.Count == 0 && g.LastUpdate != default)
+            AgendaContent.Children.Add(Text("Сегодня и завтра событий нет.", 13, dim: true, top: 2));
+        foreach (CalendarEvent e in events)
+        {
+            var row = new DockPanel { Margin = new Thickness(0, 5, 0, 0) };
+            var time = new TextBlock
+            {
+                Text = e.AllDay ? (e.Start.Date == DateTime.Today ? "весь день" : "завтра") : e.IsNow ? "идёт" : (e.Start.Date == DateTime.Today ? "" : "завтра ") + e.Start.ToString("HH:mm"),
+                Width = 92, FontSize = 12.5, VerticalAlignment = VerticalAlignment.Center,
+                Foreground = e.IsNow ? new SolidColorBrush(Theme.Rgb(0x6E, 0xE0, 0x9A)) : (Brush)FindResource("TextDim"),
+                FontFamily = (FontFamily)FindResource("UiFont"),
+            };
+            DockPanel.SetDock(time, Dock.Left);
+            row.Children.Add(time);
+            var title = Text(e.Title, 13.5);
+            title.TextTrimming = TextTrimming.CharacterEllipsis;
+            title.ToolTip = e.When + (e.Calendar.Length > 0 ? " · " + e.Calendar : "") + (string.IsNullOrWhiteSpace(e.Location) ? "" : "\n" + e.Location);
+            row.Children.Add(title);
+            AgendaContent.Children.Add(row);
+        }
+
+        if (g.Tasks.Count > 0)
+        {
+            AgendaContent.Children.Add(Text("ЗАДАЧИ", 11, dim: true, bold: true, top: 10));
+            foreach (GoogleTask t in g.Tasks.Take(6))
+            {
+                var box = new CheckBox { Style = (Style)FindResource("SetCheck"), Margin = new Thickness(0, 3, 0, 0) };
+                var label = new StackPanel();
+                label.Children.Add(new TextBlock { Text = t.Title, TextWrapping = TextWrapping.Wrap });
+                if (t.Due is DateTime due)
+                    label.Children.Add(new TextBlock
+                    {
+                        Text = due < DateTime.Today ? "просрочено · " + due.ToString("d MMM", Ru) : due == DateTime.Today ? "сегодня" : due == DateTime.Today.AddDays(1) ? "завтра" : due.ToString("d MMM", Ru),
+                        FontSize = 11, Foreground = due < DateTime.Today ? new SolidColorBrush(Theme.Rgb(0xFF, 0x8A, 0x80)) : (Brush)FindResource("TextDim"),
+                    });
+                box.Content = label;
+                box.Click += async (_, _) =>
+                {
+                    box.IsEnabled = false;
+                    try { await g.CompleteTaskAsync(t); }
+                    catch (Exception ex) { box.IsChecked = false; box.IsEnabled = true; box.ToolTip = ex.Message; }
+                };
+                AgendaContent.Children.Add(box);
+            }
+            if (g.Tasks.Count > 6) AgendaContent.Children.Add(Text($"и ещё {g.Tasks.Count - 6}", 12, dim: true, top: 2));
+        }
+    }
+
+    // ---------- заряд устройств ----------
+
+    public void UpdateBatteries()
+    {
+        if (_current == "system" && IsVisible) UpdateSystem();
+    }
+
+    private Border BatteryCard()
+    {
+        var box = new StackPanel();
+        box.Children.Add(CardHeader("\uE83F", "Заряд устройств"));
+        IReadOnlyList<DeviceBattery> devices = App.Batteries.Devices;
+        if (devices.Count == 0)
+        {
+            box.Children.Add(Text("Беспроводных устройств с батареей не видно. Наушники и мышь включены?", 13, dim: true));
+            box.Children.Add(Text(DeviceBatteryService.HeadsetControlAvailable
+                ? "Заряд берётся из Windows (Bluetooth), из HeadsetControl и напрямую у JBL Quantum 350."
+                : "Заряд берётся из Windows (Bluetooth) и напрямую у JBL Quantum 350. Папки headsetcontrol рядом с программой нет — гарнитуры Logitech, SteelSeries, HyperX и др. не видны.", 12, dim: true, top: 4));
+            return Card(box);
+        }
+        foreach (DeviceBattery d in devices)
+        {
+            var row = new DockPanel { Margin = new Thickness(0, 6, 0, 0) };
+            var value = new TextBlock
+            {
+                Text = d.Charging ? $"\u26A1 {d.Percent}%" : $"{d.Percent}%",
+                FontSize = 15, FontWeight = FontWeights.SemiBold,
+                Foreground = new SolidColorBrush(BatteryColor(d.Percent)),
+            };
+            DockPanel.SetDock(value, Dock.Right);
+            row.Children.Add(value);
+            var icon = new TextBlock { Text = d.Glyph, FontFamily = new FontFamily("Segoe MDL2 Assets"), FontSize = 15, Margin = new Thickness(0, 1, 8, 0), Opacity = 0.8 };
+            DockPanel.SetDock(icon, Dock.Left);
+            row.Children.Add(icon);
+            row.Children.Add(Text(d.Name, 13.5));
+            box.Children.Add(row);
+            box.Children.Add(Bar(d.Percent, BatteryColor(d.Percent), thin: true));
+        }
+        return Card(box);
+    }
+
+    private static Color BatteryColor(double p) =>
+        p <= 10 ? Theme.Rgb(0xFF, 0x5A, 0x52) : p <= 20 ? Theme.Rgb(0xFF, 0xB0, 0x40) : Theme.Rgb(0x6E, 0xE0, 0x9A);
+
+    // ---------- общие мелочи (были в разделе zapret) ----------
+
+    private Button SmallButton(string text, Action click, bool accent = false)
+    {
+        var b = new Button
+        {
+            Content = text,
+            Style = (Style)FindResource("FlatButton"),
+            Margin = new Thickness(0, 0, 6, 6),
+            Padding = new Thickness(10, 5, 10, 5),
+            FontSize = 12.5,
+        };
+        if (accent) b.Background = new SolidColorBrush(Theme.Rgb(0x3A, 0x45, 0x80));
+        b.Click += (_, _) => click();
+        return b;
+    }
+
+    private static TextBox PortBox(string value) => new()
+    {
+        Text = value,
+        Width = 150,
+        Margin = new Thickness(6, 0, 12, 6),
+        Padding = new Thickness(6, 3, 6, 3),
+        FontSize = 12.5,
+        Background = new SolidColorBrush(Theme.Rgb(0x1F, 0x1F, 0x24)),
+        Foreground = new SolidColorBrush(Theme.FgRgb(0xF2, 0xF2, 0xF5)),
+        BorderBrush = new SolidColorBrush(Theme.Argb(0x44, 0xFF, 0xFF, 0xFF)),
+        CaretBrush = Theme.Brush(Colors.White),
+        FontFamily = new FontFamily("Cascadia Mono, Consolas"),
+    };
+
+    // ---------- «Не беспокоить» ----------
+
+    public void UpdateDnd()
+    {
+        AppSettings s = App.Settings;
+        CapsulSettings.Current?.LoadDnd();
+        CcDndCircle.Background = s.DndManual ? DndOn : TileOff;
+        CcDndState.Text = !s.DndManual ? "Выключено"
+            : App.DndUntil is DateTime until ? $"До {until:HH:mm}" : "Включено";
+        CcDndOff.Visibility = s.DndManual ? Visibility.Visible : Visibility.Collapsed;
+    }
+
+    // ---------- таймер, Pomodoro, напоминания ----------
+
+    private void FocusTile_Click(object sender, RoutedEventArgs e) => ShowFocus();
+
+    public void ShowFocus()
+    {
+        if (!IsVisible || _current != "home") ShowTab("home", activate: true);
+        ShowSubView(FocusView);
+        BuildFocus();
+    }
+
+    private void UpdateFocusTile()
+    {
+        FocusTimerService f = App.FocusTimer;
+        int count = App.Reminders.Items.Count;
+        FocusTileState.Text = f.Active ? $"{f.Label} · {FocusTimerService.Format(f.Remaining)}"
+            : count > 0 ? $"напоминаний: {count}" : "";
+        FocusTileState.Visibility = FocusTileState.Text.Length > 0 ? Visibility.Visible : Visibility.Collapsed;
+    }
+
+    /// <summary>Таймер изменился — перерисовать экран, если он открыт (раз в секунду обновляем только цифры).</summary>
+    public void UpdateFocus()
+    {
+        if (_current == "home" && HomeView.Visibility == Visibility.Visible) UpdateFocusTile();
+        if (FocusView.Visibility == Visibility.Visible) BuildFocus();
+    }
+
+    private TextBlock? _focusTime;
+    private DispatcherTimer? _focusTicker;
+
+    private void BuildFocus()
+    {
+        FocusContent.Children.Clear();
+        FocusTimerService f = App.FocusTimer;
+
+        // --- таймер ---
+        var timer = new StackPanel();
+        timer.Children.Add(CardHeader("\uE916", "Таймер"));
+        if (f.Active)
+        {
+            _focusTime = Text(FocusTimerService.Format(f.Remaining), 34);
+            _focusTime.FontWeight = FontWeights.SemiBold;
+            _focusTime.Margin = new Thickness(0, 4, 0, 0);
+            timer.Children.Add(Text(f.Label + (f.Paused ? " · пауза" : ""), 13, dim: true));
+            timer.Children.Add(_focusTime);
+            var controls = new WrapPanel { Margin = new Thickness(0, 8, 0, 0) };
+            controls.Children.Add(SmallButton(f.Paused ? "Продолжить" : "Пауза", f.TogglePause, accent: true));
+            controls.Children.Add(SmallButton("+1 мин", () => f.AddMinutes(1)));
+            controls.Children.Add(SmallButton("+5 мин", () => f.AddMinutes(5)));
+            controls.Children.Add(SmallButton("Стоп", f.Stop));
+            timer.Children.Add(controls);
+        }
+        else
+        {
+            var presets = new WrapPanel { Margin = new Thickness(0, 4, 0, 0) };
+            foreach (int min in new[] { 1, 3, 5, 10, 15, 25, 30, 45, 60 })
+                presets.Children.Add(SmallButton(min < 60 ? $"{min} мин" : "1 час", () => f.Start(TimeSpan.FromMinutes(min))));
+            timer.Children.Add(presets);
+            var custom = new DockPanel { Margin = new Thickness(0, 4, 0, 0) };
+            TextBox box = PortBox("");
+            box.Width = 220;
+            box.ToolTip = "Например: 7, 1:30, 1 ч 20 мин, 90 с";
+            var start = SmallButton("Запустить", () =>
+            {
+                if (CommandService.TryParseDuration(box.Text, out TimeSpan d, out string rest))
+                    f.Start(d, rest.Length > 0 ? char.ToUpper(rest[0]) + rest[1..] : "");
+            });
+            box.KeyDown += (_, a) =>
+            {
+                if (a.Key != Key.Enter) return;
+                if (CommandService.TryParseDuration(box.Text, out TimeSpan d, out string rest))
+                    f.Start(d, rest.Length > 0 ? char.ToUpper(rest[0]) + rest[1..] : "");
+            };
+            custom.Children.Add(box);
+            custom.Children.Add(start);
+            timer.Children.Add(custom);
+        }
+        FocusContent.Children.Add(Card(timer));
+
+        // --- Pomodoro ---
+        AppSettings s = App.Settings;
+        var pomo = new StackPanel();
+        pomo.Children.Add(CardHeader("\uE945", "Pomodoro"));
+        pomo.Children.Add(Text($"{s.PomodoroWork} минут работы → {s.PomodoroBreak} минут отдыха, каждый четвёртый перерыв — {s.PomodoroLong} минут. Длительность меняется в настройках.", 12.5, dim: true));
+        if (f.Pomodoro)
+            pomo.Children.Add(Text(f.IsBreak ? "Сейчас перерыв" : $"Сейчас фокус, отрезок {f.Round} из 4", 13, top: 6));
+        var pomoButtons = new WrapPanel { Margin = new Thickness(0, 8, 0, 0) };
+        pomoButtons.Children.Add(f.Pomodoro
+            ? SmallButton("Остановить Pomodoro", f.Stop)
+            : SmallButton("Начать Pomodoro", f.StartPomodoro, accent: true));
+        pomo.Children.Add(pomoButtons);
+        FocusContent.Children.Add(Card(pomo));
+
+        // --- напоминания ---
+        var rem = new StackPanel();
+        rem.Children.Add(CardHeader("\uE823", "Напоминания"));
+        rem.Children.Add(Text("Например: «в 18:30 позвонить маме», «через 20 мин духовка», «завтра в 9 врач», «каждый день в 9:00 таблетки», «по будням в 8 зарядка».", 12.5, dim: true));
+        var add = new DockPanel { Margin = new Thickness(0, 8, 0, 0) };
+        TextBox remBox = PortBox("");
+        remBox.Width = 380;
+        remBox.FontFamily = new FontFamily("Segoe UI Variable Text, Segoe UI");
+        var status = Text("", 12.5, dim: true, top: 4);
+        void AddReminder()
+        {
+            if (!CommandService.TryParseReminder(remBox.Text, out DateTime due, out string what, out string repeat))
+            {
+                status.Text = "Не понял время — начни с «в 18:30», «через 20 мин», «завтра в 9» или «каждый день в 9:00»";
+                return;
+            }
+            App.Reminders.Add(what.Length > 0 ? char.ToUpper(what[0]) + what[1..] : "Напоминание", due, repeat);
+        }
+        remBox.KeyDown += (_, a) => { if (a.Key == Key.Enter) AddReminder(); };
+        add.Children.Add(remBox);
+        add.Children.Add(SmallButton("Добавить", AddReminder, accent: true));
+        rem.Children.Add(add);
+        rem.Children.Add(status);
+
+        foreach (Reminder r in App.Reminders.Upcoming)
+        {
+            var row = new DockPanel { Margin = new Thickness(0, 6, 0, 0) };
+            Reminder item = r;
+            var del = SmallButton("\uE711", () => App.Reminders.Remove(item));
+            del.FontFamily = (FontFamily)FindResource("Icons");
+            del.ToolTip = "Удалить";
+            del.Margin = new Thickness(8, 0, 0, 0);
+            DockPanel.SetDock(del, Dock.Right);
+            row.Children.Add(del);
+            var when = Text(CommandService.FormatDue(r.Due) + (r.Repeat != "none" ? $" · {r.RepeatName}" : ""), 12.5, dim: true);
+            when.Width = 210;
+            row.Children.Add(when);
+            row.Children.Add(Text(r.Text, 13.5));
+            rem.Children.Add(row);
+        }
+        if (App.Reminders.Items.Count == 0) rem.Children.Add(Text("Пока нет напоминаний", 13, dim: true, top: 8));
+        rem.Children.Add(Text("Ещё быстрее — из быстрой строки: " + App.Settings.CommandHotkey + " → «напомни …»", 12, dim: true, top: 10));
+        FocusContent.Children.Add(Card(rem));
+
+        // цифры таймера обновляем раз в секунду без перестройки экрана
+        _focusTicker ??= new DispatcherTimer { Interval = TimeSpan.FromSeconds(1) };
+        _focusTicker.Tick -= FocusTicker_Tick;
+        _focusTicker.Tick += FocusTicker_Tick;
+        _focusTicker.Start();
+    }
+
+    private void FocusTicker_Tick(object? sender, EventArgs e)
+    {
+        if (FocusView.Visibility != Visibility.Visible || !IsVisible)
+        {
+            _focusTicker?.Stop();
+            return;
+        }
+        if (_focusTime != null && App.FocusTimer.Active) _focusTime.Text = FocusTimerService.Format(App.FocusTimer.Remaining);
+    }
+
+}

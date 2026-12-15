@@ -9,6 +9,7 @@ public static class NvidiaSmiMonitor
     public static async Task<(double? Utilization, double? TemperatureCelsius, double? MemoryUsedBytes, double? MemoryTotalBytes)> CaptureAsync(
         CancellationToken cancellationToken = default)
     {
+        cancellationToken.ThrowIfCancellationRequested();
         var executable = FindExecutable();
         if (executable is null) return (null, null, null, null);
 
@@ -67,6 +68,7 @@ public static class NvidiaSmiMonitor
         {
             return (null, null, null, null);
         }
+        catch (OperationCanceledException) { throw; }
         catch
         {
             return (null, null, null, null);

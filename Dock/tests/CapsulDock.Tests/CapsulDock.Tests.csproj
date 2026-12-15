@@ -1,0 +1,56 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <!-- Тесты чистой логики Дока: файлы без WPF подключаются ссылкой, сам Док не собирается. -->
+  <PropertyGroup>
+    <TargetFramework>net10.0</TargetFramework>
+    <ImplicitUsings>disable</ImplicitUsings>
+    <Nullable>enable</Nullable>
+    <IsPackable>false</IsPackable>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="../../../src/Capsule.Core/Capsule.Core.csproj" />
+    <ProjectReference Include="../../../src/Capsule.Monitor/Capsule.Monitor.csproj" />
+    <Compile Include="..\..\src\CapsulDock\Services\SettingsFile.cs" Link="SettingsFile.cs" />
+    <Compile Include="../../src/CapsulDock/Services/ErrorJournal.cs" Link="ErrorJournal.cs" />
+    <Compile Include="..\..\src\CapsulDock\Capsul\Services\CalendarWrite.cs" Link="CalendarWrite.cs" />
+    <Compile Include="..\..\src\CapsulDock\Capsul\Services\SleepPhrases.cs" Link="SleepPhrases.cs" />
+    <Compile Include="..\..\src\CapsulDock\Capsul\Services\AssistantName.cs" Link="AssistantName.cs" />
+    <Compile Include="..\..\src\CapsulDock\Capsul\Services\CommandMatcher.cs" Link="CommandMatcher.cs" />
+    <Compile Include="..\..\src\CapsulDock\Capsul\Services\VoiceParse.cs" Link="VoiceParse.cs" />
+    <Compile Include="..\..\src\CapsulDock\Services\Recurrence.cs" Link="Recurrence.cs" />
+    <Compile Include="..\..\src\CapsulDock\Services\BackupArchive.cs" Link="BackupArchive.cs" />
+    <Compile Include="..\..\src\CapsulDock\Services\Stacks.cs" Link="Stacks.cs" />
+    <Compile Include="..\..\src\CapsulDock\Services\QuickCalc.cs" Link="QuickCalc.cs" />
+    <Compile Include="..\..\src\CapsulDock\Services\QuickSearch.cs" Link="QuickSearch.cs" />
+    <Compile Include="..\..\src\CapsulDock\Services\OverviewLayout.cs" Link="OverviewLayout.cs" />
+    <Compile Include="..\..\src\CapsulDock\Services\QuickLookRules.cs" Link="QuickLookRules.cs" />
+    <Compile Include="..\..\src\CapsulDock\Services\CapsLayout.cs" Link="CapsLayout.cs" />
+    <Compile Include="..\..\src\CapsulDock\Services\CapsCoverage.cs" Link="CapsCoverage.cs" />
+    <Compile Include="..\..\src\CapsulDock\Services\BrainMotion.cs" Link="BrainMotion.cs" />
+    <Compile Include="..\..\src\CapsulDock\Services\BrainRim.cs" Link="BrainRim.cs" />
+    <Compile Include="..\..\src\CapsulDock\Capsul\Services\KnowledgeCard.cs" Link="KnowledgeCard.cs" />
+    <Compile Include="..\..\src\CapsulDock\Capsul\Services\CalendarDay.cs" Link="CalendarDay.cs" />
+    <Compile Include="..\..\src\CapsulDock\Capsul\Services\DrawPhrases.cs" Link="DrawPhrases.cs" />
+    <Compile Include="..\..\src\CapsulDock\Services\EWeLink\EWeLinkApi.cs" Link="EWeLink\EWeLinkApi.cs" />
+    <Compile Include="..\..\src\CapsulDock\Services\EWeLink\EWeLinkClient.cs" Link="EWeLink\EWeLinkClient.cs" />
+    <Compile Include="..\..\src\CapsulDock\Services\EWeLink\SmartHomeVoice.cs" Link="EWeLink\SmartHomeVoice.cs" />
+    <Compile Include="..\..\src\CapsulDock\Services\LayoutRules.cs" Link="LayoutRules.cs" />
+    <Compile Include="..\..\src\CapsulDock\Services\ScreenAskRules.cs" Link="ScreenAskRules.cs" />
+    <Compile Include="..\..\src\CapsulDock\Services\Phone\KdeProtocol.cs" Link="Phone\KdeProtocol.cs" />
+    <Compile Include="..\..\src\CapsulDock\Services\Phone\KdeCert.cs" Link="Phone\KdeCert.cs" />
+    <Compile Include="..\..\src\CapsulDock\Services\Phone\KdeConnectHost.cs" Link="Phone\KdeConnectHost.cs" />
+    <Compile Include="..\..\src\CapsulDock\Capsul\Services\Habits\HabitAnalyzer.cs" Link="Habits\HabitAnalyzer.cs" />
+    <Compile Include="..\..\src\CapsulDock\Capsul\Services\Habits\HabitPhrases.cs" Link="Habits\HabitPhrases.cs" />
+    <Compile Include="..\..\src\CapsulDock\Capsul\Services\Learning\LearningRules.cs" Link="Learning\LearningRules.cs" />
+    <Compile Include="..\..\src\CapsulDock\Capsul\Services\SafetyRules.cs" Link="SafetyRules.cs" />
+    <Compile Include="../../src/CapsulDock/Capsul/Services/ReleaseAsset.cs" Link="ReleaseAsset.cs" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <PackageReference Include="Microsoft.NET.Test.Sdk" Version="17.14.1" />
+    <PackageReference Include="xunit" Version="2.9.3" />
+    <PackageReference Include="xunit.runner.visualstudio" Version="3.1.4" />
+  </ItemGroup>
+
+</Project>

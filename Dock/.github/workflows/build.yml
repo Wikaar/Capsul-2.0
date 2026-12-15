@@ -1,0 +1,62 @@
+name: Build
+
+on:
+  push:
+  pull_request:
+  workflow_dispatch:
+
+jobs:
+  build:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: '10.0.x'
+
+      - name: Build
+        run: dotnet build src/CapsulDock/CapsulDock.csproj -c Release
+
+      - name: Tests
+        run: dotnet test tests/CapsulDock.Tests/CapsulDock.Tests.csproj -c Release --logger "console;verbosity=normal"
+
+      - name: Publish (проверка самодостаточной сборки)
+        run: dotnet publish src/CapsulDock/CapsulDock.csproj -c Release -r win-x64 --self-contained true -o publish
+
+      - name: Publish sensors helper (sensors\CapsulSensors.exe — одним файлом, ставится в Program Files)
+        run: dotnet publish src/CapsulSensors/CapsulSensors.csproj -c Release -r win-x64 --self-contained true -o publish/sensors
+
+      - name: Sample plugin (пример DLL-плагина — plugin-samples\HelloPlugin)
+        shell: pwsh
+        run: |
+          dotnet build plugins/HelloPlugin/HelloPlugin.csproj -c Release -o plugin-out
+          New-Item -ItemType Directory -Force -Path publish/plugin-samples/HelloPlugin | Out-Null
+          Copy-Item plugin-out/HelloPlugin.dll publish/plugin-samples/HelloPlugin/
+          if (-not (Test-Path publish/CapsulDock.PluginApi.dll)) { throw 'CapsulDock.PluginApi.dll missing next to CapsulDock.exe' }
+          # плагин Synology NAS — со своими библиотеками, но без контракта (он у Дока)
+          dotnet build plugins/SynologyPlugin/SynologyPlugin.csproj -c Release -o synology-out
+          New-Item -ItemType Directory -Force -Path publish/plugin-samples/SynologyPlugin | Out-Null
+          Get-ChildItem synology-out -Filter *.dll | Where-Object { $_.Name -ne 'CapsulDock.PluginApi.dll' } | Copy-Item -Destination publish/plugin-samples/SynologyPlugin/
+          if (-not (Test-Path publish/plugin-samples/SynologyPlugin/SynologyPlugin.dll)) { throw 'SynologyPlugin.dll missing' }
+
+      - name: Check sensors helper (один файл в sensors\)
+        shell: pwsh
+        run: |
+          if (-not (Test-Path publish/sensors/CapsulSensors.exe)) { throw 'sensors/CapsulSensors.exe missing' }
+          if (Test-Path publish/CapsulSensors.exe) { throw 'CapsulSensors.exe must not lie next to CapsulDock.exe' }
+          Get-ChildItem publish/sensors | Format-Table Name, Length
+
+      - name: Check brain core (ролик и шейдер мозга в сборке)
+        shell: pwsh
+        run: |
+          if (-not (Test-Path publish/Assets/brain.mp4)) { throw 'Assets/brain.mp4 missing' }
+          $dll = [IO.File]::ReadAllText('publish/CapsulDock.dll', [Text.Encoding]::ASCII)
+          foreach ($r in 'Capsul.BrainVideo.ps', 'Capsul.BrainRim.bin') { if (-not $dll.Contains($r)) { throw "$r missing" } }
+          Write-Host 'brain core: ok'
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: CapsulDock-win-x64
+          path: publish
+          if-no-files-found: error

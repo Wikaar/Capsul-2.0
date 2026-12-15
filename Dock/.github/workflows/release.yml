@@ -1,0 +1,146 @@
+name: Release
+
+# Новая версия: поменять <Version> в CapsulDock.csproj на main — соберёт и опубликует релиз.
+on:
+  push:
+    tags: ['v*']
+    branches: [main]
+    paths: ['src/CapsulDock/CapsulDock.csproj']
+  workflow_dispatch:
+    inputs:
+      version:
+        description: 'Версия, например v0.2.0'
+        required: true
+
+permissions:
+  contents: write
+
+jobs:
+  version:
+    runs-on: ubuntu-latest
+    outputs:
+      tag: ${{ steps.v.outputs.tag }}
+      skip: ${{ steps.v.outputs.skip }}
+    steps:
+      - uses: actions/checkout@v4
+      - id: v
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          if [ -n "${{ inputs.version }}" ]; then tag="${{ inputs.version }}"
+          elif [ "${{ github.ref_type }}" = "tag" ]; then tag="${{ github.ref_name }}"
+          else tag="v$(grep -oP '(?<=<Version>)[^<]+' src/CapsulDock/CapsulDock.csproj)"
+          fi
+          echo "tag=$tag" >> "$GITHUB_OUTPUT"
+          # такая версия уже выпущена — не выпускаем повторно
+          if gh release view "$tag" -R "${{ github.repository }}" >/dev/null 2>&1; then echo "skip=true" >> "$GITHUB_OUTPUT"; else echo "skip=false" >> "$GITHUB_OUTPUT"; fi
+          echo "Версия: $tag"
+
+  release:
+    needs: version
+    if: needs.version.outputs.skip != 'true'
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: '10.0.x'
+
+      - name: Publish
+        run: dotnet publish src/CapsulDock/CapsulDock.csproj -c Release -r win-x64 --self-contained true -o publish
+
+      - name: Publish sensors helper (sensors\CapsulSensors.exe — одним файлом, ставится в Program Files)
+        run: dotnet publish src/CapsulSensors/CapsulSensors.csproj -c Release -r win-x64 --self-contained true -o publish/sensors
+
+      - name: Sample plugin (пример DLL-плагина — plugin-samples\HelloPlugin)
+        shell: pwsh
+        run: |
+          dotnet build plugins/HelloPlugin/HelloPlugin.csproj -c Release -o plugin-out
+          New-Item -ItemType Directory -Force -Path publish/plugin-samples/HelloPlugin | Out-Null
+          Copy-Item plugin-out/HelloPlugin.dll publish/plugin-samples/HelloPlugin/
+          if (-not (Test-Path publish/CapsulDock.PluginApi.dll)) { throw 'CapsulDock.PluginApi.dll missing next to CapsulDock.exe' }
+          # плагин Synology NAS — со своими библиотеками, но без контракта (он у Дока)
+          dotnet build plugins/SynologyPlugin/SynologyPlugin.csproj -c Release -o synology-out
+          New-Item -ItemType Directory -Force -Path publish/plugin-samples/SynologyPlugin | Out-Null
+          Get-ChildItem synology-out -Filter *.dll | Where-Object { $_.Name -ne 'CapsulDock.PluginApi.dll' } | Copy-Item -Destination publish/plugin-samples/SynologyPlugin/
+          if (-not (Test-Path publish/plugin-samples/SynologyPlugin/SynologyPlugin.dll)) { throw 'SynologyPlugin.dll missing' }
+
+      - name: Check brain core (ролик и шейдер мозга в сборке)
+        shell: pwsh
+        run: |
+          if (-not (Test-Path publish/Assets/brain.mp4)) { throw 'Assets/brain.mp4 missing' }
+          $dll = [IO.File]::ReadAllText('publish/CapsulDock.dll', [Text.Encoding]::ASCII)
+          foreach ($r in 'Capsul.BrainVideo.ps', 'Capsul.BrainRim.bin') { if (-not $dll.Contains($r)) { throw "$r missing" } }
+          Write-Host 'brain core: ok'
+
+      - name: Add ad blocker (uBlock Origin Lite, optional)
+        continue-on-error: true
+        shell: pwsh
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          $tags = gh release list -R uBlockOrigin/uBOL-home --limit 20 --json tagName -q '.[].tagName'
+          foreach ($t in $tags) {
+            gh release download $t -R uBlockOrigin/uBOL-home --pattern "*chromium*.zip" --output ubol.zip --clobber 2>$null
+            if (Test-Path ubol.zip) { Write-Host "uBOL $t"; break }
+          }
+          if (-not (Test-Path ubol.zip)) { throw "uBOL chromium package not found" }
+          Expand-Archive ubol.zip -DestinationPath publish/adblock -Force
+          Get-ChildItem -Recurse publish/adblock -Filter manifest.json
+
+      - name: Add HeadsetControl (headset battery, optional)
+        continue-on-error: true
+        shell: pwsh
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          # github.com/Sapd/HeadsetControl (GPL-3.0) — консольная программа рядом с островом, остров только читает её вывод.
+          # Берём только готовый консольный exe (headsetcontrol-windows-x86_64.exe), а не архив: в нём может быть установщик.
+          New-Item -ItemType Directory -Force -Path publish/headsetcontrol | Out-Null
+          $tags = gh release list -R Sapd/HeadsetControl --limit 10 --exclude-pre-releases --json tagName -q '.[].tagName'
+          foreach ($t in $tags) {
+            gh release download $t -R Sapd/HeadsetControl --pattern "headsetcontrol-windows-x86_64.exe" --output publish/headsetcontrol/headsetcontrol.exe --clobber 2>$null
+            if (Test-Path publish/headsetcontrol/headsetcontrol.exe) { Write-Host "HeadsetControl $t"; break }
+          }
+          if (-not (Test-Path publish/headsetcontrol/headsetcontrol.exe)) { throw "headsetcontrol-windows-x86_64.exe not found" }
+          # проверка: настоящий консольный HeadsetControl отвечает на --help и сразу выходит
+          $p = Start-Process publish/headsetcontrol/headsetcontrol.exe -ArgumentList "--help" -NoNewWindow -PassThru -RedirectStandardOutput hsc-help.txt
+          if (-not $p.WaitForExit(10000)) { $p.Kill(); Remove-Item -Recurse -Force publish/headsetcontrol; throw "headsetcontrol.exe is not a console tool" }
+          Get-Content hsc-help.txt -TotalCount 5
+
+      - name: Add Vosk model (voice assistant)
+        shell: pwsh
+        run: |
+          Invoke-WebRequest -Uri "https://alphacephei.com/vosk/models/vosk-model-small-ru-0.22.zip" -OutFile vosk.zip
+          Expand-Archive vosk.zip -DestinationPath vosk-tmp -Force
+          New-Item -ItemType Directory -Force -Path publish/vosk | Out-Null
+          Move-Item vosk-tmp/vosk-model-small-ru-0.22 publish/vosk/model
+          Get-ChildItem publish/vosk/model
+          # немецкая модель — для языка ввода «Deutsch» (Настройки → Голосовой помощник)
+          Invoke-WebRequest -Uri "https://alphacephei.com/vosk/models/vosk-model-small-de-0.15.zip" -OutFile vosk-de.zip
+          Expand-Archive vosk-de.zip -DestinationPath vosk-de-tmp -Force
+          Move-Item vosk-de-tmp/vosk-model-small-de-0.15 publish/vosk/model-de
+          Get-ChildItem publish/vosk/model-de
+
+      - name: Check voice model is in the package
+        shell: pwsh
+        run: |
+          # без папки vosk\model Капсула в Доке не слышит микрофон
+          if (-not (Test-Path publish/vosk/model/am/final.mdl)) { throw "Vosk model missing in publish/vosk/model" }
+          if (-not (Test-Path publish/vosk/model-de/am/final.mdl)) { throw "Vosk German model missing in publish/vosk/model-de" }
+
+      - name: Zip
+        shell: pwsh
+        run: Compress-Archive -Path publish/* -DestinationPath "CapsulDock-${{ needs.version.outputs.tag }}-win-x64.zip"
+
+      - name: Publish release
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          notes=".github/release-notes/${{ needs.version.outputs.tag }}.md"
+          if [ -f "$notes" ]; then n="--notes-file $notes"; else n="--generate-notes"; fi
+          gh release create "${{ needs.version.outputs.tag }}" "CapsulDock-${{ needs.version.outputs.tag }}-win-x64.zip" \
+            --title "Capsul Dock ${{ needs.version.outputs.tag }}" --target "${{ github.sha }}" $n --latest
